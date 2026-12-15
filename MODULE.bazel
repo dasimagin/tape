@@ -1,0 +1,39 @@
+module(name = "tape")
+
+bazel_dep(name = "rules_hugo", version = "0.2.0")
+
+hugo = use_extension("@rules_hugo//hugo:extensions.bzl", "hugo")
+hugo.download(
+    version = "0.171.2",
+    sha256_values = {
+        "hugo_darwin_universal": "0f3ac1f1ed8d12480947a76e55491d454ec3985a744864d0e9ba11b9b7da934d",
+        "hugo_linux_amd64": "00e1b0726d687284446337c5308d53a83e64758825a43248086a121124cf13a1",
+        "hugo_linux_arm64": "6cb6c15ee8580429345f576ccb2325524a60bddf9559cbb5c8455d5b2f9d8714",
+    },
+)
+hugo.dart_sass(
+    name = "dart_sass",
+    version = "1.108.2",
+    sha256_values = {
+        "dart_sass_linux_arm64": "1c7a587c81467e8f7551d71e5d62845b53270033c5cc3d36aa8fa07330a5d2a9",
+        "dart_sass_linux_x64": "32d2eb5b83cbc180fce9657ff3c57401a9006c59eccfe0bfdde0aa755a66d42f",
+        "dart_sass_macos_arm64": "95b1bbb13f0b38ba8aacefae45ef23f11271231d24fb57b1593c9e2adf65481c",
+        "dart_sass_macos_x64": "8822d1f3715d84126a6adfe7053559a64e69687bb6e1b5da0d7f854b0c6ba2fa",
+    },
+)
+use_repo(hugo, "dart_sass", "hugo")
+
+http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
+http_archive(
+    name = "hextra",
+    url = "https://github.com/imfing/hextra/archive/refs/tags/v0.13.0.tar.gz",
+    strip_prefix = "hextra-0.13.0",
+    sha256 = "603dc5576aa1af84531e303ff376b0bff2213ee0391727a514e0d3bdd26ad006",
+    build_file_content = """
+filegroup(
+    name = "files",
+    srcs = glob(["assets/**", "data/**", "i18n/**", "layouts/**", "static/**", "hugo.*"]),
+    visibility = ["//visibility:public"],
+)
+""",
+)

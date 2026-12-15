@@ -1,0 +1,20 @@
+load("@rules_hugo//hugo:rules.bzl", "hugo_serve", "hugo_site", "hugo_theme")
+
+hugo_theme(
+    name = "hextra",
+    srcs = ["@hextra//:files"],
+    theme_name = "hextra",
+)
+
+hugo_site(
+    name = "site",
+    config = "hugo.yaml",
+    content = glob(["content/**"]),
+    theme = ":hextra",
+)
+
+hugo_serve(
+    name = "serve",
+    source_dir = "docs",
+    themes = [":hextra"],
+)
