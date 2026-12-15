@@ -3,6 +3,11 @@ title: Tape
 theme: hextra
 
 params:
+  navbar:
+    logo:
+      path: logo.svg
+      width: 28
+      height: 28
   search:
     enable: false
   footer:

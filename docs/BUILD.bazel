@@ -10,6 +10,7 @@ hugo_site(
     name = "site",
     config = "hugo.yaml",
     content = glob(["content/**"]),
+    static = ["static/logo.svg"],
     theme = ":hextra",
 )
 
