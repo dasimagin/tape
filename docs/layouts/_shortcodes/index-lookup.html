@@ -1,0 +1,54 @@
+<figure class="not-prose tape-lookup" aria-label="Index lookup for the IMU topic">
+  <figcaption>
+    <strong>/imu</strong>
+    <div role="group" aria-label="Timeline">
+      <button type="button" aria-pressed="true" data-clock="publish">publish_ts</button>
+      <button type="button" aria-pressed="false" data-clock="source">source_ts</button>
+    </div>
+  </figcaption>
+  <label>Time <output>100 ms</output>
+    <input type="range" min="70" max="150" value="100" aria-label="Time in milliseconds">
+  </label>
+  {{ range slice (dict "id" "A" "publish" "100 119" "source" "80 110" "offset" 4096) (dict "id" "B" "publish" "120 139" "source" "95 125" "offset" 16384) }}
+    <div class="tape-entry" data-publish="{{ .publish }}" data-source="{{ .source }}">
+      <strong>{{ .id }}</strong>
+      <div class="tape-interval"><span></span></div>
+      <span class="tape-bounds"></span>
+      <small>Offset {{ .offset }} &middot; 512 B</small>
+    </div>
+  {{ end }}
+  <div class="tape-matches" aria-live="polite"></div>
+</figure>
+<script>
+  (() => {
+    const figure = document.currentScript.previousElementSibling;
+    const buttons = figure.querySelectorAll('button');
+    const slider = figure.querySelector('input');
+    const percent = t => (t - slider.min) * 100 / (slider.max - slider.min) + '%';
+    function update() {
+      const clock = figure.querySelector('[aria-pressed="true"]').dataset.clock;
+      const t = slider.valueAsNumber;
+      figure.querySelector('output').value = t + ' ms';
+      figure.style.setProperty('--time', percent(t));
+      const matches = [];
+      for (const row of figure.querySelectorAll('.tape-entry')) {
+        const [start, end] = row.dataset[clock].split(' ').map(Number);
+        const bar = row.querySelector('.tape-interval span');
+        bar.style.left = percent(start);
+        bar.style.right = 'calc(100% - ' + percent(end) + ')';
+        row.querySelector('.tape-bounds').textContent = start + ' - ' + end + ' ms';
+        const hit = start <= t && t <= end;
+        row.classList.toggle('is-match', hit);
+        if (hit) matches.push(row.querySelector('strong').textContent);
+      }
+      figure.querySelector('.tape-matches').textContent =
+        matches.length ? 'Read ' + matches.join(' and ') + ' from data' : 'No chunks to read';
+    }
+    for (const button of buttons) button.addEventListener('click', () => {
+      for (const item of buttons) item.setAttribute('aria-pressed', item === button);
+      update();
+    });
+    slider.addEventListener('input', update);
+    update();
+  })();
+</script>

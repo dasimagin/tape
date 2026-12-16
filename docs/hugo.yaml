@@ -3,18 +3,28 @@ title: Tape
 theme: hextra
 disableKinds: [taxonomy, term]
 
+markup:
+  highlight:
+    noClasses: false
+
 menu:
   main:
     - name: Proposal
       pageRef: /proposal/
       weight: 1
+    - name: Format
+      pageRef: /format/
+      weight: 2
 
 params:
   footer:
     enable: false
   navbar:
+    displayTitle: false
     logo:
       path: logo.svg
+      width: 34
+      height: 34
   search:
     enable: false
   theme:
