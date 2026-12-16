@@ -1,13 +1,10 @@
-# Tape
-
 <p align="center">
   <img src="docs/static/logo.svg" width="96" height="96" alt="Tape">
 </p>
 
-Tape is a high-performance log container for timestamped text and binary messages.
+**Tape** is a high-performance log container for timestamped text and binary messages.
 It combines text logs, 2D markers, and 3D markers in a single append-only recording.
-
-See the [Tape documentation](https://dasimagin.github.io/tape/) for details.
+See [documentation](https://dasimagin.github.io/tape/) for details.
 
 ## How to
 
