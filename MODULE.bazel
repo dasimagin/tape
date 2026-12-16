@@ -1,6 +1,16 @@
 module(name = "tape")
 
+bazel_dep(name = "rules_cc", version = "0.2.29")
 bazel_dep(name = "rules_hugo", version = "0.2.0")
+bazel_dep(name = "toolchains_llvm", version = "1.14.0")
+
+llvm = use_extension("@toolchains_llvm//toolchain/extensions:llvm.bzl", "llvm")
+llvm.toolchain(
+    name = "llvm_toolchain",
+    llvm_version = "23.1.5",
+)
+use_repo(llvm, "llvm_toolchain")
+register_toolchains("@llvm_toolchain//:all")
 
 hugo = use_extension("@rules_hugo//hugo:extensions.bzl", "hugo")
 hugo.download(
