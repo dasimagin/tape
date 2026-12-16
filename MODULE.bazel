@@ -1,10 +1,17 @@
 module(name = "tape")
 
+bazel_dep(name = "emsdk", version = "6.0.11")
 bazel_dep(name = "lz4", version = "1.10.0.bcr.2")
+bazel_dep(name = "nanobind", version = "3.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.29")
+bazel_dep(name = "rules_go", version = "0.66.0")
 bazel_dep(name = "rules_hugo", version = "0.2.0")
+bazel_dep(name = "rules_python", version = "2.5.2")
 bazel_dep(name = "toolchains_llvm", version = "1.14.0")
 bazel_dep(name = "zstd", version = "1.5.7.bcr.3")
+
+python = use_extension("@rules_python//python/extensions:python.bzl", "python")
+python.toolchain(python_version = "3.15")
 
 llvm = use_extension("@toolchains_llvm//toolchain/extensions:llvm.bzl", "llvm")
 llvm.toolchain(

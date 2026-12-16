@@ -117,9 +117,9 @@ tape_status tape_data_append_chunk(tape_data_writer *w, tape_topic_id topic,
         compressed = w->stored.data;
     }
     uint8_t header[TAPE_CHUNK_HEADER_SIZE] = {};
-    if (stored > UINT64_MAX - sizeof header) return TAPE_OVERFLOW;
+    uint64_t available = UINT64_MAX - w->offset;
+    if (available < sizeof header || stored > available - sizeof header) return TAPE_OVERFLOW;
     chunk.length = (uint64_t)stored + sizeof header;
-    if (chunk.length > UINT64_MAX - w->offset) return TAPE_OVERFLOW;
     store_u32(header, topic);
     store_u64(header + 8, count);
     store_u64(header + 16, stored);
