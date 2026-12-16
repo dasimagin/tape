@@ -1,0 +1,37 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+load("@rules_cc//cc:cc_test.bzl", "cc_test")
+
+cc_library(
+    name = "common",
+    hdrs = ["common.h"],
+)
+
+cc_library(
+    name = "meta",
+    srcs = [
+        "meta.c",
+        "meta_internal.h",
+        "meta_read.c",
+        "meta_write.c",
+    ],
+    hdrs = ["meta.h"],
+    deps = [":common"],
+)
+
+cc_library(
+    name = "meta_file",
+    srcs = ["meta_file.c"],
+    hdrs = ["meta_file.h"],
+    deps = [":meta"],
+)
+
+cc_test(
+    name = "meta_test",
+    size = "small",
+    srcs = ["meta_test.c"],
+    deps = [
+        ":common",
+        ":meta",
+        ":meta_file",
+    ],
+)
