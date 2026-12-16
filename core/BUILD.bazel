@@ -77,3 +77,44 @@ cc_test(
     ],
     deps = [":common", ":index", ":index_file"],
 )
+
+cc_library(
+    name = "data",
+    srcs = [
+        "data_internal.h",
+        "data_read.c",
+        "data_write.c",
+    ],
+    hdrs = ["data.h"],
+    deps = [
+        ":common",
+        ":index",
+        ":io_internal",
+        ":meta",
+        "@lz4//:lz4",
+        "@zstd//:zstd",
+    ],
+)
+
+cc_library(
+    name = "data_file",
+    srcs = ["data_file.c"],
+    hdrs = ["data_file.h"],
+    deps = [":data", ":file_internal"],
+)
+
+cc_test(
+    name = "data_test",
+    size = "small",
+    srcs = [
+        "tests/data_test.c",
+        "tests/test_helpers.h",
+    ],
+    deps = [
+        ":common",
+        ":data",
+        ":data_file",
+        ":index",
+        ":meta",
+    ],
+)

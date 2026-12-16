@@ -7,7 +7,7 @@ description: How Tape maps topic descriptors and time ranges to message chunks.
 
 A tape consists of three **append-only** files with a shared `uuid`.
 
-- [`meta`](meta/) stores topics, message types, optional schemas and
+- [`meta`](meta/) stores topics, per-topic compression, message types, optional schemas and
   optional [index segments](meta/#index-segment).
 - [`index`](index/) maps each chunk's topic and time range to a byte
   range in `data`.
