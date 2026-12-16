@@ -65,6 +65,7 @@ static tape_status next(tape_index_reader *reader, tape_chunk_descriptor *out, b
     if (reader->status != TAPE_OK) return reader->status;
     tape_chunk_descriptor entry;
     tape_status status = read_entry(reader, &entry);
+    if (status == TAPE_STOP && reader->remaining.size) status = TAPE_INVALID;
     if (prefix && status == TAPE_TRUNCATED) status = TAPE_EOF;
     if (prefix && status == TAPE_CHECKSUM_ERROR) status = check_tail(reader);
     if (status == TAPE_OK && entry.offset < reader->data_end) status = TAPE_INVALID;

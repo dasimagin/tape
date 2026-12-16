@@ -34,6 +34,8 @@ tape_status tape_index_decode_entry(tape_bytes bytes, tape_chunk_descriptor *out
     const uint8_t *p = bytes.data;
     if (load_u32(p + CHECKSUM_OFFSET) != crc32c(p, CHECKSUM_OFFSET))
         return TAPE_CHECKSUM_ERROR;
+    static const uint8_t stop[CHECKSUM_OFFSET] = {};
+    if (!memcmp(p, stop, sizeof stop)) return TAPE_STOP;
     tape_chunk_descriptor entry = {
         .topic_id = load_u32(p),
         .offset = load_u64(p + 4),
@@ -131,4 +133,20 @@ tape_status tape_index_write_stream(const tape_index *index, tape_write_fn write
         if (status != TAPE_OK) return status;
     }
     return TAPE_OK;
+}
+
+tape_status tape_index_encode_stop(uint8_t *data, size_t capacity) {
+    if (!data) return TAPE_INVALID;
+    if (capacity < TAPE_INDEX_ENTRY_SIZE) return TAPE_NO_SPACE;
+    memset(data, 0, CHECKSUM_OFFSET);
+    store_u32(data + CHECKSUM_OFFSET, crc32c(data, CHECKSUM_OFFSET));
+    return TAPE_OK;
+}
+
+tape_status tape_index_append_stop(tape_write_fn write, void *context) {
+    if (!write) return TAPE_INVALID;
+    uint8_t record[TAPE_INDEX_ENTRY_SIZE];
+    tape_status status = tape_index_encode_stop(record, sizeof record);
+    if (status != TAPE_OK) return status;
+    return send_all(write, context, record, sizeof record) ? TAPE_OK : TAPE_IO_ERROR;
 }

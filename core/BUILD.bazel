@@ -118,3 +118,29 @@ cc_test(
         ":meta",
     ],
 )
+
+cc_library(
+    name = "tape",
+    srcs = [
+        "reader.c",
+        "writer.c",
+    ],
+    hdrs = ["tape.h"],
+    visibility = ["//go:__pkg__", "//py:__pkg__"],
+    deps = [
+        ":common",
+        ":data",
+        ":index",
+        ":meta",
+    ],
+)
+
+cc_test(
+    name = "tape_test",
+    size = "small",
+    srcs = [
+        "tests/tape_test.c",
+        "tests/test_helpers.h",
+    ],
+    deps = [":common", ":tape"],
+)

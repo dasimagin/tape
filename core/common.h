@@ -45,6 +45,7 @@ typedef enum {
     TAPE_IO_ERROR,
     TAPE_EOF,
     TAPE_CHECKSUM_ERROR,
+    TAPE_STOP,  // Valid end-of-recording token in the index.
 } tape_status;
 
 // Transfer up to size bytes. Short transfers are allowed. Return SIZE_MAX

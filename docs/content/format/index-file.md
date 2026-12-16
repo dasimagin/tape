@@ -12,7 +12,7 @@ description: Binary layout, time lookup and chunk commits.
 without padding. All integers are unsigned and little-endian.
 
 ```text
-index        = uuid[16] | entry[64]*
+index        = uuid[16] | entry[64]* | stop[64]?
 entry_offset = 16 + 64 * i    (i starts at 0)
 ```
 
@@ -77,3 +77,18 @@ At 100 ms, `publish_ts` selects A. `source_ts` selects both A and B.
 For durable commits, persist the descriptors and chunk before the entry.
 Writers may batch writes while preserving this order. A streaming reader
 can deliver each committed chunk without waiting for an index segment.
+
+## Stop token
+
+On close, the writer flushes pending chunks and index segments, then
+appends one final 64-byte record to `index`. No entry may follow it.
+
+| Offset | Size | Value |
+| --- | --- | --- |
+| 0 | 60 | All zero bytes |
+| 60 | 4 | Little-endian CRC-32C of the 60 zero bytes |
+
+A chunk always has a positive length. The stop token has no corresponding
+chunk or segment. A live reader can stop immediately on receiving it.
+EOF without a valid token leaves completion unknown. Previously committed
+chunks remain readable.

@@ -39,7 +39,8 @@ File offsets are absolute and include the header.
 
 Writers append index entries in chunk order. A streaming reader can
 deliver each chunk as soon as its entry arrives, without seeking or
-waiting for index segments.
+waiting for index segments. The final [stop token](index/#stop-token)
+in `index` signals the end of the recording.
 
 ## Resilience
 
