@@ -12,7 +12,10 @@ hugo_site(
     config = "hugo.yaml",
     content = glob(["content/**"]),
     layouts = glob(["layouts/**"]),
-    static = ["static/logo.svg"],
+    static = [
+        "static/google4b44e7544050c182.html",
+        "static/logo.svg",
+    ],
     theme = ":hextra",
 )
 
