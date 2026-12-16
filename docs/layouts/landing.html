@@ -1,0 +1,31 @@
+{{ define "main" }}
+  {{ partial "sidebar.html" (dict "context" . "disableSidebar" true) }}
+  <main id="content" class="tape-landing">
+    <div>
+      <h1>{{ .Title }}</h1>
+      <p>{{ .Description }}</p>
+      <div class="tape-actions">
+        <a class="tape-cta" href="{{ (site.GetPage "/proposal").RelPermalink }}">Read the proposal <span aria-hidden="true">&rarr;</span></a>
+        <a class="tape-github" href="https://github.com/dasimagin/tape">
+          {{ partial "utils/icon.html" (dict "name" "github" "attributes" `width="20" height="20" aria-hidden="true"`) }}
+          GitHub
+        </a>
+      </div>
+    </div>
+    <svg class="tape-ribbon" viewBox="0 0 640 418" aria-hidden="true">
+      <defs>
+        <linearGradient id="fade">
+          <stop stop-color="white" stop-opacity="0"/>
+          <stop offset=".14" stop-color="white"/>
+          <stop offset=".86" stop-color="white"/>
+          <stop offset="1" stop-color="white" stop-opacity="0"/>
+        </linearGradient>
+        <mask id="edges"><rect width="640" height="400" fill="url(#fade)"/></mask>
+      </defs>
+      <g mask="url(#edges)" stroke-linecap="round" stroke-linejoin="round"></g>
+      <text x="320" y="405" text-anchor="middle"></text>
+    </svg>
+  </main>
+  {{ $ribbon := resources.Get "switchback.js" | fingerprint }}
+  <script type="module" src="{{ $ribbon.RelPermalink }}"></script>
+{{ end }}

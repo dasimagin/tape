@@ -8,14 +8,17 @@ hugo_theme(
 
 hugo_site(
     name = "site",
+    assets = glob(["assets/**"]),
     config = "hugo.yaml",
     content = glob(["content/**"]),
+    layouts = glob(["layouts/**"]),
     static = ["static/logo.svg"],
     theme = ":hextra",
 )
 
 hugo_serve(
     name = "serve",
+    quiet = False,
     source_dir = "docs",
     themes = [":hextra"],
 )

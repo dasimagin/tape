@@ -1,0 +1,139 @@
+:root {
+  --tape-column: 54rem;
+  --tape-gutter: 1.5rem;
+}
+.tape-landing,
+.tape-proposal {
+  width: calc(100% - 2 * var(--tape-gutter));
+  max-width: var(--tape-column);
+  min-width: 0;
+  margin-inline: auto;
+}
+.tape-proposal {
+  margin-block: 2.5rem 4rem;
+}
+
+.hextra-nav-container nav {
+  --logo-size: 2.125rem;
+  --column-edge: calc((100% - var(--tape-column)) / 2);
+  --logo-gap: 1.5rem;
+  justify-content: flex-start;
+  column-gap: 0;
+  max-width: none;
+  /* Keep Proposal on the article edge until the logo reaches the gutter. */
+  padding-inline-start: max(var(--tape-gutter), var(--column-edge) - var(--logo-size) - var(--logo-gap));
+  padding-inline-end: max(var(--tape-gutter), var(--column-edge));
+}
+.hextra-nav-container .hextra-hamburger-menu {
+  margin-inline-start: auto;
+}
+.tape-brand img {
+  width: var(--logo-size);
+  height: auto;
+}
+.hextra-nav-container nav > .tape-brand + a {
+  margin-inline-start: var(--logo-gap);
+  padding-inline-start: 0;
+}
+.hextra-nav-container nav > a:not(.tape-brand),
+.hextra-sidebar-item > a {
+  font-size: .9375rem;
+  font-weight: 500;
+  letter-spacing: .015em;
+  color: light-dark(#000, #f5f5f5);
+}
+.hextra-nav-container nav > a:hover > span,
+.hextra-nav-container nav > a:focus-visible > span,
+.hextra-sidebar-item > a:hover > span,
+.hextra-sidebar-item > a:focus-visible > span {
+  color: #22aff8;
+}
+.tape-landing {
+  display: grid;
+  grid-template-columns: 42% 58%;
+  align-items: center;
+  min-height: calc(100svh - var(--hextra-navbar-height));
+  padding-block: 2rem 12svh;
+}
+.tape-ribbon {
+  --ink: #577693;
+  --blue: #038fd8;
+  --cyan: #1fb8f8;
+  --paper: white;
+  width: 100%;
+  cursor: crosshair;
+}
+.dark .tape-ribbon {
+  --ink: #9cbad0;
+  --blue: #50c7ff;
+  --cyan: #94eaff;
+  --paper: #111;
+}
+.tape-ribbon text {
+  fill: light-dark(#616161, #aaa);
+  font: 16px ui-monospace, monospace;
+}
+@media (max-width: 52rem) {
+  .tape-landing {
+    grid-template-columns: 100%;
+    align-content: center;
+    padding-block: 2rem;
+  }
+  .tape-ribbon {
+    max-width: 33rem;
+    margin-inline: auto;
+  }
+}
+.tape-landing h1 {
+  font-size: clamp(2.75rem, 6vw, 4rem);
+  line-height: 1.15;
+  letter-spacing: -.04em;
+  font-weight: 700;
+}
+.tape-landing p {
+  max-width: 34rem;
+  margin: 1rem 0 1.5rem;
+  font-size: clamp(1.125rem, 2vw, 1.375rem);
+  line-height: 1.5;
+  text-wrap: pretty;
+}
+.tape-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .75rem;
+}
+.tape-actions a {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .55rem;
+  padding: .75rem 1.1rem;
+  border-radius: .65rem;
+  font-weight: 600;
+}
+.tape-cta {
+  background: light-dark(#0473b9, #40bfff);
+  color: light-dark(white, #071c30);
+}
+.tape-cta:hover { background: light-dark(#055d98, #76d2ff); }
+.tape-github {
+  box-shadow: inset 0 0 0 1px light-dark(#cbd5e1, #465364);
+  color: light-dark(#242d3a, #f1f5f9);
+}
+.tape-github:hover { background: light-dark(#f1f5f9, #242d3a); }
+.tape-ribbon path.selected {
+  stroke: var(--blue);
+  stroke-width: 2.5;
+  opacity: 1;
+}
+.tape-ribbon g.selected circle:first-child {
+  r: 13px;
+}
+.tape-ribbon g.selected circle:nth-child(2) {
+  r: 7px;
+}
+.tape-ribbon g.selected circle:last-child {
+  r: 5.5px;
+  fill: var(--blue);
+}
