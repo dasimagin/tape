@@ -22,3 +22,34 @@ typedef struct {
     const uint8_t *data;
     size_t size;
 } tape_bytes;
+
+typedef uint32_t tape_topic_id;
+
+typedef struct {
+    uint64_t min;
+    uint64_t max;
+} tape_time_range;
+
+typedef enum {
+    TAPE_PUBLISH_TIME,
+    TAPE_SOURCE_TIME,
+} tape_timeline;
+
+typedef enum {
+    TAPE_OK,
+    TAPE_INVALID,
+    TAPE_TRUNCATED,
+    TAPE_NO_SPACE,
+    TAPE_OVERFLOW,
+    TAPE_NO_MEMORY,
+    TAPE_IO_ERROR,
+    TAPE_EOF,
+    TAPE_CHECKSUM_ERROR,
+} tape_status;
+
+// Transfer up to size bytes. Short transfers are allowed. Return SIZE_MAX
+// on error. Zero means EOF on read and failure on write.
+typedef size_t (*tape_read_fn)(void *context, uint8_t *data, size_t size);
+typedef size_t (*tape_write_fn)(void *context, const uint8_t *data, size_t size);
+
+enum { TAPE_INDEX_ENTRY_SIZE = 64 };

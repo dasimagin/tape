@@ -21,7 +21,7 @@ bytes. Fields have no padding. Names use `utf8` without a trailing `null` byte.
 | Kind | Payload | Size excluding the 5-byte header |
 | --- | --- | --- |
 | `1` | [Type descriptor](#type-descriptor) | `14 + name_size + schema_size` |
-| `2` | [Topic descriptor](#topic-descriptor) | `12 + name_size` |
+| `2` | [Topic descriptor](#topic-descriptor) | `14 + name_size` |
 | `3` | [Index segment](#index-segment) | `52` |
 
 ## Type descriptor
@@ -45,13 +45,23 @@ bytes. Fields have no padding. Names use `utf8` without a trailing `null` byte.
 | --- | --- | --- | --- |
 | 0 | `topic_id` | `u32` | Unique among topics |
 | 4 | `type_id` | `u32` | One fixed type per topic |
-| 8 | `name` | `bytes` | Nonempty, unique within the tape |
+| 8 | `compression` | `u16` | Fixed for all chunks of this topic |
+| 10 | `name` | `bytes` | Nonempty, unique within the tape |
 
-Example record for `/imu` in hexadecimal, including the header.
+| Value | Compression |
+| --- | --- |
+| 0 | `none` |
+| 1 | `lz4` |
+| 2 | `zstd` |
+
+Topics sharing a message type may use different compression algorithms.
+Each [chunk](../data/#compression) is compressed independently.
+
+Example topic record for `/imu` with `zstd`, including the record header.
 
 ```text
-02  10 00 00 00  07 00 00 00  05 00 00 00  04 00 00 00  2f 69 6d 75
-    payload: 16  topic: 7     type: 5      length: 4    /imu
+02  12 00 00 00  07 00 00 00  05 00 00 00  02 00  04 00 00 00  2f 69 6d 75
+    payload: 18  topic: 7     type: 5      zstd   length: 4    /imu
 ```
 
 ## Index segment
@@ -62,8 +72,8 @@ An optional index segment record describes a contiguous run of complete
 | Payload offset | Field | Type | Meaning |
 | --- | --- | --- | --- |
 | 0 | `topic_id` | `u32` | Topic shared by all entries |
-| 4 | `offset` | `u64` | Absolute offset in `index`, at least 16 |
-| 12 | `length` | `u64` | Segment size, greater than zero |
+| 4 | `offset` | `u64` | Entry offset in `index` (16 + 64 * i) |
+| 12 | `length` | `u64` | Positive multiple of 64 bytes |
 | 20 | `publish_min` | `u64` | Earliest publication time |
 | 28 | `publish_max` | `u64` | Latest publication time |
 | 36 | `source_min` | `u64` | Earliest source time |

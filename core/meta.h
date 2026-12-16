@@ -5,7 +5,6 @@
 
 #include "core/common.h"
 
-typedef uint32_t tape_topic_id;
 typedef uint32_t tape_type_id;
 
 typedef enum : uint16_t {
@@ -21,16 +20,18 @@ typedef struct {
     tape_bytes schema;  // Empty if omitted.
 } tape_type_descriptor;
 
+typedef enum : uint16_t {
+    TAPE_COMPRESSION_NONE = 0,
+    TAPE_COMPRESSION_LZ4 = 1,
+    TAPE_COMPRESSION_ZSTD = 2,
+} tape_compression;
+
 typedef struct {
     tape_topic_id id;
     tape_string_view name;
     tape_type_id type_id;
+    tape_compression compression;  // Fixed for every chunk of this topic.
 } tape_topic_descriptor;
-
-typedef struct {
-    uint64_t min;
-    uint64_t max;
-} tape_time_range;
 
 // A run of complete index entries for one topic. Time bounds are inclusive.
 typedef struct {
@@ -40,11 +41,6 @@ typedef struct {
     tape_time_range publish;
     tape_time_range source;
 } tape_index_segment;
-
-typedef enum {
-    TAPE_PUBLISH_TIME,
-    TAPE_SOURCE_TIME,
-} tape_timeline;
 
 // All arrays and byte ranges are borrowed.
 typedef struct {
@@ -57,20 +53,6 @@ typedef struct {
     size_t index_segment_count;
 } tape_meta;
 
-typedef enum {
-    TAPE_OK,
-    TAPE_INVALID,
-    TAPE_TRUNCATED,
-    TAPE_NO_SPACE,
-    TAPE_OVERFLOW,
-    TAPE_NO_MEMORY,
-    TAPE_IO_ERROR,
-} tape_status;
-
-// Transfer up to size bytes. Short transfers are allowed. Return SIZE_MAX
-// on error. Zero means EOF on read and failure on write.
-typedef size_t (*tape_read_fn)(void *context, uint8_t *data, size_t size);
-typedef size_t (*tape_write_fn)(void *context, const uint8_t *data, size_t size);
 typedef tape_status (*tape_range_fn)(void *context, uint64_t offset, uint64_t length);
 
 #ifdef __cplusplus
@@ -95,7 +77,13 @@ void tape_meta_free(const tape_meta *meta);
 [[nodiscard]] tape_status tape_meta_write_stream(const tape_meta *meta,
                                                tape_write_fn write, void *context);
 
-// At EOF, append one record. The caller ensures topic membership and ordering.
+// Append one record at EOF after writing the UUID header. Schema bytes are
+// part of the type record. The caller ensures uniqueness, references and
+// segment order across records. No previously written bytes are read.
+[[nodiscard]] tape_status tape_meta_append_type(const tape_type_descriptor *type,
+                                               tape_write_fn write, void *context);
+[[nodiscard]] tape_status tape_meta_append_topic(const tape_topic_descriptor *topic,
+                                                tape_write_fn write, void *context);
 [[nodiscard]] tape_status tape_meta_append_segment(const tape_index_segment *segment,
                                                   tape_write_fn write, void *context);
 

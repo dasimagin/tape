@@ -1,25 +1,11 @@
 #include "core/meta.h"
 #include "core/meta_file.h"
 
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
+#include "core/tests/test_helpers.h"
 
 static_assert(sizeof(tape_encoding) == 2);
+static_assert(sizeof(tape_compression) == 2);
 static_assert(sizeof(tape_uuid) == 16);
-
-static const tape_uuid uuid = {{
-    0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0x4c, 0xde,
-    0x8f, 0x10, 0x32, 0x54, 0x76, 0x98, 0xba, 0xdc,
-}};
-
-// Keep checks active in optimized builds.
-#define CHECK(expr) do { \
-    if (!(expr)) { \
-        fprintf(stderr, "%s:%d: %s\n", __FILE__, __LINE__, #expr); \
-        exit(EXIT_FAILURE); \
-    } \
-} while (0)
 
 static void same_bytes(tape_bytes a, tape_bytes b) {
     CHECK(a.size == b.size);
@@ -59,35 +45,9 @@ static void same_meta(const tape_meta *expected, const tape_meta *actual) {
         const tape_topic_descriptor *b = &actual->topics[i];
         CHECK(a->id == b->id);
         CHECK(a->type_id == b->type_id);
+        CHECK(a->compression == b->compression);
         same_string(a->name, b->name);
     }
-}
-
-typedef struct {
-    uint8_t *data;
-    size_t size;
-    size_t pos;
-} stream;
-
-static size_t read_one(void *context, uint8_t *data, size_t size) {
-    stream *s = context;
-    CHECK(size > 0);
-    if (s->pos == s->size) return 0;
-    *data = s->data[s->pos++];
-    return 1;
-}
-
-static size_t write_two(void *context, const uint8_t *data, size_t size) {
-    stream *s = context;
-    if (size > 2) size = 2;
-    if (size > s->size - s->pos) return 0;
-    memcpy(s->data + s->pos, data, size);
-    s->pos += size;
-    return size;
-}
-
-static size_t fail_read(void *, uint8_t *, size_t) {
-    return SIZE_MAX;
 }
 
 static void round_trip(void) {
@@ -99,15 +59,15 @@ static void round_trip(void) {
         {300, {"robot.Pose", 10}, TAPE_ENCODING_PBF, {}},
     };
     const tape_topic_descriptor topics[] = {
-        {7, {imu, sizeof imu}, 5},
-        {500, {"/right", 6}, 22},
-        {8, {"/left", 5}, 22},
-        {0, {"/pose", 5}, 300},
+        {7, {imu, sizeof imu}, 5, TAPE_COMPRESSION_ZSTD},
+        {500, {"/right", 6}, 22, TAPE_COMPRESSION_NONE},
+        {8, {"/left", 5}, 22, TAPE_COMPRESSION_LZ4},
+        {0, {"/pose", 5}, 300, TAPE_COMPRESSION_NONE},
     };
     const tape_index_segment segments[] = {
         {7, 16, 64, {100, 119}, {80, 110}},
         {500, 80, 64, {100, 115}, {0, UINT64_MAX}},
-        {7, 1ULL << 33, 128, {120, 139}, {95, 125}},
+        {7, (1ULL << 33) + 16, 128, {120, 139}, {95, 125}},
     };
     const tape_meta original = {
         .uuid = uuid,
@@ -140,6 +100,17 @@ static void round_trip(void) {
     CHECK(tape_meta_write_stream(&original, write_two, &s) == TAPE_OK);
     CHECK(s.pos == size && memcmp(s.data, bytes, size) == 0);
     CHECK(tape_meta_write_stream(&original, write_two, &s) == TAPE_IO_ERROR);
+    const tape_meta header = {.uuid = uuid};
+    s.pos = 0;
+    memset(s.data, 0xaa, size);
+    CHECK(tape_meta_write_stream(&header, write_two, &s) == TAPE_OK);
+    for (size_t i = 0; i < original.type_count; ++i)
+        CHECK(tape_meta_append_type(&types[i], write_two, &s) == TAPE_OK);
+    for (size_t i = 0; i < original.topic_count; ++i)
+        CHECK(tape_meta_append_topic(&topics[i], write_two, &s) == TAPE_OK);
+    for (size_t i = 0; i < original.index_segment_count; ++i)
+        CHECK(tape_meta_append_segment(&segments[i], write_two, &s) == TAPE_OK);
+    CHECK(s.pos == size && memcmp(s.data, bytes, size) == 0);
     s.pos = 0;
     CHECK(tape_meta_read_stream(read_one, &s, &decoded) == TAPE_OK);
     free(s.data);
@@ -148,10 +119,16 @@ static void round_trip(void) {
 
     FILE *file = tmpfile();
     CHECK(file);
-    tape_meta prefix = original;
-    prefix.index_segment_count = 0;
-    CHECK(tape_meta_write_file(&prefix, file) == TAPE_OK);
-    for (size_t i = 0; i < original.index_segment_count; ++i)
+    // Register a second type and its topics after publishing the first segment.
+    CHECK(tape_meta_write_file(&header, file) == TAPE_OK);
+    CHECK(tape_meta_append_type_file(&types[0], file) == TAPE_OK);
+    CHECK(tape_meta_append_topic_file(&topics[0], file) == TAPE_OK);
+    CHECK(tape_meta_append_segment_file(&segments[0], file) == TAPE_OK);
+    for (size_t i = 1; i < original.type_count; ++i)
+        CHECK(tape_meta_append_type_file(&types[i], file) == TAPE_OK);
+    for (size_t i = 1; i < original.topic_count; ++i)
+        CHECK(tape_meta_append_topic_file(&topics[i], file) == TAPE_OK);
+    for (size_t i = 1; i < original.index_segment_count; ++i)
         CHECK(tape_meta_append_segment_file(&segments[i], file) == TAPE_OK);
     CHECK(fseek(file, 0, SEEK_SET) == 0);
     CHECK(tape_meta_read_file(file, &decoded) == TAPE_OK);
@@ -167,7 +144,7 @@ static void wire_format(void) {
         0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0x4c, 0xde,
         0x8f, 0x10, 0x32, 0x54, 0x76, 0x98, 0xba, 0xdc,
         1, 15,0,0,0, 5,0,0,0, 2,0, 1,0,0,0, 'T', 0,0,0,0,
-        2, 16,0,0,0, 7,0,0,0, 5,0,0,0, 4,0,0,0, '/', 'i', 'm', 'u',
+        2, 18,0,0,0, 7,0,0,0, 5,0,0,0, 2,0, 4,0,0,0, '/', 'i', 'm', 'u',
     };
     const tape_meta *meta;
     CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) == TAPE_OK);
@@ -176,6 +153,7 @@ static void wire_format(void) {
     CHECK(meta->types[0].encoding == TAPE_ENCODING_PBF);
     CHECK(meta->topic_count == 1 && meta->topics[0].id == 7);
     CHECK(meta->topics[0].type_id == 5);
+    CHECK(meta->topics[0].compression == TAPE_COMPRESSION_ZSTD);
     same_string((tape_string_view){"/imu", 4}, meta->topics[0].name);
     uint8_t encoded[sizeof bytes];
     size_t written;
@@ -183,8 +161,8 @@ static void wire_format(void) {
     CHECK(written == sizeof bytes && memcmp(bytes, encoded, written) == 0);
 
     // Forward references are resolved after the last record.
-    memcpy(encoded + 16, bytes + 36, 21);
-    memcpy(encoded + 37, bytes + 16, 20);
+    memcpy(encoded + 16, bytes + 36, 23);
+    memcpy(encoded + 39, bytes + 16, 20);
     const tape_meta *reordered;
     CHECK(tape_meta_read_buffer((tape_bytes){encoded, sizeof encoded}, &reordered) == TAPE_OK);
     same_meta(meta, reordered);
@@ -209,9 +187,14 @@ static void wire_format(void) {
     bytes[45] = 9;  // Missing type.
     CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) == TAPE_INVALID);
     bytes[45] = 5;
-    bytes[49] = 0xff;  // Name extends past the record.
+    bytes[50] = 1;  // Unknown compression with a valid low byte.
     CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) == TAPE_INVALID);
-    bytes[49] = 4;
+    stream invalid = {.data = bytes, .size = sizeof bytes};
+    CHECK(tape_meta_read_stream(read_one, &invalid, &meta) == TAPE_INVALID);
+    bytes[50] = 0;
+    bytes[51] = 0xff;  // Name extends past the record.
+    CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) == TAPE_INVALID);
+    bytes[51] = 4;
     bytes[32] = 0xff;  // Schema extends past the record.
     CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) == TAPE_INVALID);
 }
@@ -241,14 +224,41 @@ static void file_header(void) {
     }
 }
 
+static void append_errors(void) {
+    uint8_t bytes[32];
+    stream s = {.data = bytes, .size = sizeof bytes};
+    tape_type_descriptor type = {.name = {"T", 1}, .schema = {nullptr, 1}};
+    tape_topic_descriptor topic = {};
+    CHECK(tape_meta_append_type(&type, write_two, &s) == TAPE_INVALID);
+    CHECK(tape_meta_append_topic(&topic, write_two, &s) == TAPE_INVALID);
+    type.schema = (tape_bytes){bytes, UINT32_MAX};
+    topic.name = (tape_string_view){"/imu", UINT32_MAX};
+    CHECK(tape_meta_append_type(&type, write_two, &s) == TAPE_OVERFLOW);
+    CHECK(tape_meta_append_topic(&topic, write_two, &s) == TAPE_OVERFLOW);
+    CHECK(s.pos == 0);
+
+    type.schema = (tape_bytes){};
+    topic.name.size = 4;
+    topic.compression = (tape_compression)3;
+    CHECK(tape_meta_append_topic(&topic, write_two, &s) == TAPE_INVALID);
+    CHECK(s.pos == 0);
+    topic.compression = TAPE_COMPRESSION_NONE;
+    CHECK(tape_meta_append_type_file(&type, nullptr) == TAPE_INVALID);
+    CHECK(tape_meta_append_topic_file(&topic, nullptr) == TAPE_INVALID);
+    s.size = 2;
+    CHECK(tape_meta_append_type(&type, write_two, &s) == TAPE_IO_ERROR);
+    s.pos = 0;
+    CHECK(tape_meta_append_topic(&topic, write_two, &s) == TAPE_IO_ERROR);
+}
+
 static void invalid_descriptors(void) {
     tape_type_descriptor types[] = {
         {.id = 1, .name = {"a", 1}},
         {.id = 2, .name = {"b", 1}},
     };
     tape_topic_descriptor topics[] = {
-        {0, {"/a", 2}, 2},
-        {1, {"/b", 2}, 1},
+        {0, {"/a", 2}, 2, TAPE_COMPRESSION_NONE},
+        {1, {"/b", 2}, 1, TAPE_COMPRESSION_NONE},
     };
     tape_meta meta = {
         .uuid = uuid,
@@ -315,17 +325,20 @@ static void sparse_index(void) {
     CHECK(tape_meta_plan_index_read(&meta, 208, 9, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_OK);
     CHECK(!r.count);
     segments[1].length = 32;
+    CHECK(tape_meta_plan_index_read(&meta, 208, 9, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_INVALID);
+    segments[1].length = 64;
+    segments[2].offset = 208;
     CHECK(tape_meta_plan_index_read(&meta, 176, 9, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_OK);
-    CHECK(r.count == 1 && r.offsets[0] == 112 && r.lengths[0] == 64);
+    CHECK(r.count == 1 && r.offsets[0] == 144 && r.lengths[0] == 32);
     r.count = 4;
     CHECK(tape_meta_plan_index_read(&meta, 208, 7, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_IO_ERROR);
 }
 
 static void segment_format(void) {
     tape_type_descriptor type = {.id = 1, .name = {"T", 1}};
-    tape_topic_descriptor topic = {7, {"/imu", 4}, 1};
+    tape_topic_descriptor topic = {7, {"/imu", 4}, 1, TAPE_COMPRESSION_NONE};
     tape_index_segment segments[] = {
-        {7, 0x0102030405060708ULL, 64, {1, 2}, {3, 4}},
+        {7, 0x0102030405060710ULL, 64, {1, 2}, {3, 4}},
         {7, 16, 64, {1, 2}, {3, 4}},
     };
     tape_meta meta = {
@@ -333,7 +346,7 @@ static void segment_format(void) {
         .topic_count = 1, .index_segments = segments, .index_segment_count = 1,
     };
     const uint8_t record[] = {
-        3, 52,0,0,0, 7,0,0,0, 8,7,6,5,4,3,2,1, 64,0,0,0,0,0,0,0,
+        3, 52,0,0,0, 7,0,0,0, 16,7,6,5,4,3,2,1, 64,0,0,0,0,0,0,0,
         1,0,0,0,0,0,0,0, 2,0,0,0,0,0,0,0, 3,0,0,0,0,0,0,0, 4,0,0,0,0,0,0,0,
     };
     uint8_t bytes[128];
@@ -369,7 +382,9 @@ static void segment_format(void) {
     meta.index_segment_count = 2;
     CHECK(tape_meta_encoded_size(&meta, &size) == TAPE_INVALID);
     meta.index_segment_count = 1;
-    segments[0].offset = UINT64_MAX;
+    segments[0].offset = 17;
+    CHECK(tape_meta_encoded_size(&meta, &size) == TAPE_INVALID);
+    segments[0].offset = UINT64_MAX - 47;
     CHECK(tape_meta_encoded_size(&meta, &size) == TAPE_INVALID);
     segments[0].offset = 16;
     segments[0].source.min = 5;
@@ -381,6 +396,7 @@ int main(void) {
     round_trip();
     wire_format();
     invalid_descriptors();
+    append_errors();
     sparse_index();
     segment_format();
     return 0;

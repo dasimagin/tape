@@ -7,6 +7,18 @@ cc_library(
 )
 
 cc_library(
+    name = "io_internal",
+    hdrs = ["io_internal.h"],
+    deps = [":common"],
+)
+
+cc_library(
+    name = "file_internal",
+    hdrs = ["file_internal.h"],
+    deps = [":common"],
+)
+
+cc_library(
     name = "meta",
     srcs = [
         "meta.c",
@@ -15,20 +27,23 @@ cc_library(
         "meta_write.c",
     ],
     hdrs = ["meta.h"],
-    deps = [":common"],
+    deps = [":common", ":io_internal"],
 )
 
 cc_library(
     name = "meta_file",
     srcs = ["meta_file.c"],
     hdrs = ["meta_file.h"],
-    deps = [":meta"],
+    deps = [":file_internal", ":meta"],
 )
 
 cc_test(
     name = "meta_test",
     size = "small",
-    srcs = ["meta_test.c"],
+    srcs = [
+        "tests/meta_test.c",
+        "tests/test_helpers.h",
+    ],
     deps = [
         ":common",
         ":meta",

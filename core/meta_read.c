@@ -1,7 +1,7 @@
 #include "core/meta_internal.h"
+#include "core/io_internal.h"
 
 #include <stdlib.h>
-#include <string.h>
 #include <string.h>
 
 // Only stream input needs owned payloads. Buffer reads borrow all field data.
@@ -35,15 +35,6 @@ void tape_meta_free(const tape_meta *meta) {
     free(result);
 }
 
-static uint32_t load_u32(const uint8_t *p) {
-    return (uint32_t)p[0] | (uint32_t)p[1] << 8 |
-           (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
-}
-
-static uint64_t load_u64(const uint8_t *p) {
-    return load_u32(p) | (uint64_t)load_u32(p + 4) << 32;
-}
-
 static void *grow(void *data, size_t *capacity, size_t width) {
     if (*capacity > SIZE_MAX / width / 2) return nullptr;
     size_t n = *capacity ? *capacity * 2 : 8;
@@ -70,16 +61,16 @@ static tape_status parse_record(decoded_meta *result, uint8_t kind, tape_bytes p
         }
         result->types[meta->type_count++] = (tape_type_descriptor){
             .id = load_u32(p),
-            .encoding = (tape_encoding)(p[4] | p[5] << 8),
+            .encoding = (tape_encoding)load_u16(p + 4),
             .name = {(const char *)p + 10, name_size},
             .schema = {schema_size ? p + META_TYPE_FIXED + name_size : nullptr, schema_size},
         };
         return TAPE_OK;
     }
     if (kind == META_TOPIC) {
-        // id:u32, type_id:u32, name_size:u32, name
+        // id:u32, type_id:u32, compression:u16, name_size:u32, name
         if (payload.size < META_TOPIC_FIXED ||
-            load_u32(p + 8) != payload.size - META_TOPIC_FIXED) return TAPE_INVALID;
+            load_u32(p + 10) != payload.size - META_TOPIC_FIXED) return TAPE_INVALID;
         if (meta->topic_count == result->topic_capacity) {
             void *topics = grow(result->topics, &result->topic_capacity, sizeof *result->topics);
             if (!topics) return TAPE_NO_MEMORY;
@@ -88,6 +79,7 @@ static tape_status parse_record(decoded_meta *result, uint8_t kind, tape_bytes p
         result->topics[meta->topic_count++] = (tape_topic_descriptor){
             .id = load_u32(p),
             .type_id = load_u32(p + 4),
+            .compression = (tape_compression)load_u16(p + 8),
             .name = {(const char *)p + META_TOPIC_FIXED, payload.size - META_TOPIC_FIXED},
         };
         return TAPE_OK;
@@ -167,22 +159,6 @@ tape_status tape_meta_read_buffer(tape_bytes buffer, const tape_meta **out) {
 
 tape_status tape_meta_read_buffer_prefix(tape_bytes buffer, const tape_meta **out) {
     return read_buffer(buffer, true, out);
-}
-
-static tape_status read_exact(tape_read_fn read, void *context, uint8_t *dst,
-                              size_t size, bool *eof) {
-    size_t offset = 0;
-    while (offset < size) {
-        size_t n = read(context, dst + offset, size - offset);
-        if (n == SIZE_MAX || n > size - offset) return TAPE_IO_ERROR;
-        if (!n) {
-            if (!eof || offset) return TAPE_TRUNCATED;
-            *eof = true;
-            break;
-        }
-        offset += n;
-    }
-    return TAPE_OK;
 }
 
 // Grow with bytes received instead of allocating a full untrusted record up front.

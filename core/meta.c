@@ -70,6 +70,20 @@ static bool add_record(size_t *total, size_t fixed, size_t name, size_t schema) 
     return true;
 }
 
+tape_status meta_add_type_size(const tape_type_descriptor *type, size_t *total) {
+    if (!type || !type->name.size || !type->name.data ||
+        (type->schema.size && !type->schema.data)) return TAPE_INVALID;
+    return add_record(total, META_TYPE_FIXED, type->name.size, type->schema.size)
+        ? TAPE_OK : TAPE_OVERFLOW;
+}
+
+tape_status meta_add_topic_size(const tape_topic_descriptor *topic, size_t *total) {
+    if (!topic || !topic->name.data || !topic->name.size ||
+        topic->compression > TAPE_COMPRESSION_ZSTD) return TAPE_INVALID;
+    return add_record(total, META_TOPIC_FIXED, topic->name.size, 0)
+        ? TAPE_OK : TAPE_OVERFLOW;
+}
+
 tape_status meta_validate(const tape_meta *meta, size_t *encoded_size) {
     if (!meta || !tape_uuid_is_v4(meta->uuid) ||
         (meta->type_count && !meta->types) || (meta->topic_count && !meta->topics) ||
@@ -78,16 +92,12 @@ tape_status meta_validate(const tape_meta *meta, size_t *encoded_size) {
     }
     size_t total = sizeof meta->uuid.bytes;
     for (size_t i = 0; i < meta->type_count; ++i) {
-        const tape_type_descriptor *type = &meta->types[i];
-        if (!type->name.size || !type->name.data || (type->schema.size && !type->schema.data))
-            return TAPE_INVALID;
-        if (!add_record(&total, META_TYPE_FIXED, type->name.size, type->schema.size))
-            return TAPE_OVERFLOW;
+        tape_status status = meta_add_type_size(&meta->types[i], &total);
+        if (status != TAPE_OK) return status;
     }
     for (size_t i = 0; i < meta->topic_count; ++i) {
-        tape_string_view name = meta->topics[i].name;
-        if (!name.data || !name.size) return TAPE_INVALID;
-        if (!add_record(&total, META_TOPIC_FIXED, name.size, 0)) return TAPE_OVERFLOW;
+        tape_status status = meta_add_topic_size(&meta->topics[i], &total);
+        if (status != TAPE_OK) return status;
     }
     uint64_t end = 0;
     for (size_t i = 0; i < meta->index_segment_count; ++i) {
