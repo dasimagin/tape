@@ -144,3 +144,70 @@
 .tape-requirement:target {
   background: light-dark(#d9f1ff, #11344b);
 }
+
+.tape-proposal table {
+  display: block;
+  overflow-x: auto;
+  font-size: .875rem;
+  line-height: 1.4;
+}
+.tape-proposal table :is(th, td) {
+  min-width: 9rem;
+  width: 20%;
+  vertical-align: middle;
+}
+.tape-proposal table :is(th, td):first-child {
+  position: sticky;
+  left: 0;
+  min-width: 11rem;
+  z-index: 1;
+  font-weight: 600;
+  background: light-dark(#f6f9fc, #1a212a);
+}
+.tape-proposal table thead th,
+.tape-proposal table thead th:first-child {
+  background: light-dark(#c3e8ff, #164562);
+}
+
+.tape-proposal td:where(:not(:first-child)) {
+  background: light-dark(#ccf3dc, #1c4234);
+}
+.tape-proposal td:has(> em) {
+  background: light-dark(#fff1bf, #46391b);
+}
+.tape-proposal td:has(> strong) {
+  background: light-dark(#ffd3d3, #52292f);
+}
+.tape-proposal td > em {
+  font-style: normal;
+}
+.tape-proposal table .footnote-ref {
+  color: inherit;
+  margin-inline-start: .15em;
+}
+.tape-proposal .footnote-backref {
+  display: none;
+}
+.tape-proposal .footnote-ref::before {
+  content: "[";
+}
+.tape-proposal .footnote-ref::after {
+  content: "]";
+}
+.tape-proposal .footnotes {
+  margin-top: 0;
+  padding-top: 0;
+}
+.tape-proposal .footnotes > hr {
+  display: none;
+}
+.tape-proposal .footnotes ol {
+  margin-top: .65rem;
+}
+.tape-proposal .footnotes ol > li,
+.tape-proposal .footnotes ol > li > p {
+  margin-block: .25rem;
+}
+.tape-proposal .footnotes ol > li::marker {
+  content: "[" counter(list-item) "] ";
+}
