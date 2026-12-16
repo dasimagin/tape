@@ -2,15 +2,14 @@
   <img src="docs/static/logo.svg" width="96" height="96" alt="Tape">
 </p>
 
-**Tape** is a high-performance log container for timestamped text and binary messages.
+**Tape** is a high-performance time-based log container.
 It combines text logs, 2D markers, and 3D markers in a single append-only recording.
 See [documentation](https://dasimagin.github.io/tape/) for details.
 
 ## How to
 
-Tape uses [Bazel](https://bazel.build/) as its build system.
-Install [Bazelisk](https://github.com/bazelbuild/bazelisk)
-to download and run the Bazel version pinned in [`.bazelversion`](.bazelversion).
+Tape uses [bazel](https://bazel.build/) as build system.
+Install [bazelisk](https://github.com/bazelbuild/bazelisk) to download and run.
 
 **Build the documentation** from the repository root.
 
