@@ -1,0 +1,31 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_python//python:py_library.bzl", "py_library")
+load("@rules_python//python:py_test.bzl", "py_test")
+
+cc_binary(
+    name = "tape/_native.so",
+    srcs = ["module.cc"],
+    linkshared = True,
+    linkstatic = True,
+    deps = [
+        "//core:tape",
+        "@nanobind//:nanobind",
+    ],
+)
+
+py_library(
+    name = "tape",
+    srcs = ["tape/__init__.py"],
+    data = [":tape/_native.so"],
+    imports = ["."],
+    visibility = ["//visibility:public"],
+)
+
+py_test(
+    name = "tape_test",
+    size = "small",
+    srcs = ["tests/tape_test.py"],
+    legacy_create_init = False,
+    main = "tests/tape_test.py",
+    deps = [":tape"],
+)
