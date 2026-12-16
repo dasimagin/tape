@@ -137,3 +137,10 @@
   r: 5.5px;
   fill: var(--blue);
 }
+
+.tape-requirement {
+  scroll-margin-top: calc(var(--hextra-navbar-height) + 1rem);
+}
+.tape-requirement:target {
+  background: light-dark(#d9f1ff, #11344b);
+}

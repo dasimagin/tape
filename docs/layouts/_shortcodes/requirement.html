@@ -1,0 +1,3 @@
+{{- $name := .Get 0 -}}
+<strong class="tape-requirement" id="req-{{ $name | urlize }}">{{ $name }}.</strong>
+{{- /* Strip the trailing newline. */ -}}
