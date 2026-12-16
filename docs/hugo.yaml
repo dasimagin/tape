@@ -1,6 +1,7 @@
 baseURL: https://dasimagin.github.io/tape/
 title: Tape
 theme: hextra
+disableKinds: [taxonomy, term]
 
 menu:
   main:
