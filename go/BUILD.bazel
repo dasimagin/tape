@@ -1,0 +1,37 @@
+load("@rules_go//go:def.bzl", "go_binary", "go_library", "go_test")
+load("@rules_python//python:py_test.bzl", "py_test")
+
+go_library(
+    name = "tape",
+    srcs = ["tape.go"],
+    cgo = True,
+    cdeps = ["//core:tape"],
+    copts = ["-std=c23"],
+    importpath = "github.com/dasimagin/tape/go",
+    visibility = ["//visibility:public"],
+)
+
+go_test(
+    name = "tape_test",
+    size = "small",
+    srcs = ["tape_test.go"],
+    embed = [":tape"],
+)
+
+go_binary(
+    name = "interop",
+    testonly = True,
+    srcs = ["tests/interop.go"],
+    deps = [":tape"],
+)
+
+py_test(
+    name = "interop_test",
+    size = "small",
+    srcs = ["tests/interop_test.py"],
+    args = ["$(location :interop)"],
+    data = [":interop"],
+    legacy_create_init = False,
+    main = "tests/interop_test.py",
+    deps = ["//py:tape"],
+)
