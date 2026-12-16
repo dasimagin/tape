@@ -2,47 +2,78 @@
 title: Index
 weight: 3
 url: /format/index/
-description: How the temporal index locates chunks by topic and time.
+description: Binary layout, time lookup and chunk commits.
 ---
 
-Entries start after the 16-byte [file header](../#file-header).
-Each entry describes one chunk of a single topic. It records the topic `id`,
-the chunk's absolute offset and length in `data`, and the minimum and maximum
-timestamp for each available timeline. Both timelines point to the same
-bytes.
+## Binary layout
 
-## Lookup by time
+`index` uses one 64-byte entry per chunk, in
+`data` write order. Entries follow the [file header](../#file-header)
+without padding. All integers are unsigned and little-endian.
 
-Readers use optional [index segments](../meta/#index-segment)
-to select byte ranges in `index` for a given topic, timeline and time range.
+```text
+index        = uuid[16] | entry[64]*
+entry_offset = 16 + 64 * i    (i starts at 0)
+```
 
-Select a timeline and move the cursor. The highlighted rows show which
-chunks a reader must inspect for an exact timestamp match.
+## Chunk descriptor
 
-{{< index-lookup >}}
+| Entry offset | Field | Type | Meaning |
+| --- | --- | --- | --- |
+| 0 | `topic_id` | `u32` | [Topic](../meta/#topic-descriptor) in `meta` |
+| 4 | `offset` | `u64` | Absolute byte offset in `data`, at least 16 |
+| 12 | `length` | `u64` | Stored bytes including the chunk header |
+| 20 | `publish_min` | `u64` | Earliest publication time |
+| 28 | `publish_max` | `u64` | Latest publication time |
+| 36 | `source_min` | `u64` | Earliest source time |
+| 44 | `source_max` | `u64` | Latest source time |
+| 52 | `message_count` | `u64` | Number of messages in the chunk |
+| 60 | `crc32c` | `u32` | CRC-32C of entry bytes 0 through 59 |
 
-At 100 ms, only chunk A covers publication time. A delayed sample in B
-extends its source range back to 95 ms, so both chunks cover source time.
-The reader checks individual timestamps in each candidate chunk. A range
-match alone does not imply that a sample exists at that instant.
+- **Byte ranges** are nonempty, ordered by offset and disjoint.
+  The exclusive end `offset + length` must fit in `u64`.
+- **Time ranges** are inclusive and may overlap across chunks.
+  Use `[0, 2^64 - 1]` for unknown bounds.
+- **Index segments** in [`meta`](../meta/#index-segment) cover whole
+  entries. Each segment starts at an entry boundary.
+
+## Chunk mapping
+
+Example file offsets in bytes for the [Overview](../) recording.
+
+```text
+index   0          16           80           144          208
+        [ uuid   ] [ entry A  ] [ entry C  ] [ entry B  ]
+                        |            |            |
+                        v            v            v
+        [ uuid   ] [ /imu A   ] [ /camera  ] [ /imu B   ]
+data    0          16           528          8720         9232
+```
+
+| Chunk | Offset in `index` | `topic_id` | Offset in `data` | `length` |
+| --- | ---: | ---: | ---: | ---: |
+| A | 16 | 7 | 16 | 512 |
+| C | 80 | 8 | 528 | 8192 |
+| B | 144 | 7 | 8720 | 512 |
+
+## Timelines
+
+- `publish_ts` (primary) tracks when each message was published.
+- `source_ts` tracks when the source generated the data.
+
+| `/imu` chunk | `publish_ts` (ms) | `source_ts` (ms) |
+| --- | --- | --- |
+| A | 100-119 | 80-110 |
+| B | 120-139 | 95-125 |
+
+At 100 ms, `publish_ts` selects A. `source_ts` selects both A and B.
 
 ## Committing a chunk
 
-1. Append any new type and topic descriptors to `meta`.
+1. Append new type and topic descriptors to `meta`.
 2. Append the complete chunk to `data`.
-3. Append its entry to `index`. This entry commits the chunk.
-4. Optionally append an index segment to `meta` for a run of committed
-   entries from one topic.
+3. Append the entry to `index`. A complete, valid entry commits the chunk.
 
-An index entry is itself a commit record. No second commit in `meta`
-is required. For durable commits, persist the descriptors and chunk
-before making the index entry durable. A writer can batch these writes
-as long as it preserves that ordering.
-
-After a crash, readers ignore an incomplete final entry and any
-unreferenced bytes at the end of `data`. A missing or incomplete index segment record
-only increases the amount of `index` to scan.
-
-The on-disk validity check remains open. One option is a fixed-size entry
-with a trailing checksum. Length detects a short write, while a checksum
-helps detect a torn write that still occupies the expected number of bytes.
+For durable commits, persist the descriptors and chunk before the entry.
+Writers may batch writes while preserving this order. A streaming reader
+can deliver each committed chunk without waiting for an index segment.

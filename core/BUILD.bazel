@@ -50,3 +50,30 @@ cc_test(
         ":meta_file",
     ],
 )
+
+cc_library(
+    name = "index",
+    srcs = [
+        "index.c",
+        "index_read.c",
+    ],
+    hdrs = ["index.h"],
+    deps = [":common", ":io_internal"],
+)
+
+cc_library(
+    name = "index_file",
+    srcs = ["index_file.c"],
+    hdrs = ["index_file.h"],
+    deps = [":file_internal", ":index"],
+)
+
+cc_test(
+    name = "index_test",
+    size = "small",
+    srcs = [
+        "tests/index_test.c",
+        "tests/test_helpers.h",
+    ],
+    deps = [":common", ":index", ":index_file"],
+)
