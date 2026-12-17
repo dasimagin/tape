@@ -1,29 +1,43 @@
 # Tape for TypeScript
 
-Build with `bazel build -c opt //ts:tape`. Serve the files from
-`bazel-bin/ts/dist/` together, with application/wasm for the WASM file.
+## How to
+
+The [example](examples/imu.mts) writes one message to `/imu` and reads it back
+in memory using Node.js. Run these commands from the Tape repository root.
+
+```sh
+bazel build //ts:tape //ts/examples:imu
+node bazel-bin/ts/examples/imu.mjs
+```
+
+### Use with Bazel
+
+[Add Tape to your project](../README.md#use-tape-from-another-bazel-project).
+To run without cross-origin isolation, copy [zstd-wasm.patch](zstd-wasm.patch)
+next to your root `BUILD.bazel` and add this to your root `MODULE.bazel`.
+
+```starlark
+single_version_override(
+    module_name = "zstd",
+    patches = ["//:zstd-wasm.patch"],
+    patch_strip = 1,
+)
+```
+
+Collect the browser files in your `BUILD.bazel`.
+
+```starlark
+filegroup(name = "web", srcs = ["@tape//ts:tape"])
+```
+
+Serve `tape.mjs`, `tape.d.mts`, `native.mjs` and `native.wasm` together.
+Use `application/wasm` for the WebAssembly file.
+
+## API
 
 The browser SDK uses the same C core as Python and Go. Timestamps and byte
 offsets are unsigned bigint values. Payloads and schemas are Uint8Array copies
 that remain valid after the next read, WASM memory growth or close.
-
-```ts
-import { Reader, Writer, Compression } from "./tape.mjs";
-
-const writer = await Writer.create();
-const imu = writer.addTopic("/imu", "robot.Imu", { compression: Compression.ZSTD });
-writer.write(imu, new Uint8Array([1, 2]), 100n, 80n);
-const files = writer.close();
-
-const reader = await Reader.open(files);
-try {
-    for await (const message of reader.read({ topics: ["/imu"], start: 90n })) {
-        console.log(message.publishTs, message.payload);
-    }
-} finally {
-    reader.close();
-}
-```
 
 Reader.open accepts meta and index as Blob or Uint8Array. Data can also
 be an asynchronous range function taking a bigint offset and a byte count.

@@ -26,6 +26,26 @@ bazel build //core:tape
 bazel test //core/...
 ```
 
+### Use Tape from another Bazel project
+
+Clone Tape next to your project and add the following to your root
+`MODULE.bazel`. Bazel only applies overrides from the root module.
+
+```starlark
+bazel_dep(name = "tape")
+local_path_override(module_name = "tape", path = "../tape")
+
+git_override(
+    module_name = "llvm_lite",
+    remote = "https://github.com/dasimagin/bazel-common.git",
+    tag = "llvm-lite-bazel-v0.1.0",
+    strip_prefix = "llvm_lite",
+)
+```
+
+See the SDK examples for [Python](py/README.md), [Go](go/README.md),
+[Rust](rust/README.md) and [TypeScript](ts/README.md).
+
 ### Format and lint
 
 Format the C core, its tests and the WebAssembly bridge in place.

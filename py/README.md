@@ -1,25 +1,32 @@
 # Tape for Python
 
+## How to
+
+The [example](examples/imu.py) writes one message to `/imu` and reads it back
+from a new recording. Run these commands from the Tape repository root.
+
+```sh
+bazel build //py:tape //py/examples:imu
+bazel run //py/examples:imu -- "$(mktemp -d)/recording"
+```
+
+### Use with Bazel
+
+[Add Tape to your project](../README.md#use-tape-from-another-bazel-project).
+If needed, add the language rules to your `MODULE.bazel`.
+
+```starlark
+bazel_dep(name = "rules_python", version = "2.5.2")
+```
+
+Add `"@tape//py:tape"` to the `deps` of your `py_binary`.
+See the [example target](examples/BUILD.bazel) for the local equivalent.
+
+## API
+
 The C core handles topic registration, chunk boundaries, index commits and
 interval queries. Python uses nanobind and maps the three files in a recording
 directory for reading. The public API uses messages and topics.
-
-```python
-import tape
-
-with tape.Writer("recording", chunk_bytes=1 << 20, chunk_messages=0,
-                 segment_entries=256) as writer:
-    imu = writer.topics.add("/imu", "robot.Imu", encoding=tape.Encoding.FBS,
-                            compression=tape.Compression.ZSTD, schema=schema_bytes)
-    writer.write(imu, sample, publish_ts=100, source_ts=80)
-
-with tape.Reader("recording") as reader:
-    for topic in reader.topics:
-        print(topic.name, topic.message_type)
-    for message in reader.read(topics=["/imu"], start=80, end=90,
-                               timeline=tape.Timeline.SOURCE):
-        print(message.topic.name, message.publish_ts, message.payload)
-```
 
 - A writer creates a new directory with meta, index and data files sharing
   one UUIDv7. Existing recordings are never overwritten.

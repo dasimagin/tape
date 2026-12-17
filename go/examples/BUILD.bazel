@@ -1,0 +1,9 @@
+load("@rules_go//go:def.bzl", "go_binary")
+
+go_binary(
+    name = "imu",
+    srcs = ["imu.go"],
+    deps = ["//go:tape"],
+)
+
+exports_files(["imu.go"], visibility = ["//docs:__pkg__"])

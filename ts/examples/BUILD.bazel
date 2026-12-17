@@ -1,0 +1,18 @@
+genrule(
+    name = "imu",
+    srcs = ["imu.mts", "//ts:tape"],
+    outs = [
+        "imu.mjs",
+        "native.mjs",
+        "native.wasm",
+        "tape.mjs",
+    ],
+    tools = ["@nodejs//:node_bin", "@typescript//:bin/tsc", "@typescript//:lib"],
+    cmd = """
+        cp $(SRCS) $(@D)/
+        $(execpath @nodejs//:node_bin) $(execpath @typescript//:bin/tsc) \
+            --strict --target es2022 --module nodenext $(@D)/imu.mts
+    """,
+)
+
+exports_files(["imu.mts"], visibility = ["//docs:__pkg__"])

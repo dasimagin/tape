@@ -1,26 +1,31 @@
 # Tape for Go
 
+## How to
+
+The [example](examples/imu.go) writes one message to `/imu` and reads it back
+from a new recording. Run these commands from the Tape repository root.
+
+```sh
+bazel build //go:tape //go/examples:imu
+bazel run //go/examples:imu -- "$(mktemp -d)/recording"
+```
+
+### Use with Bazel
+
+[Add Tape to your project](../README.md#use-tape-from-another-bazel-project).
+If needed, add the language rules to your `MODULE.bazel`.
+
+```starlark
+bazel_dep(name = "rules_go", version = "0.66.0")
+```
+
+Add `"@tape//go:tape"` to the `deps` of your `go_binary`.
+See the [example target](examples/BUILD.bazel) for the local equivalent.
+
+## API
+
 Import `github.com/dasimagin/tape/go` as `tape`. Build with Bazel and cgo.
 The C core owns the format, compression, indexing and query logic.
-
-```go
-w, err := tape.Create("recording", nil)
-if err != nil { return err }
-defer w.Close()
-imu, err := w.AddTopic(tape.Topic{Name: "/imu", MessageType: "robot.Imu",
-    Encoding: tape.FBS, Compression: tape.ZSTD})
-if err != nil { return err }
-if err := w.Write(imu, payload, 100, 80); err != nil { return err }
-if err := w.Close(); err != nil { return err }
-
-r, err := tape.Open("recording", nil)
-if err != nil { return err }
-defer r.Close()
-for msg, err := range r.Read(tape.Query{Topics: []string{"/imu"}}) {
-    if err != nil { return err }
-    fmt.Println(msg.PublishTS, msg.Payload)
-}
-```
 
 - Create requires a new directory. Nil options use 1 MiB chunks and
   256 entries per segment. Explicit zero message or segment limits disable

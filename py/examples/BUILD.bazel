@@ -1,0 +1,10 @@
+load("@rules_python//python:py_binary.bzl", "py_binary")
+
+py_binary(
+    name = "imu",
+    srcs = ["imu.py"],
+    legacy_create_init = False,
+    deps = ["//py:tape"],
+)
+
+exports_files(["imu.py"], visibility = ["//docs:__pkg__"])
