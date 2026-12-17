@@ -1,6 +1,5 @@
-[![Build](https://img.shields.io/github/actions/workflow/status/dasimagin/tape/build.yml?branch=master&label=Build)](https://github.com/dasimagin/tape/actions/workflows/build.yml)
-[![Test](https://img.shields.io/github/actions/workflow/status/dasimagin/tape/test.yml?branch=master&label=Test)](https://github.com/dasimagin/tape/actions/workflows/test.yml)
-[![Documentation build](https://img.shields.io/github/actions/workflow/status/dasimagin/tape/docs.yml?branch=master&label=Docs)](https://github.com/dasimagin/tape/actions/workflows/docs.yml)
+[![CI](https://img.shields.io/github/actions/workflow/status/dasimagin/tape/ci.yml?branch=master&label=CI)](https://github.com/dasimagin/tape/actions/workflows/ci.yml)
+[![Docs](https://img.shields.io/badge/Docs-GitHub%20Pages-blue)](https://dasimagin.github.io/tape/)
 
 <p align="center">
   <picture>
@@ -15,8 +14,29 @@ See [documentation](https://dasimagin.github.io/tape/) for details.
 
 ## How to
 
-Tape uses [bazel](https://bazel.build/) as build system.
-Install [bazelisk](https://github.com/bazelbuild/bazelisk) to run commands below.
+Install [Bazelisk](https://github.com/bazelbuild/bazelisk) to run
+[Bazel](https://bazel.build/). Bazel provides clang-format and clang-tidy.
+
+**Format and check C code.** Both commands cover the C core and the WebAssembly
+bridge. Static analysis runs on the core and its tests.
+
+```sh
+bazel run //:format
+bazel run //:lint
+```
+
+Use `bazel run //:format -- --check` to check formatting without editing files.
+
+**Build and test.**
+
+```sh
+bazel build //...
+bazel test //...
+```
+
+CI selects checks by changed paths. Code changes build all SDKs and run the
+full test suite. A manual run selects all checks. Only `master` publishes
+the site after the selected checks pass.
 
 **Preview changes locally** with live reload.
 

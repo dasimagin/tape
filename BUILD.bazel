@@ -1,0 +1,34 @@
+load("@rules_python//python:py_binary.bzl", "py_binary")
+load("//:tools/headers.bzl", "headers")
+
+headers(
+    name = "codec_headers",
+    deps = ["@lz4//:lz4", "@zstd//:zstd"],
+)
+
+py_binary(
+    name = "format",
+    srcs = ["tools/style.py"],
+    args = ["$(rootpath @llvm_toolchain//:clang-format)"],
+    data = ["@llvm_toolchain//:clang-format"],
+    main = "tools/style.py",
+)
+
+py_binary(
+    name = "lint",
+    srcs = ["tools/style.py"],
+    args = [
+        "$(rootpath @llvm_toolchain//:clang-format)",
+        "--check",
+        "--tidy",
+        "$(rootpath @llvm_toolchain//:clang-tidy)",
+        "--headers",
+        "$(rootpaths :codec_headers)",
+    ],
+    data = [
+        ":codec_headers",
+        "@llvm_toolchain//:clang-format",
+        "@llvm_toolchain//:clang-tidy",
+    ],
+    main = "tools/style.py",
+)

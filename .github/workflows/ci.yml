@@ -1,0 +1,170 @@
+name: CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [master, main]
+  merge_group:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  changes:
+    name: Changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      lint: ${{ steps.plan.outputs.lint }}
+      code: ${{ steps.plan.outputs.code }}
+      docs: ${{ steps.plan.outputs.docs }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select checks
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          if [[ "$GITHUB_EVENT_NAME" == push ]]; then
+            if [[ "$GITHUB_REF" == refs/heads/master ]]; then
+              # Include changes from failed or cancelled runs.
+              BASE=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=master&event=push&status=success&per_page=1" \
+                --jq '.workflow_runs[0].head_sha // empty')
+            else
+              BASE=$(git merge-base origin/master HEAD || true)
+            fi
+          fi
+
+          # No baseline (including a manual run) means a full check.
+          changed() {
+            if [[ -n "$BASE" ]] && git diff --quiet "$BASE" HEAD -- "$@"; then
+              echo false
+            else
+              echo true
+            fi
+          }
+          common=(.bazelrc .bazelversion MODULE.bazel MODULE.bazel.lock .github/workflows/ci.yml)
+          lint=(BUILD.bazel tools/ .clang-format .clang-tidy 'core/*.c' 'core/*.h' core/BUILD.bazel ts/bridge.c)
+          {
+            echo "lint=$(changed "${common[@]}" "${lint[@]}")"
+            echo "code=$(changed "${common[@]}" BUILD.bazel core/ py/ go/ rust/ ts/ ':!*.md')"
+            echo "docs=$(changed "${common[@]}" docs/)"
+          } >> "$GITHUB_OUTPUT"
+
+  lint:
+    name: Lint
+    needs: changes
+    if: needs.changes.outputs.lint == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+          cache-save: false
+      - run: bazel run //:lint
+
+  build:
+    name: Build
+    needs: changes
+    if: needs.changes.outputs.code == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+          disk-cache: true
+      - run: bazel build -- //... -//docs/...
+
+  test:
+    name: Test
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+          disk-cache: true
+      - run: bazel test //...
+
+  docs:
+    name: Docs
+    needs: changes
+    if: needs.changes.outputs.docs == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: bazel-contrib/setup-bazel@0.19.2
+        with:
+          bazelisk-cache: true
+          repository-cache: true
+          cache-save: false
+      - run: bazel build //docs:site
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/master'
+        with:
+          path: bazel-bin/docs/site
+
+  ci:
+    name: CI
+    if: always()
+    needs: [changes, lint, build, test, docs]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require every selected check to pass
+        env:
+          RESULTS: ${{ toJSON(needs) }}
+        run: |
+          jq -e '
+            def passed($selected):
+              ($selected == "true" and .result == "success") or
+              ($selected == "false" and .result == "skipped");
+            .changes.outputs as $plan |
+            .changes.result == "success" and
+            (.lint  | passed($plan.lint)) and
+            (.build | passed($plan.code)) and
+            (.test  | passed($plan.code)) and
+            (.docs  | passed($plan.docs))
+          ' <<< "$RESULTS"
+
+  deploy:
+    name: Publish documentation
+    needs: [ci, docs]
+    if: >-
+      !cancelled() && github.ref == 'refs/heads/master' &&
+      needs.ci.result == 'success' && needs.docs.result == 'success'
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
