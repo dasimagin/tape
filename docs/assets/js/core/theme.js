@@ -15,7 +15,7 @@
     tapeThemeMode = target.value;
     applyTapeTheme();
     try {
-      sessionStorage.setItem("tape-theme", tapeThemeMode);
+      localStorage.setItem("tape-theme", tapeThemeMode);
     } catch {
       // The control still works when storage is disabled.
     }

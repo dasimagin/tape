@@ -1,8 +1,8 @@
-// Apply the tab's preference before first paint, independently of other Pages sites.
+// Apply Tape's saved preference before first paint.
 const tapeTheme = window.matchMedia("(prefers-color-scheme: dark)");
 let tapeThemeMode = "system";
 try {
-  const saved = sessionStorage.getItem("tape-theme");
+  const saved = localStorage.getItem("tape-theme");
   if (saved === "dark" || saved === "light") tapeThemeMode = saved;
 } catch {
   // Follow the system when storage is disabled.
