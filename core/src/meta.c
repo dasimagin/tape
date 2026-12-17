@@ -122,7 +122,7 @@ tape_status meta_add_topic_size(const tape_topic_descriptor *topic,
 }
 
 tape_status meta_validate(const tape_meta *meta, size_t *encoded_size) {
-  if (!meta || !tape_uuid_is_v4(meta->uuid) ||
+  if (!meta || !tape_uuid_supported(meta->uuid) ||
       (meta->type_count && !meta->types) ||
       (meta->topic_count && !meta->topics) ||
       (meta->index_segment_count &&

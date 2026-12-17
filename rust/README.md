@@ -4,7 +4,7 @@ Build with `bazel build //rust:tape` and test with `bazel test //rust:tests`.
 The Rust API owns file I/O and wraps the C core for serialization, compression
 and queries. It requires no Cargo dependencies.
 
-- Create a fresh directory with a caller-supplied UUIDv4. Call `close` to
+- Create a fresh directory with a UUIDv7 from `tape::generate_uuid()`. Call `close` to
   observe flush errors. Dropping the writer closes it on a best-effort basis.
 - Open a snapshot of the index and metadata. Queries read matching chunks
   from the data file on demand. Time bounds are inclusive.
@@ -14,8 +14,8 @@ and queries. It requires no Cargo dependencies.
 ```rust
 use tape::{Compression, Reader, Timeline, Topic, Writer};
 
-fn record(path: &std::path::Path, uuid: [u8; 16]) -> std::io::Result<()> {
-    let mut writer = Writer::create(path, uuid, Default::default())?;
+fn record(path: &std::path::Path) -> std::io::Result<()> {
+    let mut writer = Writer::create(path, tape::generate_uuid()?, Default::default())?;
     let imu = writer.add_topic(Topic {
         name: "/imu",
         message_type: "robot.Imu",

@@ -165,7 +165,7 @@ static tape_status read_buffer(tape_bytes buffer, bool allow_partial_tail,
     return TAPE_TRUNCATED;
   }
   memcpy(uuid.bytes, buffer.data, sizeof uuid.bytes);
-  if (!tape_uuid_is_v4(uuid)) {
+  if (!tape_uuid_supported(uuid)) {
     return TAPE_INVALID;
   }
   buffer.data += sizeof uuid.bytes;
@@ -268,7 +268,7 @@ static tape_status read_stream(tape_read_fn read, void *context,
   if (status != TAPE_OK) {
     return status;
   }
-  if (!tape_uuid_is_v4(uuid)) {
+  if (!tape_uuid_supported(uuid)) {
     return TAPE_INVALID;
   }
   decoded_meta *result = calloc(1, sizeof *result);

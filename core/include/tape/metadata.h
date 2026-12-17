@@ -41,7 +41,7 @@ typedef struct {
 
 // All arrays and byte ranges are borrowed.
 typedef struct {
-  tape_uuid uuid; // Caller-supplied UUIDv4.
+  tape_uuid uuid; // Shared recording identifier.
   const tape_type_descriptor *types;
   size_t type_count;
   const tape_topic_descriptor *topics;

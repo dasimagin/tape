@@ -1,7 +1,7 @@
 use std::{env, fs, io, path::PathBuf};
 use tape::{Compression, Encoding, Reader, Timeline, Topic, Writer, WriterOptions};
 
-const UUID: [u8; 16] = [1, 2, 3, 4, 5, 6, 0x40, 8, 0x80, 10, 11, 12, 13, 14, 15, 16];
+const UUID: [u8; 16] = [1, 2, 3, 4, 5, 6, 0x70, 8, 0x80, 10, 11, 12, 13, 14, 15, 16];
 
 fn path(name: &str) -> PathBuf {
     PathBuf::from(env::var_os("TEST_TMPDIR").unwrap()).join(name)

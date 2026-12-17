@@ -15,6 +15,7 @@ typedef struct {
   size_t segment_entries; // Zero disables index segments.
 } tape_writer_options;
 
+// Supply one UUIDv7 per recording.
 // Sinks remain caller-owned. Initialize fresh streams at offset zero.
 [[nodiscard]] tape_status tape_writer_open(tape_uuid uuid, tape_sink meta,
                                            tape_sink index, tape_sink data,

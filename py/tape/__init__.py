@@ -8,7 +8,6 @@ import math
 import mmap
 import os
 from pathlib import Path
-from uuid import uuid4
 
 from . import _native
 
@@ -121,7 +120,7 @@ class Writer(_Handle):
         root = Path(path)
         root.mkdir()
         paths = [os.fsencode(root / name) for name in _FILES]
-        self._handle = _native.Writer(*paths, uuid4().bytes, chunk_bytes, chunk_messages,
+        self._handle = _native.Writer(*paths, chunk_bytes, chunk_messages,
                                       segment_entries)
         self.topics = _WriterTopics(self._handle)
 

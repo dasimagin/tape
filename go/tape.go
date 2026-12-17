@@ -33,7 +33,6 @@ import "C"
 
 import (
 	"context"
-	"crypto/rand"
 	"errors"
 	"fmt"
 	"iter"
@@ -143,6 +142,10 @@ func Create(path string, options *WriterOptions) (*Writer, error) {
 	if opts.ChunkBytes < 0 || opts.ChunkMessages < 0 || opts.SegmentEntries < 0 {
 		return nil, os.ErrInvalid
 	}
+	var id C.tape_uuid
+	if err := check(C.tape_uuid_generate(&id)); err != nil {
+		return nil, err
+	}
 	if err := os.Mkdir(path, 0755); err != nil {
 		return nil, err
 	}
@@ -158,10 +161,6 @@ func Create(path string, options *WriterOptions) (*Writer, error) {
 		}
 		w.files[i] = f
 	}
-	var id C.tape_uuid
-	rand.Read(unsafe.Slice((*byte)(unsafe.Pointer(&id)), 16))
-	id.bytes[6] = id.bytes[6]&15 | 64
-	id.bytes[8] = id.bytes[8]&63 | 128
 	limits := C.tape_writer_options{chunk_bytes: C.size_t(opts.ChunkBytes), chunk_messages: C.size_t(opts.ChunkMessages), segment_entries: C.size_t(opts.SegmentEntries)}
 	err := check(C.tape_writer_open(id, C.file_sink(w.files[0]), C.file_sink(w.files[1]), C.file_sink(w.files[2]), limits, &w.ptr))
 	if err != nil {

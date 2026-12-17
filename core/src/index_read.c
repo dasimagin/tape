@@ -13,7 +13,7 @@ tape_status tape_index_read_buffer(tape_bytes buffer,
     return TAPE_TRUNCATED;
   }
   memcpy(uuid.bytes, buffer.data, sizeof uuid.bytes);
-  if (!tape_uuid_is_v4(uuid)) {
+  if (!tape_uuid_supported(uuid)) {
     return TAPE_INVALID;
   }
   *reader = (tape_index_reader){
@@ -36,7 +36,7 @@ tape_status tape_index_read_stream(tape_read_fn read, void *context,
   if (status != TAPE_OK) {
     return status;
   }
-  if (!tape_uuid_is_v4(uuid)) {
+  if (!tape_uuid_supported(uuid)) {
     return TAPE_INVALID;
   }
   *reader = (tape_index_reader){

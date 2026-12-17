@@ -15,10 +15,11 @@ static size_t append(void *ctx, const uint8_t *p, size_t size) {
   return size;
 }
 
-API tape_writer *create(const uint8_t *uuid, size_t bytes, size_t messages,
-                        size_t segments) {
+API tape_writer *create(size_t bytes, size_t messages, size_t segments) {
   tape_uuid id;
-  memcpy(id.bytes, uuid, sizeof id.bytes);
+  if (tape_uuid_generate(&id) != TAPE_OK) {
+    return nullptr;
+  }
   tape_writer *w;
   tape_sink meta = {append, (void *)0}, index = {append, (void *)1},
             data = {append, (void *)2};

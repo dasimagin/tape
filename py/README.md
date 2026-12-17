@@ -22,7 +22,7 @@ with tape.Reader("recording") as reader:
 ```
 
 - A writer creates a new directory with meta, index and data files sharing
-  one UUIDv4. Existing recordings are never overwritten.
+  one UUIDv7. Existing recordings are never overwritten.
 - A topic has a unique name and a fixed type, encoding, optional schema and
   compression setting. Encoding defaults to RAW and compression to NONE.
 - Consecutive messages for one topic form a chunk. A topic change, the

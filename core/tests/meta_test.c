@@ -153,7 +153,7 @@ static void round_trip(void) {
 // Independent wire fixture, including the /imu example from the format page.
 static void wire_format(void) {
   uint8_t bytes[] = {
-      0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0x4c, 0xde, 0x8f, 0x10, 0x32, 0x54,
+      0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0x7c, 0xde, 0x8f, 0x10, 0x32, 0x54,
       0x76, 0x98, 0xba, 0xdc, 1,    15,   0,    0,    0,    5,    0,    0,
       0,    2,    0,    1,    0,    0,    0,    'T',  0,    0,    0,    0,
       2,    18,   0,    0,    0,    7,    0,    0,    0,    5,    0,    0,

@@ -8,6 +8,63 @@ static tape_sink sink(stream *s) { return (tape_sink){write_two, s, nullptr}; }
 
 static tape_bytes view(stream s) { return (tape_bytes){s.data, s.pos}; }
 
+static void uuid_header(void) {
+  // RFC 9562, Appendix A.6.
+  tape_uuid id = {{
+      0x01,
+      0x7f,
+      0x22,
+      0xe2,
+      0x79,
+      0xb0,
+      0x7c,
+      0xc3,
+      0x98,
+      0xc4,
+      0xdc,
+      0x0c,
+      0x0c,
+      0x07,
+      0x39,
+      0x8f,
+  }};
+  uint64_t ms;
+  CHECK(tape_uuid_is_v7(id));
+  CHECK(tape_uuid_version(id) == 7 && tape_uuid_variant(id) == 2);
+  CHECK(tape_uuid_timestamp_ms(id, &ms) == TAPE_OK && ms == 1645557742000ULL);
+  CHECK(tape_uuid_timestamp_ms(id, nullptr) == TAPE_INVALID);
+  id.bytes[8] = 0x7f;
+  CHECK(tape_uuid_variant(id) == 0);
+  id.bytes[8] = 0xc0;
+  CHECK(tape_uuid_variant(id) == 6);
+  id.bytes[8] = 0xe0;
+  CHECK(tape_uuid_variant(id) == 7);
+  CHECK(!tape_uuid_is_v7(id) &&
+        tape_uuid_timestamp_ms(id, &ms) == TAPE_INVALID);
+
+  tape_uuid legacy = uuid;
+  legacy.bytes[6] = 0x4c;
+  CHECK(tape_uuid_is_v4(legacy));
+  CHECK(tape_uuid_timestamp_ms(legacy, &ms) == TAPE_INVALID &&
+        ms == 1645557742000ULL);
+  tape_bytes header = {legacy.bytes, sizeof legacy.bytes};
+  tape_reader *r;
+  CHECK(tape_reader_open(header, header, header, 1024, &r) == TAPE_OK);
+  tape_reader_close(r);
+  CHECK(tape_reader_open(header, header, (tape_bytes){uuid.bytes, 16}, 1024,
+                         &r) == TAPE_INVALID);
+  stream output = {};
+  tape_writer *w;
+  CHECK(tape_writer_open(legacy, sink(&output), sink(&output), sink(&output),
+                         (tape_writer_options){1024}, &w) == TAPE_INVALID);
+
+  tape_uuid a, b;
+  CHECK(tape_uuid_generate(nullptr) == TAPE_INVALID);
+  CHECK(tape_uuid_generate(&a) == TAPE_OK && tape_uuid_is_v7(a));
+  CHECK(tape_uuid_generate(&b) == TAPE_OK && tape_uuid_is_v7(b));
+  CHECK(memcmp(a.bytes, b.bytes, sizeof a.bytes) != 0);
+}
+
 static void recording(void) {
   uint8_t m[1024], i[512], d[2048];
   stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0},
@@ -207,6 +264,7 @@ static void stop_token(void) {
 }
 
 int main(void) {
+  uuid_header();
   recording();
   segment_coverage();
   interrupted();

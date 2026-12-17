@@ -22,9 +22,20 @@ reading or decompressing the `/camera` chunk between them.
 
 ## File header
 
-Generate one UUIDv4 per tape. All three files start with the same 16 bytes
-in [RFC 9562](https://www.rfc-editor.org/rfc/rfc9562#section-5.4) byte order.
-Check the version and variant bits and verify that all three headers match.
+Generate one [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#section-5.7) per tape.
+All three files start with the same 16 bytes in RFC byte order.
+Readers also accept matching UUIDv4 headers from older recordings.
+
+| Field | Bits | Value |
+| --- | ---: | --- |
+| `unix_ts_ms` | 48 | UUID creation time in Unix milliseconds, big-endian |
+| `ver` | 4 | `7` |
+| `rand_a` | 12 | Random bits |
+| `var` | 2 | `0b10` |
+| `rand_b` | 62 | Random bits |
+
+UUID creation time is independent of `publish_ts` and `source_ts`.
+UUIDs generated in the same millisecond have no guaranteed order.
 
 ```text
 offset   0              16

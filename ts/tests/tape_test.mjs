@@ -38,7 +38,10 @@ r.close();
 assert.equal(new TextDecoder().decode(selected[0].payload), "payload");
 await mkdir(dir + "/output");
 for (const [k, blob] of Object.entries(w.close())) {
-    await writeFile(dir + "/output/" + k, new Uint8Array(await blob.arrayBuffer()));
+    const bytes = new Uint8Array(await blob.arrayBuffer());
+    assert.equal(bytes[6] >> 4, 7);
+    assert.equal(bytes[8] >> 6, 2);
+    await writeFile(dir + "/output/" + k, bytes);
 }
 
 const live = await Writer.create();

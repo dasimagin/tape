@@ -123,6 +123,13 @@ impl Drop for Output {
     }
 }
 
+/// Generate an RFC 9562 UUIDv7 for a new recording.
+pub fn generate_uuid() -> io::Result<[u8; 16]> {
+    let mut id = ffi::Uuid([0; 16]);
+    check(unsafe { ffi::tape_uuid_generate(&mut id) })?;
+    Ok(id.0)
+}
+
 pub struct Writer {
     raw: Handle,
     _outputs: [Output; 3],
@@ -135,10 +142,10 @@ impl Writer {
         options: WriterOptions,
     ) -> io::Result<Self> {
         let path = path.as_ref();
-        if uuid[6] >> 4 != 4 || uuid[8] >> 6 != 2 || options.chunk_bytes == 0 {
+        if uuid[6] >> 4 != 7 || uuid[8] >> 6 != 2 || options.chunk_bytes == 0 {
             return Err(io::Error::new(
                 io::ErrorKind::InvalidInput,
-                "expected UUIDv4 and positive chunk_bytes",
+                "expected UUIDv7 and positive chunk_bytes",
             ));
         }
         fs::create_dir(path)?;

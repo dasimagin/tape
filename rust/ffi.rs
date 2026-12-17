@@ -81,6 +81,7 @@ pub struct Range {
 }
 
 unsafe extern "C" {
+    pub fn tape_uuid_generate(out: *mut Uuid) -> Status;
     pub fn tape_writer_open(
         uuid: Uuid,
         meta: Sink,

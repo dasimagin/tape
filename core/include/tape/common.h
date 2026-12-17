@@ -8,14 +8,9 @@ typedef struct {
   uint8_t bytes[16];
 } tape_uuid;
 
-static inline bool tape_uuid_is_v4(tape_uuid uuid) {
-  return (uuid.bytes[6] & 0xf0) == 0x40 && (uuid.bytes[8] & 0xc0) == 0x80;
-}
-
-// Borrowed views. The caller owns the backing storage.
 typedef struct {
   const char *data;
-  size_t size; // UTF-8 byte count. No NUL terminator required.
+  size_t size; // UTF-8 byte count, no NUL terminator required.
 } tape_string_view;
 
 typedef struct {
@@ -52,3 +47,27 @@ typedef struct {
   uint64_t source_ts;
   tape_bytes payload;
 } tape_message;
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+// Generate a UUIDv7 using the system clock and 74 random bits.
+[[nodiscard]] tape_status tape_uuid_generate(tape_uuid *out);
+uint8_t tape_uuid_version(tape_uuid uuid);
+// Return the variant prefix as an integer (0, 2, 6 or 7). RFC 9562 uses 2.
+uint8_t tape_uuid_variant(tape_uuid uuid);
+// Return TAPE_INVALID for non-v7 identifiers. Outputs are unchanged on error.
+[[nodiscard]] tape_status tape_uuid_timestamp_ms(tape_uuid uuid, uint64_t *out);
+
+#ifdef __cplusplus
+}
+#endif
+
+static inline bool tape_uuid_is_v4(tape_uuid uuid) {
+  return tape_uuid_version(uuid) == 4 && tape_uuid_variant(uuid) == 2;
+}
+
+static inline bool tape_uuid_is_v7(tape_uuid uuid) {
+  return tape_uuid_version(uuid) == 7 && tape_uuid_variant(uuid) == 2;
+}

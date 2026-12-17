@@ -76,11 +76,8 @@ export class Writer {
     private constructor(m: Native, opts: WriterOptions) {
         this.#m = m;
         m.emit = (i, bytes) => this.#parts[i].push(bytes as Uint8Array<ArrayBuffer>);
-        const uuid = crypto.getRandomValues(new Uint8Array(16));
-        uuid[6] = (uuid[6] & 15) | 64;
-        uuid[8] = (uuid[8] & 63) | 128;
-        this.#handle = withBytes(m, uuid, p => m._create(p, size(opts.chunkBytes ?? 1 << 20, 1),
-            size(opts.chunkMessages ?? 0), size(opts.segmentEntries ?? 256)));
+        this.#handle = m._create(size(opts.chunkBytes ?? 1 << 20, 1),
+            size(opts.chunkMessages ?? 0), size(opts.segmentEntries ?? 256));
         if (!this.#handle) throw new Error("Cannot create writer");
     }
 

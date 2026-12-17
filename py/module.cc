@@ -3,7 +3,6 @@
 #include <nanobind/stl/vector.h>
 
 #include <cstdio>
-#include <cstring>
 #include <memory>
 #include <utility>
 
@@ -65,12 +64,11 @@ struct Writer {
     File meta, index, data;
     tape_writer *writer = nullptr;
 
-    Writer(nb::bytes m, nb::bytes i, nb::bytes d, nb::bytes uuid, size_t bytes,
+    Writer(nb::bytes m, nb::bytes i, nb::bytes d, size_t bytes,
            size_t messages, size_t segments)
         : meta(open_file(m)), index(open_file(i)), data(open_file(d)) {
         tape_uuid id;
-        if (uuid.size() != sizeof id.bytes) throw nb::value_error("Invalid UUID");
-        std::memcpy(id.bytes, uuid.c_str(), sizeof id.bytes);
+        check(tape_uuid_generate(&id));
         check(tape_writer_open(id, sink(meta.get()), sink(index.get()), sink(data.get()),
                                {bytes, messages, segments}, &writer));
     }
@@ -177,7 +175,7 @@ struct Reader {
 
 NB_MODULE(_native, m) {
     nb::class_<Writer>(m, "Writer")
-        .def(nb::init<nb::bytes, nb::bytes, nb::bytes, nb::bytes, size_t, size_t, size_t>())
+        .def(nb::init<nb::bytes, nb::bytes, nb::bytes, size_t, size_t, size_t>())
         .def("add", &Writer::add)
         .def("write", &Writer::write)
         .def("flush", [](Writer &w) { check(tape_writer_flush(w.writer)); })

@@ -76,7 +76,7 @@ tape_status tape_index_encoded_size(const tape_index *index, size_t *size) {
     return TAPE_INVALID;
   }
   *size = 0;
-  if (!index || !tape_uuid_is_v4(index->uuid) ||
+  if (!index || !tape_uuid_supported(index->uuid) ||
       (index->entry_count && !index->entries)) {
     return TAPE_INVALID;
   }
