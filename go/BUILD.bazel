@@ -28,10 +28,10 @@ go_binary(
 py_test(
     name = "interop_test",
     size = "small",
-    srcs = ["tests/interop_test.py"],
+    srcs = ["//core:tests/interop_test.py"],
     args = ["$(location :interop)"],
     data = [":interop"],
     legacy_create_init = False,
-    main = "tests/interop_test.py",
+    main = "//core:tests/interop_test.py",
     deps = ["//py:tape"],
 )

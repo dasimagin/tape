@@ -151,3 +151,8 @@ cc_test(
     ],
     deps = [":common", ":index", ":meta", ":tape"],
 )
+
+exports_files(
+    ["tests/interop_test.py"],
+    visibility = ["//go:__pkg__", "//rust:__pkg__"],
+)
