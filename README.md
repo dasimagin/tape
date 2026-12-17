@@ -1,3 +1,5 @@
+[![Build](https://img.shields.io/github/actions/workflow/status/dasimagin/tape/build.yml?branch=master&label=Build)](https://github.com/dasimagin/tape/actions/workflows/build.yml)
+[![Test](https://img.shields.io/github/actions/workflow/status/dasimagin/tape/test.yml?branch=master&label=Test)](https://github.com/dasimagin/tape/actions/workflows/test.yml)
 [![Documentation build](https://img.shields.io/github/actions/workflow/status/dasimagin/tape/docs.yml?branch=master&label=Docs)](https://github.com/dasimagin/tape/actions/workflows/docs.yml)
 
 <p align="center">

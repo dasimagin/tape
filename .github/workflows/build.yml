@@ -1,4 +1,4 @@
-name: Build and test
+name: Build
 
 on:
   push:
@@ -25,4 +25,3 @@ jobs:
           repository-cache: true
           disk-cache: true
       - run: bazel build //...
-      - run: bazel test //... --nocache_test_results --test_output=errors
