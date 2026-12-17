@@ -15,19 +15,34 @@ See [documentation](https://dasimagin.github.io/tape/) for details.
 ## How to
 
 Install [Bazelisk](https://github.com/bazelbuild/bazelisk) to run
-[Bazel](https://bazel.build/). Bazel provides clang-format and clang-tidy.
+[Bazel](https://bazel.build/). On macOS ARM64 and Linux x86_64 or ARM64,
+Bazel uses [LLVM Lite](https://github.com/dasimagin/bazel-common#llvm-lite)
+for Clang and clang-format.
 
-**Format and check C code.** Both commands cover the C core and the WebAssembly
-bridge. Static analysis runs on the core and its tests.
+### Build the C core
+
+```sh
+bazel build //core:tape
+bazel test //core/...
+```
+
+### Format and lint
+
+Format the C core, its tests and the WebAssembly bridge in place.
 
 ```sh
 bazel run //:format
-bazel run //:lint
 ```
 
-Use `bazel run //:format -- --check` to check formatting without editing files.
+Run all lint checks with `//:lint` or just the C formatting check with
+`//:clang_format_test`. Both commands leave files unchanged.
 
-**Build and test.**
+```sh
+bazel test //:lint
+bazel test //:clang_format_test
+```
+
+### Build and test everything
 
 ```sh
 bazel build //...
@@ -38,7 +53,9 @@ CI selects checks by changed paths. Code changes build all SDKs and run the
 full test suite. A manual run selects all checks. Only `master` publishes
 the site after the selected checks pass.
 
-**Preview changes locally** with live reload.
+### Preview the documentation
+
+Start the local server with live reload.
 
 ```sh
 bazel run //docs:serve
