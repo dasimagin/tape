@@ -15,6 +15,9 @@ menu:
     - name: Format
       pageRef: /format/
       weight: 2
+    - name: Docs
+      pageRef: /docs/
+      weight: 3
 
 params:
   footer:
