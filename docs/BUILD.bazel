@@ -6,9 +6,27 @@ hugo_theme(
     theme_name = "hextra",
 )
 
+# Stage the same sources that Hugo mounts during local development.
+genrule(
+    name = "sdk_examples",
+    srcs = [
+        "//go/examples:imu.go",
+        "//py/examples:imu.py",
+        "//rust/examples:imu.rs",
+        "//ts/examples:imu.mts",
+    ],
+    outs = [
+        "assets/examples/imu.go",
+        "assets/examples/imu.py",
+        "assets/examples/imu.rs",
+        "assets/examples/imu.mts",
+    ],
+    cmd = "cp $(SRCS) $(@D)/assets/examples/",
+)
+
 hugo_site(
     name = "site",
-    assets = glob(["assets/**"]),
+    assets = glob(["assets/**"]) + [":sdk_examples"],
     config = "hugo.yaml",
     content = glob(["content/**"]),
     layouts = glob(["layouts/**"]),

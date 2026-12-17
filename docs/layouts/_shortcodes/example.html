@@ -1,0 +1,6 @@
+{{- $path := printf "examples/%s" (.Get 0) -}}
+{{- with resources.Get $path -}}
+  {{- highlight .Content ($.Get 1) "" -}}
+{{- else -}}
+  {{- errorf "Missing SDK example %s" $path -}}
+{{- end -}}

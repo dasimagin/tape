@@ -33,3 +33,16 @@ params:
   theme:
     default: system
     displayToggle: false
+
+module:
+  mounts:
+    - source: assets
+      target: assets
+    - source: ../py/examples
+      target: assets/examples
+    - source: ../go/examples
+      target: assets/examples
+    - source: ../rust/examples
+      target: assets/examples
+    - source: ../ts/examples
+      target: assets/examples

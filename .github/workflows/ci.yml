@@ -60,7 +60,7 @@ jobs:
           {
             echo "lint=$(changed "${common[@]}" "${lint[@]}")"
             echo "code=$(changed "${common[@]}" BUILD.bazel core/ py/ go/ rust/ ts/ ':!*.md')"
-            echo "docs=$(changed "${common[@]}" docs/)"
+            echo "docs=$(changed "${common[@]}" docs/ py/examples/ go/examples/ rust/examples/ ts/examples/)"
           } >> "$GITHUB_OUTPUT"
 
   lint:
