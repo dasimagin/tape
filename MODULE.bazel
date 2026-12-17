@@ -1,6 +1,8 @@
 module(name = "tape")
 
+bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "emsdk", version = "6.0.11")
+bazel_dep(name = "llvm_lite")
 bazel_dep(name = "lz4", version = "1.10.0.bcr.2")
 bazel_dep(name = "nanobind", version = "3.1.0")
 bazel_dep(name = "platforms", version = "1.1.0")
@@ -9,7 +11,6 @@ bazel_dep(name = "rules_go", version = "0.66.0")
 bazel_dep(name = "rules_hugo", version = "0.2.0")
 bazel_dep(name = "rules_python", version = "2.5.2")
 bazel_dep(name = "rules_rust", version = "0.75.0")
-bazel_dep(name = "toolchains_llvm", version = "1.14.0")
 bazel_dep(name = "zstd", version = "1.5.7.bcr.3")
 
 python = use_extension("@rules_python//python/extensions:python.bzl", "python")
@@ -24,11 +25,14 @@ rust.toolchain(
 use_repo(rust, "rust_toolchains")
 register_toolchains("@rust_toolchains//:all")
 
-llvm = use_extension("@toolchains_llvm//toolchain/extensions:llvm.bzl", "llvm")
-llvm.toolchain(
-    name = "llvm_toolchain",
-    llvm_version = "23.1.5",
+git_override(
+    module_name = "llvm_lite",
+    remote = "https://github.com/dasimagin/bazel-common.git",
+    tag = "llvm-lite-bazel-v0.1.0",
+    strip_prefix = "llvm_lite",
 )
+
+llvm = use_extension("@llvm_lite//:extension.bzl", "llvm")
 use_repo(llvm, "llvm_toolchain")
 register_toolchains("@llvm_toolchain//:all")
 
