@@ -13,6 +13,8 @@ hugo_site(
     content = glob(["content/**"]),
     layouts = glob(["layouts/**"]),
     static = [
+        "static/full_logo_light.svg",
+        "static/full_logo_dark.svg",
         "static/google4b44e7544050c182.html",
         "static/logo.svg",
     ],

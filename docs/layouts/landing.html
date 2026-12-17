@@ -2,7 +2,10 @@
   {{ partial "sidebar.html" (dict "context" . "disableSidebar" true) }}
   <main id="content" class="tape-landing">
     <div>
-      <h1>{{ .Title }}</h1>
+      <h1>
+        <img class="hx:block hx:dark:hidden" src="{{ "full_logo_light.svg" | relURL }}" alt="{{ .Title }}">
+        <img class="hx:hidden hx:dark:block" src="{{ "full_logo_dark.svg" | relURL }}" alt="{{ .Title }}">
+      </h1>
       <p>{{ .Description }}</p>
       <div class="tape-actions">
         <a class="tape-cta" href="{{ (site.GetPage "/proposal").RelPermalink }}">Read the proposal <span aria-hidden="true">&rarr;</span></a>

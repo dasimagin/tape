@@ -28,5 +28,5 @@ params:
   search:
     enable: false
   theme:
-    default: light
+    default: system
     displayToggle: false

@@ -49,11 +49,9 @@
     margin-inline: auto;
   }
 }
-.tape-landing h1 {
-  font-size: clamp(2.75rem, 6vw, 4rem);
-  line-height: 1.15;
-  letter-spacing: -.04em;
-  font-weight: 700;
+.tape-landing h1 img {
+  width: clamp(9rem, 18vw, 12rem);
+  height: auto;
 }
 .tape-landing p {
   max-width: 34rem;
@@ -104,7 +102,7 @@
 }
 
 .content :is(p, li, td) a {
-  color: #08659b;
+  color: light-dark(#08659b, #65caff);
   font-weight: 600;
   text-decoration: none;
 }
@@ -113,7 +111,7 @@
   font-weight: inherit;
 }
 .content :is(p, li, td) a:is(:hover, :focus-visible) {
-  color: #0083c7;
+  color: light-dark(#0083c7, #95dcff);
 }
 .content :is(p, li, td) a:focus-visible {
   outline: 2px solid currentColor;
@@ -195,16 +193,16 @@
 }
 
 .hextra-code-block pre.chroma:has(> .language-text) {
-  background: #f4f5f7;
-  color: #374151;
+  background: light-dark(#f4f5f7, #1b222b);
+  color: light-dark(#374151, #dbe6f2);
 }
 
 .tape-layout {
   container-type: inline-size;
   margin-block: 1.625rem;
-  border: 1px solid #dfe4eb;
+  border: 1px solid light-dark(#dfe4eb, #394553);
   border-radius: .75rem;
-  color: #192335;
+  color: light-dark(#192335, #e1effa);
   font: .875rem ui-monospace, monospace;
 }
 .tape-steps {
@@ -219,7 +217,7 @@
   gap: .6875rem;
 }
 .tape-steps > div + div {
-  border-left: 1px solid #e4e9ef;
+  border-left: 1px solid light-dark(#e4e9ef, #394553);
 }
 .tape-steps > div + div::before {
   content: "\2192";
@@ -229,7 +227,7 @@
   transform: translate(-50%, -50%);
   padding: .1875rem;
   color: #8395a7;
-  background: white;
+  background: light-dark(white, #111);
   font: 1.1875rem system-ui;
 }
 .tape-steps strong {
@@ -251,12 +249,12 @@
 }
 .tape-files code {
   padding-inline: .625rem;
-  color: #036da8;
-  background: #def2ff;
+  color: light-dark(#036da8, #65caff);
+  background: light-dark(#def2ff, #15364b);
 }
 .tape-files code:nth-child(2) {
-  color: #707d90;
-  background: #f2f4f7;
+  color: light-dark(#707d90, #bdcada);
+  background: light-dark(#f2f4f7, #28323e);
 }
 @container (max-width: 31rem) {
   .tape-steps {
@@ -269,7 +267,7 @@
   }
   .tape-steps > div + div {
     border-left: 0;
-    border-top: 1px solid #e4e9ef;
+    border-top: 1px solid light-dark(#e4e9ef, #394553);
   }
   .tape-steps > div + div::before {
     content: "\2193";
@@ -279,13 +277,13 @@
 }
 
 .tape-lookup {
-  --accent: #036da8;
-  --line: #c6dfed;
+  --accent: light-dark(#036da8, #65caff);
+  --line: light-dark(#c6dfed, #374e61);
   margin-block: 1.5rem;
   font-size: .875rem;
   line-height: 1.5;
   position: relative;
-  background: #f7fbfe;
+  background: light-dark(#f7fbfe, #161f29);
   border: 1px solid var(--line);
   border-radius: .875rem;
   padding: 1rem;
@@ -309,7 +307,7 @@
 }
 .tape-lookup button[aria-pressed="true"] {
   background: var(--accent);
-  color: white;
+  color: light-dark(white, #071c30);
 }
 .tape-lookup label {
   display: block;
@@ -335,19 +333,19 @@
 }
 .tape-entry small {
   font-size: .8125rem;
-  color: #536173;
+  color: light-dark(#536173, #b2c2d4);
 }
 .tape-interval {
   height: .75rem;
   position: relative;
-  background: #e6eef5;
+  background: light-dark(#e6eef5, #304051);
   border-radius: .2rem;
   margin-right: .5rem;
 }
 .tape-interval span {
   position: absolute;
   inset-block: 0;
-  background: #9bb3c5;
+  background: light-dark(#9bb3c5, #748ba0);
   border-radius: inherit;
 }
 .tape-interval::after {
@@ -356,7 +354,7 @@
   left: var(--time);
   inset-block: -.5rem;
   width: 2px;
-  background: #162c42;
+  background: light-dark(#162c42, #e1effa);
 }
 .tape-entry.is-match .tape-interval span {
   background: #25b5fa;
@@ -375,3 +373,46 @@
   .tape-entry { grid-template-columns: 1rem 1fr 6rem; }
   .tape-entry small { grid-column: 2 / -1; }
 }
+
+.tape-theme {
+  position: fixed;
+  right: 1.25rem;
+  bottom: 1.25rem;
+  z-index: 50;
+  display: flex;
+  padding: 3px;
+  gap: 2px;
+  border: 1px solid light-dark(#dce3eb, #36404b);
+  border-radius: 2rem;
+  background: light-dark(#fff, #1c222a);
+  box-shadow: 0 3px 12px #10233812;
+}
+.tape-theme label {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  color: light-dark(#586879, #aab7c6);
+}
+.tape-theme input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.tape-theme label:hover {
+  background: light-dark(#f2f6fa, #2a333d);
+}
+.tape-theme label:has(:checked) {
+  color: light-dark(#036fa9, #66ceff);
+  background: light-dark(#e0f3ff, #153c55);
+}
+.tape-theme label:has(:focus-visible) {
+  outline: 2px solid #22aff8;
+  outline-offset: 1px;
+}
+@media print { .tape-theme { display: none; } }
