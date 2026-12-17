@@ -79,7 +79,7 @@ void tape_meta_free(const tape_meta *meta);
 
 // Append one record at EOF after writing the UUID header. Schema bytes are
 // part of the type record. The caller ensures uniqueness, references and
-// segment order across records. No previously written bytes are read.
+// segment order and per-topic prefix coverage. No prior bytes are read.
 [[nodiscard]] tape_status tape_meta_append_type(const tape_type_descriptor *type,
                                                tape_write_fn write, void *context);
 [[nodiscard]] tape_status tape_meta_append_topic(const tape_topic_descriptor *topic,
@@ -87,7 +87,7 @@ void tape_meta_free(const tape_meta *meta);
 [[nodiscard]] tape_status tape_meta_append_segment(const tape_index_segment *segment,
                                                   tape_write_fn write, void *context);
 
-// For decoded metadata, visit candidate byte ranges in order, including gaps.
+// Visit matching segments and any gaps beyond this topic's covered prefix.
 // index_size includes the UUID header. Returned ranges exclude it.
 [[nodiscard]] tape_status tape_meta_plan_index_read(const tape_meta *meta, uint64_t index_size,
                                                    tape_topic_id topic, tape_timeline timeline,

@@ -79,6 +79,62 @@ static void recording(void) {
     CHECK(tape_reader_open(view(meta), view(index), view(data), 1024, &r) == TAPE_INVALID);
 }
 
+static void segment_coverage(void) {
+    uint8_t m[1024], i[512], d[1024];
+    stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
+    tape_writer *w;
+    CHECK(tape_writer_open(uuid, sink(&meta), sink(&index), sink(&data),
+                           (tape_writer_options){1024, 1, 2}, &w) == TAPE_OK);
+    tape_type_descriptor type = {.name = {"T", 1}};
+    tape_topic_id a, b;
+    CHECK(tape_writer_add_topic(w, (tape_string_view){"a", 1}, &type, TAPE_COMPRESSION_NONE, &a) == TAPE_OK);
+    CHECK(tape_writer_add_topic(w, (tape_string_view){"b", 1}, &type, TAPE_COMPRESSION_NONE, &b) == TAPE_OK);
+    size_t descriptors = meta.pos;
+    // Two interrupted runs, a full segment and a tail with an earlier timestamp.
+    tape_topic_id ids[] = {a, b, a, a, a};
+    for (size_t j = 0; j < 5; ++j)
+        CHECK(tape_writer_write(w, ids[j], (tape_message){5 - j, j, {}}) == TAPE_OK);
+    tape_reader *r;
+    CHECK(tape_reader_open(view(meta), view(index), view(data), 1024, &r) == TAPE_OK);
+    const tape_meta *snapshot = tape_reader_meta(r);
+    CHECK(snapshot->index_segment_count == 3);
+    const tape_index_segment *segments = snapshot->index_segments;
+    CHECK(segments[0].topic_id == a && segments[0].length == 60);
+    CHECK(segments[1].topic_id == b && segments[1].length == 60);
+    CHECK(segments[2].topic_id == a && segments[2].length == 120);
+
+    // Omit B's segment. A's prefix is complete, but a combined query needs B.
+    uint8_t buf[1024];
+    stream partial = {buf, sizeof buf, descriptors};
+    memcpy(buf, m, descriptors);
+    CHECK(tape_meta_append_segment(&segments[0], write_two, &partial) == TAPE_OK);
+    CHECK(tape_meta_append_segment(&segments[2], write_two, &partial) == TAPE_OK);
+    tape_reader_close(r);
+    CHECK(tape_reader_open(view(partial), view(index), view(data), 1024, &r) == TAPE_OK);
+    tape_query *q;
+    tape_topic_id topic;
+    tape_message msg;
+    tape_time_range all = {0, UINT64_MAX};
+    CHECK(tape_reader_query(r, ids, 2, TAPE_PUBLISH_TIME, all, &q) == TAPE_OK);
+    for (size_t j = 0; j < 5; ++j)
+        CHECK(tape_query_next(q, &topic, &msg) == TAPE_OK && topic == ids[j] && msg.source_ts == j);
+    CHECK(tape_query_next(q, &topic, &msg) == TAPE_EOF);
+    tape_query_close(q);
+    tape_reader_close(r);
+
+    // A filtered query must not even decode the gap. Invalidate B's offset.
+    memset(i + 16 + TAPE_INDEX_ENTRY_SIZE + 4, 0, 8);
+    CHECK(tape_reader_open(view(partial), view(index), view(data), 1024, &r) == TAPE_OK);
+    CHECK(tape_reader_query(r, &a, 1, TAPE_PUBLISH_TIME, (tape_time_range){1, 3}, &q) == TAPE_OK);
+    for (uint64_t t = 3; t; --t)
+        CHECK(tape_query_next(q, &topic, &msg) == TAPE_OK && topic == a && msg.publish_ts == t);
+    CHECK(tape_query_next(q, &topic, &msg) == TAPE_EOF);
+    tape_query_close(q);
+    tape_reader_close(r);
+
+    CHECK(tape_writer_close(w) == TAPE_OK);
+}
+
 static void interrupted(void) {
     uint8_t m[256], i[256], d[32];
     stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
@@ -122,6 +178,7 @@ static void stop_token(void) {
 
 int main(void) {
     recording();
+    segment_coverage();
     interrupted();
     stop_token();
     return 0;

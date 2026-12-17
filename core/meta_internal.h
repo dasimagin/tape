@@ -19,6 +19,16 @@ static inline bool valid_segment(const tape_index_segment *s) {
            s->publish.min <= s->publish.max && s->source.min <= s->source.max;
 }
 
+// A newer meta snapshot may reference entries not yet visible in index.
+static inline uint64_t covered_end(const tape_meta *meta, tape_topic_id topic, uint64_t size) {
+    for (size_t i = meta->index_segment_count; i; --i) {
+        const tape_index_segment *s = &meta->index_segments[i - 1];
+        if (s->topic_id == topic && s->offset <= size &&
+            s->length <= size - s->offset) return s->offset + s->length;
+    }
+    return sizeof(tape_uuid);
+}
+
 // Validate one record and add its encoded size to the running total.
 tape_status meta_add_type_size(const tape_type_descriptor *type, size_t *total);
 tape_status meta_add_topic_size(const tape_topic_descriptor *topic, size_t *total);

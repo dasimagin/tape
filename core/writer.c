@@ -142,6 +142,9 @@ static void extend(tape_time_range *range, tape_time_range next) {
 
 static tape_status commit(tape_writer *w, const tape_message *messages, size_t count) {
     if (w->index_offset > UINT64_MAX - TAPE_INDEX_ENTRY_SIZE) return w->status = TAPE_OVERFLOW;
+    // Close short runs before committing the next topic's first entry.
+    if (w->segment.length && w->segment.topic_id != w->topic &&
+        publish_segment(w) != TAPE_OK) return w->status;
     tape_chunk_descriptor entry;
     tape_status status = tape_data_append_chunk(&w->data, w->topic, messages, count, &entry);
     if (status != TAPE_OK) return w->status = status;
@@ -153,10 +156,8 @@ static tape_status commit(tape_writer *w, const tape_message *messages, size_t c
     w->index_offset += TAPE_INDEX_ENTRY_SIZE;
     if (!w->options.segment_entries) return TAPE_OK;
 
-    // A segment must describe a contiguous run of one topic. Leave short
-    // interrupted runs uncovered instead of duplicating each index entry.
     tape_index_segment *s = &w->segment;
-    if (!s->length || s->topic_id != entry.topic_id) {
+    if (!s->length) {
         *s = (tape_index_segment){
             .topic_id = entry.topic_id, .offset = offset,
             .publish = entry.publish, .source = entry.source,

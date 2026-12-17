@@ -1,4 +1,5 @@
 #include "core/tape.h"
+#include "core/meta_internal.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -14,6 +15,7 @@ struct tape_query {
     tape_index_reader index;
     size_t segment;
     size_t index_size;
+    size_t covered;
     tape_data_reader data;
     tape_timeline timeline;
     tape_time_range time;
@@ -90,6 +92,12 @@ tape_status tape_reader_query(const tape_reader *r, const tape_topic_id *topics,
     }
     q->index = r->index;
     q->index_size = sizeof(tape_uuid) + q->index.remaining.size;
+    // A gap is safe to skip only within every selected topic's prefix.
+    q->covered = count ? q->index_size : sizeof(tape_uuid);
+    for (size_t i = 0; i < count && q->covered > sizeof(tape_uuid); ++i) {
+        uint64_t end = covered_end(r->meta, topics[i], q->index_size);
+        if (end < q->covered) q->covered = (size_t)end;
+    }
     q->timeline = timeline;
     q->time = time;
     q->all = !topics;
@@ -130,20 +138,32 @@ static bool overlaps(const tape_query *q, tape_time_range publish, tape_time_ran
     return bounds.min <= q->time.max && q->time.min <= bounds.max;
 }
 
-// Skip only entire segments outside the query. Always scan uncovered gaps.
+// Never skip the unsegmented tail, even for a query on an earlier time.
 static void skip_segments(tape_query *q) {
     const tape_meta *meta = q->data.meta;
     tape_bytes *remaining = &q->index.remaining;
     while (q->segment < meta->index_segment_count) {
         const tape_index_segment *s = &meta->index_segments[q->segment];
         size_t offset = q->index_size - remaining->size;
-        if (s->offset > offset) return;
+        uint64_t end = s->offset + s->length;
+        if (end <= offset) {
+            ++q->segment;
+            continue;
+        }
+        if (end > q->index_size) return;
+        if (s->offset > offset) {
+            if (s->offset > q->covered) return;
+            size_t gap = (size_t)s->offset - offset;
+            remaining->data += gap;
+            remaining->size -= gap;
+            offset += gap;
+        }
+        // Keep the cursor on a matching segment until all its entries are read.
+        if (selected(q, s->topic_id) && overlaps(q, s->publish, s->source)) return;
+        size_t skip = (size_t)end - offset;
+        remaining->data += skip;
+        remaining->size -= skip;
         ++q->segment;
-        if (s->offset < offset) continue;
-        if (s->length > remaining->size ||
-            (selected(q, s->topic_id) && overlaps(q, s->publish, s->source))) return;
-        remaining->data += s->length;
-        remaining->size -= s->length;
     }
 }
 

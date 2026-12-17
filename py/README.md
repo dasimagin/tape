@@ -30,9 +30,9 @@ with tape.Reader("recording") as reader:
   limit, flush or close ends a chunk. A larger message occupies its own
   chunk. Set chunk_messages to zero to disable the count limit.
 - Each committed chunk adds one index entry. A segment covers consecutive
-  entries of the same topic. It is written after segment_entries entries,
-  or on flush or close. Short runs interrupted by a topic change remain
-  uncovered. Set segment_entries to zero to disable segments.
+  entries of the same topic. A topic change, the segment_entries limit,
+  flush or close ends a segment. Set segment_entries to zero to disable
+  segments.
 - The writer appends the index entry after the corresponding chunk.
   Flush makes writes visible but does not guarantee power-loss durability.
 - Timestamps are unsigned 64-bit integers. A missing source timestamp

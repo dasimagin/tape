@@ -334,6 +334,23 @@ static void sparse_index(void) {
     CHECK(tape_meta_plan_index_read(&meta, 196, 7, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_IO_ERROR);
 }
 
+static void covered_prefix(void) {
+    tape_index_segment segments[] = {
+        {7, 76, 60, {10, 11}, {20, 21}},
+        {7, 196, 60, {12, 13}, {22, 23}},
+    };
+    tape_meta meta = {.index_segments = segments, .index_segment_count = 2};
+    tape_time_range time = {10, 10};
+    ranges r = {};
+    CHECK(tape_meta_plan_index_read(&meta, 316, 7, TAPE_PUBLISH_TIME, time, collect, &r) == TAPE_OK);
+    CHECK(r.count == 2 && r.offsets[0] == 76 && r.lengths[0] == 60);
+    CHECK(r.offsets[1] == 256 && r.lengths[1] == 60);
+    // A segment past the snapshot cannot establish coverage of the gap.
+    r = (ranges){};
+    CHECK(tape_meta_plan_index_read(&meta, 228, 7, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_OK);
+    CHECK(r.count == 1 && r.offsets[0] == 136 && r.lengths[0] == 92);
+}
+
 static void segment_format(void) {
     tape_type_descriptor type = {.id = 1, .name = {"T", 1}};
     tape_topic_descriptor topic = {7, {"/imu", 4}, 1, TAPE_COMPRESSION_NONE};
@@ -398,6 +415,7 @@ int main(void) {
     invalid_descriptors();
     append_errors();
     sparse_index();
+    covered_prefix();
     segment_format();
     return 0;
 }

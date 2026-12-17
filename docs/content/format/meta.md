@@ -82,6 +82,10 @@ Segments are ordered by offset and do not overlap.
 | `source_max` | `u64` | Latest source time |
 
 - **Time ranges** are inclusive.
-- **Writes** append each segment record after the corresponding index entries.
-- **Reads** include all gaps and the uncovered tail. Without segments,
-  readers scan all entries after the header.
+- **Coverage** is per topic. Segments must cover every entry for that topic
+  through the end of its last segment. Gaps may contain only other topics.
+- **Writes** append each segment after its entries. A topic change ends
+  the current segment, even if it has not reached the size limit.
+- **Reads** check matching segments and scan the tail after the topic's last
+  segment, regardless of the requested time range. Without segments for
+  that topic, start at the first entry.

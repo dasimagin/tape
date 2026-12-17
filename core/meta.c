@@ -126,21 +126,26 @@ tape_status tape_meta_plan_index_read(const tape_meta *meta, uint64_t index_size
 
     // Cut out only ranges known to be irrelevant. Adjacent reads stay merged.
     if (index_size < sizeof(tape_uuid)) return TAPE_TRUNCATED;
+    const uint64_t covered = covered_end(meta, topic, index_size);
     uint64_t start = sizeof(tape_uuid);
-    uint64_t end = 0;
+    uint64_t end = start;
     for (size_t i = 0; i < meta->index_segment_count; ++i) {
         const tape_index_segment *s = &meta->index_segments[i];
         if (!valid_segment(s) || s->offset < end) return TAPE_INVALID;
+        uint64_t previous = end;
         end = s->offset + s->length;
         if (end > index_size) break;
         tape_time_range bounds = timeline == TAPE_PUBLISH_TIME ? s->publish : s->source;
-        if (s->topic_id == topic && bounds.min <= time.max && time.min <= bounds.max)
-            continue;
-        if (start < s->offset) {
-            tape_status status = visit(context, start, s->offset - start);
+        bool match = s->topic_id == topic && bounds.min <= time.max && time.min <= bounds.max;
+        // Before the coverage boundary the gap preceding this segment is irrelevant.
+        uint64_t skip = s->offset < covered ? previous : s->offset;
+        uint64_t until = match ? s->offset : end;
+        if (skip == until) continue;
+        if (start < skip) {
+            tape_status status = visit(context, start, skip - start);
             if (status != TAPE_OK) return status;
         }
-        start = end;
+        start = until;
     }
     return start < index_size ? visit(context, start, index_size - start) : TAPE_OK;
 }
