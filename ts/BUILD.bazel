@@ -5,6 +5,7 @@ load("@rules_python//python:py_test.bzl", "py_test")
 cc_binary(
     name = "native",
     srcs = ["bridge.c"],
+    conlyopts = ["-std=c23"],
     linkopts = [
         "--no-entry",
         "-sMODULARIZE=1",

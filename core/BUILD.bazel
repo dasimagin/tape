@@ -1,6 +1,8 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:cc_test.bzl", "cc_test")
 
+C23 = ["-std=c23"]
+
 cc_library(
     name = "headers",
     hdrs = glob(["include/tape/*.h"]),
@@ -34,6 +36,7 @@ cc_library(
         "src/meta_write.c",
     ],
     hdrs = ["src/meta.h"],
+    conlyopts = C23,
     deps = [":common", ":io_internal"],
 )
 
@@ -41,6 +44,7 @@ cc_library(
     name = "meta_file",
     srcs = ["src/meta_file.c"],
     hdrs = ["src/meta_file.h"],
+    conlyopts = C23,
     deps = [":file_internal", ":meta"],
 )
 
@@ -51,6 +55,7 @@ cc_test(
         "tests/meta_test.c",
         "tests/test_helpers.h",
     ],
+    conlyopts = C23,
     deps = [
         ":common",
         ":meta",
@@ -65,6 +70,7 @@ cc_library(
         "src/index_read.c",
     ],
     hdrs = ["src/index.h"],
+    conlyopts = C23,
     deps = [":common", ":io_internal"],
 )
 
@@ -72,6 +78,7 @@ cc_library(
     name = "index_file",
     srcs = ["src/index_file.c"],
     hdrs = ["src/index_file.h"],
+    conlyopts = C23,
     deps = [":file_internal", ":index"],
 )
 
@@ -82,6 +89,7 @@ cc_test(
         "tests/index_test.c",
         "tests/test_helpers.h",
     ],
+    conlyopts = C23,
     deps = [":common", ":index", ":index_file"],
 )
 
@@ -93,6 +101,7 @@ cc_library(
         "src/data_write.c",
     ],
     hdrs = ["src/data.h"],
+    conlyopts = C23,
     deps = [
         ":common",
         ":index",
@@ -107,6 +116,7 @@ cc_library(
     name = "data_file",
     srcs = ["src/data_file.c"],
     hdrs = ["src/data_file.h"],
+    conlyopts = C23,
     deps = [":data", ":file_internal"],
 )
 
@@ -117,6 +127,7 @@ cc_test(
         "tests/data_test.c",
         "tests/test_helpers.h",
     ],
+    conlyopts = C23,
     deps = [
         ":common",
         ":data",
@@ -132,6 +143,7 @@ cc_library(
         "src/reader.c",
         "src/writer.c",
     ],
+    conlyopts = C23,
     visibility = ["//visibility:public"],
     deps = [":headers"],
     implementation_deps = [
@@ -149,6 +161,7 @@ cc_test(
         "tests/tape_test.c",
         "tests/test_helpers.h",
     ],
+    conlyopts = C23,
     deps = [":common", ":index", ":meta", ":tape"],
 )
 
