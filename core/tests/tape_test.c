@@ -26,13 +26,13 @@ static void recording(void) {
         CHECK(tape_writer_write(w, a, message) == TAPE_OK);
         byte++;
     }
-    CHECK(index.pos == 16 + 128);
+    CHECK(index.pos == 16 + 120);
     tape_reader *r;
     CHECK(tape_reader_open(view(meta), view(index), view(data), 1024, &r) == TAPE_OK);
     CHECK(!tape_reader_finished(r));
     const tape_meta *snapshot = tape_reader_meta(r);
     CHECK(snapshot->type_count == 1 && snapshot->index_segment_count == 1);
-    CHECK(snapshot->index_segments[0].offset == 16 && snapshot->index_segments[0].length == 128);
+    CHECK(snapshot->index_segments[0].offset == 16 && snapshot->index_segments[0].length == 120);
     CHECK(snapshot->index_segments[0].publish.min == 1 && snapshot->index_segments[0].publish.max == 4);
     tape_query *q;
     CHECK(tape_reader_query(r, &a, 1, TAPE_SOURCE_TIME, (tape_time_range){6, 7}, &q) == TAPE_OK);
@@ -45,7 +45,9 @@ static void recording(void) {
     tape_reader_close(r);
     CHECK(tape_writer_write(w, b, (tape_message){0, 0, {}}) == TAPE_OK);
     CHECK(tape_writer_close(w) == TAPE_OK);
-    CHECK(index.pos == 16 + 4 * 64);
+    CHECK(index.pos == 16 + 4 * 60);
+    const uint8_t stop[60] = {};
+    CHECK(memcmp(i + index.pos - sizeof stop, stop, sizeof stop) == 0);
     CHECK(tape_reader_open(view(meta), view(index), view(data), 1024, &r) == TAPE_OK);
     CHECK(tape_reader_finished(r));
     CHECK(tape_reader_query(r, &b, 1, TAPE_PUBLISH_TIME, (tape_time_range){0, 0}, &q) == TAPE_OK);
@@ -96,25 +98,25 @@ static void interrupted(void) {
 }
 
 static void stop_token(void) {
-    uint8_t bytes[81];
+    uint8_t bytes[77];
     memcpy(bytes, uuid.bytes, 16);
     stream s = {bytes, sizeof bytes, 16};
-    CHECK(tape_index_append_stop(write_two, &s) == TAPE_OK && s.pos == 80);
+    CHECK(tape_index_append_stop(write_two, &s) == TAPE_OK && s.pos == 76);
     s.pos = 0;
     tape_index_reader reader;
     tape_chunk_descriptor entry;
     CHECK(tape_index_read_stream(read_one, &s, &reader) == TAPE_OK);
     CHECK(tape_index_next(&reader, &entry) == TAPE_STOP);
-    CHECK(tape_index_next(&reader, &entry) == TAPE_STOP && s.pos == 80);
-    CHECK(tape_index_read_buffer((tape_bytes){bytes, 81}, &reader) == TAPE_OK);
+    CHECK(tape_index_next(&reader, &entry) == TAPE_STOP && s.pos == 76);
+    CHECK(tape_index_read_buffer((tape_bytes){bytes, 77}, &reader) == TAPE_OK);
     CHECK(tape_index_next(&reader, &entry) == TAPE_INVALID);
-    for (size_t n = 17; n < 80; ++n) {
+    for (size_t n = 17; n < 76; ++n) {
         CHECK(tape_index_read_buffer((tape_bytes){bytes, n}, &reader) == TAPE_OK);
         CHECK(tape_index_next_prefix(&reader, &entry) == TAPE_EOF);
     }
-    bytes[79] ^= 1;
-    CHECK(tape_index_read_buffer((tape_bytes){bytes, 80}, &reader) == TAPE_OK);
-    CHECK(tape_index_next(&reader, &entry) == TAPE_CHECKSUM_ERROR);
+    bytes[75] ^= 1;
+    CHECK(tape_index_read_buffer((tape_bytes){bytes, 76}, &reader) == TAPE_OK);
+    CHECK(tape_index_next(&reader, &entry) == TAPE_INVALID);
     CHECK(tape_index_read_stream(fail_read, nullptr, &reader) == TAPE_IO_ERROR);
 }
 

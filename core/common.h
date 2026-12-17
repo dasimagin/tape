@@ -44,7 +44,6 @@ typedef enum {
     TAPE_NO_MEMORY,
     TAPE_IO_ERROR,
     TAPE_EOF,
-    TAPE_CHECKSUM_ERROR,
     TAPE_STOP,  // Valid end-of-recording token in the index.
 } tape_status;
 
@@ -53,4 +52,4 @@ typedef enum {
 typedef size_t (*tape_read_fn)(void *context, uint8_t *data, size_t size);
 typedef size_t (*tape_write_fn)(void *context, const uint8_t *data, size_t size);
 
-enum { TAPE_INDEX_ENTRY_SIZE = 64 };
+enum { TAPE_INDEX_ENTRY_SIZE = 60 };

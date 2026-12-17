@@ -65,9 +65,9 @@ static void round_trip(void) {
         {0, {"/pose", 5}, 300, TAPE_COMPRESSION_NONE},
     };
     const tape_index_segment segments[] = {
-        {7, 16, 64, {100, 119}, {80, 110}},
-        {500, 80, 64, {100, 115}, {0, UINT64_MAX}},
-        {7, (1ULL << 33) + 16, 128, {120, 139}, {95, 125}},
+        {7, 16, 60, {100, 119}, {80, 110}},
+        {500, 76, 60, {100, 115}, {0, UINT64_MAX}},
+        {7, (1ULL << 33) + 44, 120, {120, 139}, {95, 125}},
     };
     const tape_meta original = {
         .uuid = uuid,
@@ -300,9 +300,9 @@ static tape_status collect(void *context, uint64_t offset, uint64_t length) {
 
 static void sparse_index(void) {
     tape_index_segment segments[] = {
-        {7, 16, 64, {100, 119}, {80, 110}},
-        {8, 80, 64, {100, 110}, {100, 110}},
-        {7, 144, 64, {120, 139}, {95, 125}},
+        {7, 16, 60, {100, 119}, {80, 110}},
+        {8, 76, 60, {100, 110}, {100, 110}},
+        {7, 136, 60, {120, 139}, {95, 125}},
     };
     tape_meta meta = {.index_segments = segments};
     tape_time_range time = {100, 100};
@@ -310,43 +310,43 @@ static void sparse_index(void) {
     CHECK(tape_meta_plan_index_read(&meta, 15, 7, TAPE_PUBLISH_TIME, time, collect, &r) == TAPE_TRUNCATED);
     CHECK(tape_meta_plan_index_read(&meta, 16, 7, TAPE_PUBLISH_TIME, time, collect, &r) == TAPE_OK);
     CHECK(!r.count);
-    CHECK(tape_meta_plan_index_read(&meta, 224, 7, TAPE_PUBLISH_TIME, time, collect, &r) == TAPE_OK);
-    CHECK(r.count == 1 && r.offsets[0] == 16 && r.lengths[0] == 208);
+    CHECK(tape_meta_plan_index_read(&meta, 212, 7, TAPE_PUBLISH_TIME, time, collect, &r) == TAPE_OK);
+    CHECK(r.count == 1 && r.offsets[0] == 16 && r.lengths[0] == 196);
     meta.index_segment_count = 3;
     r = (ranges){};
-    CHECK(tape_meta_plan_index_read(&meta, 224, 7, TAPE_PUBLISH_TIME, time, collect, &r) == TAPE_OK);
-    CHECK(r.count == 2 && r.offsets[0] == 16 && r.lengths[0] == 64);
-    CHECK(r.offsets[1] == 208 && r.lengths[1] == 16);
+    CHECK(tape_meta_plan_index_read(&meta, 212, 7, TAPE_PUBLISH_TIME, time, collect, &r) == TAPE_OK);
+    CHECK(r.count == 2 && r.offsets[0] == 16 && r.lengths[0] == 60);
+    CHECK(r.offsets[1] == 196 && r.lengths[1] == 16);
     r = (ranges){};
-    CHECK(tape_meta_plan_index_read(&meta, 224, 7, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_OK);
-    CHECK(r.count == 2 && r.offsets[0] == 16 && r.lengths[0] == 64);
-    CHECK(r.offsets[1] == 144 && r.lengths[1] == 80);
+    CHECK(tape_meta_plan_index_read(&meta, 212, 7, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_OK);
+    CHECK(r.count == 2 && r.offsets[0] == 16 && r.lengths[0] == 60);
+    CHECK(r.offsets[1] == 136 && r.lengths[1] == 76);
     r = (ranges){};
-    CHECK(tape_meta_plan_index_read(&meta, 208, 9, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_OK);
+    CHECK(tape_meta_plan_index_read(&meta, 196, 9, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_OK);
     CHECK(!r.count);
     segments[1].length = 32;
-    CHECK(tape_meta_plan_index_read(&meta, 208, 9, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_INVALID);
-    segments[1].length = 64;
-    segments[2].offset = 208;
-    CHECK(tape_meta_plan_index_read(&meta, 176, 9, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_OK);
-    CHECK(r.count == 1 && r.offsets[0] == 144 && r.lengths[0] == 32);
+    CHECK(tape_meta_plan_index_read(&meta, 196, 9, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_INVALID);
+    segments[1].length = 60;
+    segments[2].offset = 196;
+    CHECK(tape_meta_plan_index_read(&meta, 168, 9, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_OK);
+    CHECK(r.count == 1 && r.offsets[0] == 136 && r.lengths[0] == 32);
     r.count = 4;
-    CHECK(tape_meta_plan_index_read(&meta, 208, 7, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_IO_ERROR);
+    CHECK(tape_meta_plan_index_read(&meta, 196, 7, TAPE_SOURCE_TIME, time, collect, &r) == TAPE_IO_ERROR);
 }
 
 static void segment_format(void) {
     tape_type_descriptor type = {.id = 1, .name = {"T", 1}};
     tape_topic_descriptor topic = {7, {"/imu", 4}, 1, TAPE_COMPRESSION_NONE};
     tape_index_segment segments[] = {
-        {7, 0x0102030405060710ULL, 64, {1, 2}, {3, 4}},
-        {7, 16, 64, {1, 2}, {3, 4}},
+        {7, 0x1020304050606f4ULL, 60, {1, 2}, {3, 4}},
+        {7, 16, 60, {1, 2}, {3, 4}},
     };
     tape_meta meta = {
         .uuid = uuid, .types = &type, .type_count = 1, .topics = &topic,
         .topic_count = 1, .index_segments = segments, .index_segment_count = 1,
     };
     const uint8_t record[] = {
-        3, 52,0,0,0, 7,0,0,0, 16,7,6,5,4,3,2,1, 64,0,0,0,0,0,0,0,
+        3, 52,0,0,0, 7,0,0,0, 244,6,6,5,4,3,2,1, 60,0,0,0,0,0,0,0,
         1,0,0,0,0,0,0,0, 2,0,0,0,0,0,0,0, 3,0,0,0,0,0,0,0, 4,0,0,0,0,0,0,0,
     };
     uint8_t bytes[128];
@@ -384,7 +384,7 @@ static void segment_format(void) {
     meta.index_segment_count = 1;
     segments[0].offset = 17;
     CHECK(tape_meta_encoded_size(&meta, &size) == TAPE_INVALID);
-    segments[0].offset = UINT64_MAX - 47;
+    segments[0].offset = UINT64_MAX - 59;
     CHECK(tape_meta_encoded_size(&meta, &size) == TAPE_INVALID);
     segments[0].offset = 16;
     segments[0].source.min = 5;

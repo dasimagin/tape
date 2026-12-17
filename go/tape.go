@@ -102,8 +102,6 @@ func check(status C.tape_status) error {
 		return errors.New("tape: invalid recording or argument")
 	case C.TAPE_TRUNCATED:
 		return errors.New("tape: truncated recording")
-	case C.TAPE_CHECKSUM_ERROR:
-		return errors.New("tape: index checksum mismatch")
 	case C.TAPE_NO_SPACE:
 		return errors.New("tape: chunk exceeds body limit")
 	case C.TAPE_OVERFLOW:

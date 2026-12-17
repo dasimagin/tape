@@ -126,7 +126,7 @@ func TestInterrupted(t *testing.T) {
 	w, err := Create(path, nil)
 	must(t, err)
 	must(t, w.Close())
-	must(t, os.Truncate(filepath.Join(path, "index"), 79))
+	must(t, os.Truncate(filepath.Join(path, "index"), 75))
 	r, err := Open(path, nil)
 	must(t, err)
 	defer r.Close()

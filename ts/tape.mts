@@ -51,7 +51,7 @@ function size(n: number, min = 0, max = 0x7fffffff) {
 function check(status: number) {
     if (!status) return;
     const errors = ["", "Invalid data or argument", "Truncated recording", "Chunk exceeds limit",
-        "Size overflow", "Out of memory", "I/O error", "Unexpected EOF", "Index checksum mismatch"];
+        "Size overflow", "Out of memory", "I/O error", "Unexpected EOF"];
     throw new Error(errors[status] ?? "Tape error " + status);
 }
 

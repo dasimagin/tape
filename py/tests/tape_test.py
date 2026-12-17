@@ -53,7 +53,7 @@ class TapeTest(unittest.TestCase):
             t = w.topics.add("a", "bytes", compression=tape.Compression.LZ4)
             for i in range(2):
                 w.write(t, b"abc", i)
-            self.assertEqual((self.path / "index").stat().st_size, 16 + 64)
+            self.assertEqual((self.path / "index").stat().st_size, 16 + 60)
             before = (self.path / "meta").stat().st_size
             with tape.Reader(self.path) as snapshot:
                 self.assertFalse(snapshot.finished)
@@ -67,7 +67,7 @@ class TapeTest(unittest.TestCase):
         with tape.Reader(self.path) as r:
             self.assertTrue(r.finished)
             self.assertEqual([m.publish_ts for m in r.read(start=3)], [3, 4])
-        self.assertEqual((self.path / "index").stat().st_size, 16 + 4 * 64)
+        self.assertEqual((self.path / "index").stat().st_size, 16 + 4 * 60)
 
     def test_limits_and_tail(self):
         with tape.Writer(self.path, chunk_bytes=50, segment_entries=0) as w:
@@ -78,7 +78,7 @@ class TapeTest(unittest.TestCase):
                 w.write(t, item, 0)
         self.assertEqual((self.path / "meta").stat().st_size, before)
         index = (self.path / "index").read_bytes()
-        self.assertEqual(len(index), 16 + 4 * 64)
+        self.assertEqual(len(index), 16 + 4 * 60)
         self.assertEqual(struct.unpack_from("<Q", index, 16 + 52)[0], 2)
         (self.path / "index").write_bytes(index[:-7])
         with tape.Reader(self.path) as r:
@@ -128,7 +128,7 @@ class StreamTest(unittest.IsolatedAsyncioTestCase):
             async with asyncio.timeout(5):
                 self.assertEqual([m async for m in r.stream()], [])
         self.assertEqual((self.path / "meta").stat().st_size, 16)
-        self.assertEqual((self.path / "index").stat().st_size, 80)
+        self.assertEqual((self.path / "index").stat().st_size, 76)
         with tape.Reader(self.path) as r:
             self.assertTrue(r.finished)
             with self.assertRaises(ValueError):

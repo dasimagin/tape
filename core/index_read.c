@@ -50,16 +50,6 @@ static tape_status read_entry(tape_index_reader *reader, tape_chunk_descriptor *
     return status;
 }
 
-// Only a checksum failure at the very end is eligible for prefix recovery.
-// A valid entry never requires a lookahead on a live stream.
-static tape_status check_tail(tape_index_reader *reader) {
-    if (!reader->read) return reader->remaining.size ? TAPE_CHECKSUM_ERROR : TAPE_EOF;
-    uint8_t byte;
-    size_t n = reader->read(reader->context, &byte, 1);
-    if (n > 1) return TAPE_IO_ERROR;
-    return n ? TAPE_CHECKSUM_ERROR : TAPE_EOF;
-}
-
 static tape_status next(tape_index_reader *reader, tape_chunk_descriptor *out, bool prefix) {
     if (!reader || !out || !reader->data_end) return TAPE_INVALID;
     if (reader->status != TAPE_OK) return reader->status;
@@ -67,7 +57,6 @@ static tape_status next(tape_index_reader *reader, tape_chunk_descriptor *out, b
     tape_status status = read_entry(reader, &entry);
     if (status == TAPE_STOP && reader->remaining.size) status = TAPE_INVALID;
     if (prefix && status == TAPE_TRUNCATED) status = TAPE_EOF;
-    if (prefix && status == TAPE_CHECKSUM_ERROR) status = check_tail(reader);
     if (status == TAPE_OK && entry.offset < reader->data_end) status = TAPE_INVALID;
     if (status == TAPE_OK) {
         reader->data_end = entry.offset + entry.length;

@@ -68,22 +68,20 @@ Each [chunk body](../data/#chunk-header) can be decoded independently.
 
 ## Index segment
 
-An optional index segment record describes a contiguous run of complete
-`index` entries for one topic.
+Each optional index segment covers consecutive `index` entries for one topic.
+Segments are ordered by offset and do not overlap.
 
-| Payload offset | Field | Type | Meaning |
-| --- | --- | --- | --- |
-| 0 | `topic_id` | `u32` | Topic shared by all entries |
-| 4 | `offset` | `u64` | Entry offset in `index` (16 + 64 * i) |
-| 12 | `length` | `u64` | Positive multiple of 64 bytes |
-| 20 | `publish_min` | `u64` | Earliest publication time |
-| 28 | `publish_max` | `u64` | Latest publication time |
-| 36 | `source_min` | `u64` | Earliest source time |
-| 44 | `source_max` | `u64` | Latest source time |
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `topic_id` | `u32` | Topic shared by all entries |
+| `offset` | `u64` | Entry offset in `index` |
+| `length` | `u64` | Positive multiple of 60 bytes |
+| `publish_min` | `u64` | Earliest publication time |
+| `publish_max` | `u64` | Latest publication time |
+| `source_min` | `u64` | Earliest source time |
+| `source_max` | `u64` | Latest source time |
 
-- **Byte ranges** are ordered by offset and must not overlap.
-  The exclusive end `offset + length` must fit in `u64`.
-- **Time ranges** are inclusive. Use `[0, 2^64 - 1]` for unknown bounds.
+- **Time ranges** are inclusive.
 - **Writes** append each segment record after the corresponding index entries.
 - **Reads** include all gaps and the uncovered tail. Without segments,
   readers scan all entries after the header.

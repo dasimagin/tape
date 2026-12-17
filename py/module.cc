@@ -20,7 +20,6 @@ void check(tape_status status) {
         case TAPE_EOF: throw nb::stop_iteration();
         case TAPE_TRUNCATED: throw nb::value_error("Truncated tape");
         case TAPE_INVALID: throw nb::value_error("Invalid tape or argument");
-        case TAPE_CHECKSUM_ERROR: throw nb::value_error("Index checksum mismatch");
         case TAPE_NO_SPACE: throw nb::value_error("Chunk exceeds max_body_size");
         case TAPE_NO_MEMORY: throw std::bad_alloc();
         case TAPE_OVERFLOW: PyErr_SetString(PyExc_OverflowError, "Tape size overflow"); break;

@@ -33,7 +33,7 @@ typedef struct {
 extern "C" {
 #endif
 
-// Decode or encode one entry without a file header. Only the first 64 bytes
+// Decode or encode one entry without a file header. Only the first 60 bytes
 // are accessed. The caller checks cross-entry order for random access.
 [[nodiscard]] tape_status tape_index_decode_entry(tape_bytes bytes, tape_chunk_descriptor *out);
 [[nodiscard]] tape_status tape_index_encode_entry(const tape_chunk_descriptor *entry,
@@ -48,7 +48,7 @@ extern "C" {
                                                 tape_index_reader *reader);
 // TAPE_STOP signals a clean close. TAPE_EOF means no more available bytes.
 // Both statuses and errors are terminal.
-// The prefix variant tolerates a short tail or a bad checksum at EOF.
+// The prefix variant tolerates a short tail at EOF.
 [[nodiscard]] tape_status tape_index_next(tape_index_reader *reader, tape_chunk_descriptor *out);
 [[nodiscard]] tape_status tape_index_next_prefix(tape_index_reader *reader,
                                                 tape_chunk_descriptor *out);
