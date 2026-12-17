@@ -1,0 +1,59 @@
+load("@emsdk//emscripten_toolchain:wasm_rules.bzl", "wasm_cc_binary")
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+load("@rules_python//python:py_test.bzl", "py_test")
+
+cc_binary(
+    name = "native",
+    srcs = ["bridge.c"],
+    linkopts = [
+        "--no-entry",
+        "-sMODULARIZE=1",
+        "-sEXPORT_ES6=1",
+        "-sALLOW_MEMORY_GROWTH=1",
+        "-sEXPORTED_FUNCTIONS=_malloc,_free,_tape_writer_flush,_tape_writer_close,_tape_reader_finished,_tape_reader_close,_tape_query_close",
+        "-sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString",
+        "-sFILESYSTEM=0",
+        "-sENVIRONMENT=web,worker,node",
+    ],
+    tags = ["manual"],
+    deps = ["//core:tape"],
+)
+
+wasm_cc_binary(
+    name = "wasm",
+    cc_target = ":native",
+    threads = "off",
+    outputs = ["native.js", "dist/native.wasm"],
+)
+
+genrule(
+    name = "loader",
+    srcs = [":native.js"],
+    outs = ["dist/native.mjs"],
+    cmd = "cp $< $@",
+)
+
+genrule(
+    name = "sdk",
+    srcs = ["tape.mts", "native.d.mts"],
+    outs = ["dist/tape.mjs", "dist/tape.d.mts"],
+    tools = ["@nodejs//:node_bin", "@typescript//:bin/tsc", "@typescript//:lib"],
+    cmd = "$(execpath @nodejs//:node_bin) $(execpath @typescript//:bin/tsc) --strict --target es2022 --module nodenext --declaration --outDir $(@D)/dist $(location tape.mts)",
+)
+
+filegroup(
+    name = "tape",
+    srcs = [":sdk", ":loader", ":dist/native.wasm"],
+    visibility = ["//visibility:public"],
+)
+
+py_test(
+    name = "tape_test",
+    size = "small",
+    srcs = ["tests/tape_test.py"],
+    args = ["$(location @nodejs//:node_bin)", "$(location tests/tape_test.mjs)", "$(location :dist/tape.mjs)"],
+    data = [":tape", ":dist/tape.mjs", "tests/tape_test.mjs", "@nodejs//:node_bin"],
+    legacy_create_init = False,
+    main = "tests/tape_test.py",
+    deps = ["//py:tape"],
+)

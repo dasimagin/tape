@@ -1,0 +1,100 @@
+#include <emscripten.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "core/tape.h"
+
+#define API EMSCRIPTEN_KEEPALIVE
+
+// JavaScript copies each view before returning to C.
+EM_JS(void, emit, (int file, const uint8_t *p, size_t size), {
+    Module["emit"](file, HEAPU8.slice(p, p + size));
+});
+
+static size_t append(void *ctx, const uint8_t *p, size_t size) {
+    emit((int)(uintptr_t)ctx, p, size);
+    return size;
+}
+
+API tape_writer *create(const uint8_t *uuid, size_t bytes, size_t messages, size_t segments) {
+    tape_uuid id;
+    memcpy(id.bytes, uuid, sizeof id.bytes);
+    tape_writer *w;
+    tape_sink meta = {append, (void *)0}, index = {append, (void *)1}, data = {append, (void *)2};
+    tape_writer_options opts = {bytes, messages, segments};
+    return tape_writer_open(id, meta, index, data, opts, &w) == TAPE_OK ? w : nullptr;
+}
+
+API int64_t add(tape_writer *w, const char *name, const char *type, uint16_t encoding,
+                uint16_t compression, const uint8_t *schema, size_t size) {
+    tape_type_descriptor desc = {0, {type, strlen(type)}, encoding, {schema, size}};
+    tape_topic_id id;
+    tape_status status = tape_writer_add_topic(w, (tape_string_view){name, strlen(name)},
+                                              &desc, compression, &id);
+    return status == TAPE_OK ? (int64_t)id : -(int64_t)status;
+}
+
+API int put(tape_writer *w, uint32_t id, const uint8_t *p, size_t n, uint64_t pub, uint64_t src) {
+    return tape_writer_write(w, id, (tape_message){pub, src, {p, n}});
+}
+
+EM_JS(void, topic, (uint32_t id, const char *name, size_t n, const char *type, size_t t,
+                    int enc, int codec, const uint8_t *schema, size_t size), {
+    Module["topic"](id, UTF8ToString(name, n), UTF8ToString(type, t),
+                    enc, codec, HEAPU8.slice(schema, schema + size));
+});
+
+API tape_reader *open_reader(const uint8_t *meta, size_t m, const uint8_t *index,
+                             size_t i, const uint8_t *data, size_t limit) {
+    tape_reader *r;
+    if (tape_reader_open((tape_bytes){meta, m}, (tape_bytes){index, i},
+                         (tape_bytes){data, 16}, limit, &r) != TAPE_OK) return nullptr;
+    const tape_meta *desc = tape_reader_meta(r);
+    for (size_t j = 0; j < desc->topic_count; ++j) {
+        const tape_topic_descriptor *s = &desc->topics[j];
+        for (size_t k = 0; k < desc->type_count; ++k) {
+            const tape_type_descriptor *t = &desc->types[k];
+            if (s->type_id != t->id) continue;
+            topic(s->id, s->name.data, s->name.size, t->name.data, t->name.size,
+                  t->encoding, s->compression, t->schema.data, t->schema.size);
+            break;
+        }
+    }
+    return r;
+}
+
+API tape_query *query(tape_reader *r, const uint32_t *ids, size_t count, int timeline,
+                      uint64_t start, uint64_t end, tape_query *prev) {
+    tape_query *q;
+    tape_status status = prev ? tape_reader_resume(r, prev, &q)
+        : tape_reader_query(r, ids, count, timeline, (tape_time_range){start, end}, &q);
+    return status == TAPE_OK ? q : nullptr;
+}
+
+EM_JS(void, request, (uint64_t offset, size_t length), {
+    Module["request"](offset, length);
+});
+
+API int next_range(tape_query *q) {
+    uint64_t offset;
+    size_t length;
+    tape_status status = tape_query_range(q, &offset, &length);
+    if (status == TAPE_OK) request(offset, length);
+    return status == TAPE_EOF ? -1 : (int)status;
+}
+
+API int supply(tape_query *q, const uint8_t *bytes, size_t size) {
+    return tape_query_supply(q, (tape_bytes){bytes, size});
+}
+
+EM_JS(void, message, (uint32_t id, uint64_t pub, uint64_t src, const uint8_t *p, size_t size), {
+    Module["message"](id, pub, src, HEAPU8.slice(p, p + size));
+});
+
+API int next_message(tape_query *q) {
+    tape_topic_id id;
+    tape_message m;
+    tape_status status = tape_query_message(q, &id, &m);
+    if (status == TAPE_OK) message(id, m.publish_ts, m.source_ts, m.payload.data, m.payload.size);
+    return status == TAPE_EOF ? -1 : (int)status;
+}

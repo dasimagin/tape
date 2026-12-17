@@ -1,0 +1,22 @@
+--- a/BUILD.bazel
++++ b/BUILD.bazel
+@@ -60,15 +60,18 @@
+     includes = ["lib"],
+     linkopts = select({
+         "@platforms//os:windows": [],
++        "@platforms//cpu:wasm32": [],
+         "//conditions:default": ["-pthread"],
+     }),
+     linkstatic = True,
+     local_defines = [
+         "XXH_NAMESPACE=ZSTD_",
+-        "ZSTD_MULTITHREAD",
+         "ZSTD_BUILD_SHARED=OFF",
+         "ZSTD_BUILD_STATIC=ON",
+     ] + select({
++        "@platforms//cpu:wasm32": [],
++        "//conditions:default": ["ZSTD_MULTITHREAD"],
++    }) + select({
+         "@platforms//os:windows": ["ZSTD_DISABLE_ASM"],
+         "//conditions:default": [],
+     }),

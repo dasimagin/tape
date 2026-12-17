@@ -126,7 +126,7 @@ cc_library(
         "writer.c",
     ],
     hdrs = ["tape.h"],
-    visibility = ["//go:__pkg__", "//py:__pkg__"],
+    visibility = ["//go:__pkg__", "//py:__pkg__", "//ts:__pkg__"],
     deps = [
         ":common",
         ":data",

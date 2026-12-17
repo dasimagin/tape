@@ -56,3 +56,26 @@ filegroup(
 )
 """,
 )
+
+bazel_dep(name = "rules_nodejs", version = "6.7.3")
+node = use_extension("@rules_nodejs//nodejs:extensions.bzl", "node")
+node.toolchain(node_version = "20.18.0")
+use_repo(node, "nodejs")
+
+http_archive(
+    name = "typescript",
+    urls = ["https://registry.npmjs.org/typescript/-/typescript-5.8.3.tgz"],
+    sha256 = "72e75dbeb92c2e6eb9a34cb59d74fab5c2ee6f32a0324a89405f6165d5a08374",
+    strip_prefix = "package",
+    build_file_content = """
+exports_files(["bin/tsc"])
+filegroup(name = "lib", srcs = glob(["lib/**"]), visibility = ["//visibility:public"])
+""",
+)
+
+# Keep browser builds usable without cross-origin isolation.
+single_version_override(
+    module_name = "zstd",
+    patches = ["//ts:zstd-wasm.patch"],
+    patch_strip = 1,
+)
