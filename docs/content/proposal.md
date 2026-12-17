@@ -18,10 +18,11 @@ supporting tools.
 
 1. {{< requirement "Topic model" >}} Store messages grouped by topic. Each topic
    has a single message type.
-2. {{< requirement "Multiple timelines" >}} Tape is a time-based container:
+2. {{< requirement "Multiple timelines" >}} Tape is a time-based container with
+   two fixed timelines:
    1. `publish_ts` &mdash; message publication time (primary timeline).
    2. `source_ts` &mdash; data generation time at the source.
-   3. Fast access to tape start and end times on any timeline.
+   3. Fast access to tape start and end times on either timeline.
 3. {{< requirement "Serialization" >}} Remain agnostic to the message serialization format.[^columnar]
 4. {{< requirement "Schema" >}} Allow writers to embed message schemas
    for self-contained recordings.
@@ -43,6 +44,8 @@ supporting tools.
    C++, Python, Go and TypeScript.
 10. {{< requirement "Support" >}} Minimal dependencies and support for multiple
     operating systems. Recordings can be read directly in browsers.
+11. {{< requirement "Extensibility" >}} Allow new record kinds in `meta` and
+    `index` without changing existing record layouts.
 
 [^columnar]: Tape treats message payloads as opaque bytes, so it cannot split their fields into columns. Columnar storage can speed up queries that read only a few fields across many messages.
 
@@ -124,10 +127,14 @@ same type often share byte patterns, which can improve compression.
 ### Three append-only files
 
 [{{< badge "Streaming" >}}](#req-streaming)
+[{{< badge "Extensibility" >}}](#req-extensibility)
 
 Store `meta`, `index`, and `data` in separate files so each can grow
-independently. After the shared UUID header, `meta` and `index` are streams
-of records, while `data` is a stream of chunks.
+independently. After the shared UUID header, `meta` and `index` each store
+an append-only sequence of records. The `data` file stores a sequence of chunks.
+
+Each `meta` record carries its kind and payload size. How to identify new
+record kinds in the fixed-size `index` entries remains open.
 
 Readers and writers can process all three sequentially without seeking
 or knowing the final recording size.
@@ -143,5 +150,6 @@ writer crash. A final stop token in `index` signals a clean shutdown.
 
 For large indexes, writers can add optional index segments to `meta`.
 Each segment summarizes consecutive `index` entries for one topic, with
-time ranges on both timelines. Readers skip segments outside the query
-and scan any entries not covered by a segment.
+time ranges on both timelines. For each requested topic, readers check
+matching segments and scan the tail after its last segment. Without
+segments for that topic, readers start at the first entry.
