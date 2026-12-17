@@ -121,9 +121,9 @@ tape_status tape_data_append_chunk(tape_data_writer *w, tape_topic_id topic,
     if (available < sizeof header || stored > available - sizeof header) return TAPE_OVERFLOW;
     chunk.length = (uint64_t)stored + sizeof header;
     store_u32(header, topic);
-    store_u64(header + 8, count);
-    store_u64(header + 16, stored);
-    store_u64(header + 24, raw);
+    store_u64(header + 4, count);
+    store_u64(header + 12, stored);
+    store_u64(header + 20, raw);
     if (w->buffer) {
         if (chunk.length > w->capacity - w->offset) return TAPE_NO_SPACE;
         uint8_t *p = w->buffer + w->offset;

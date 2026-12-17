@@ -101,11 +101,11 @@ static tape_status read_chunk(tape_data_reader *r, const tape_chunk_descriptor *
 
     tape_topic_id id = load_u32(header);
     const tape_topic_descriptor *topic = find_topic(r->meta, id);
-    if (!topic || load_u32(header + 4) || topic->compression > TAPE_COMPRESSION_ZSTD)
+    if (!topic || topic->compression > TAPE_COMPRESSION_ZSTD)
         return TAPE_INVALID;
-    uint64_t count = load_u64(header + 8);
-    uint64_t stored = load_u64(header + 16);
-    uint64_t raw = load_u64(header + 24);
+    uint64_t count = load_u64(header + 4);
+    uint64_t stored = load_u64(header + 12);
+    uint64_t raw = load_u64(header + 20);
     if (!stored || !count || count > raw / TAPE_MESSAGE_HEADER_SIZE) return TAPE_INVALID;
     if (stored > UINT64_MAX - sizeof header || offset > UINT64_MAX - sizeof header - stored)
         return TAPE_OVERFLOW;

@@ -3,7 +3,7 @@
 #include "core/index.h"
 #include "core/meta.h"
 
-enum { TAPE_CHUNK_HEADER_SIZE = 32, TAPE_MESSAGE_HEADER_SIZE = 24 };
+enum { TAPE_CHUNK_HEADER_SIZE = 28, TAPE_MESSAGE_HEADER_SIZE = 24 };
 
 typedef struct {
     uint64_t publish_ts;

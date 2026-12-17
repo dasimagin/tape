@@ -6,32 +6,32 @@ description: Binary layout of the tape uuid, type and topic descriptors, and opt
 
 ## Binary layout
 
-The [file header](../#file-header) contains the tape `uuid`. Records
-start at offset 16 and may be interleaved.
+`Meta` stores records after the [file header](../#file-header).
+Records of different kinds may be interleaved.
 
 ```text
-meta   = uuid[16] | record*
-record = kind:u8 | payload_size:u32 | payload[payload_size]
-bytes  = size:u32 | data[size]
+meta   = uuid[16] record*
+record = kind:u8 payload_size:u32 payload[payload_size]
+bytes  = size:u32 data[size]
 ```
 
 All integers are unsigned and little-endian. Sizes and offsets are in
 bytes. Fields have no padding. Names use `utf8` without a trailing `null` byte.
 
-| Kind | Payload | Size excluding the 5-byte header |
-| --- | --- | --- |
-| `1` | [Type descriptor](#type-descriptor) | `14 + name_size + schema_size` |
-| `2` | [Topic descriptor](#topic-descriptor) | `14 + name_size` |
-| `3` | [Index segment](#index-segment) | `52` |
+| Kind | Payload |
+| --- | --- |
+| `1` | [Type descriptor](#type-descriptor) |
+| `2` | [Topic descriptor](#topic-descriptor) |
+| `3` | [Index segment](#index-segment) |
 
 ## Type descriptor
 
-| Payload offset | Field | Type | Meaning |
-| --- | --- | --- | --- |
-| 0 | `type_id` | `u32` | Unique among types |
-| 4 | `encoding` | `u16` | Message encoding |
-| 6 | `name` | `bytes` | Nonempty type name |
-| `10 + name_size` | `schema` | `bytes` | Zero length if absent |
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `type_id` | `u32` | Unique among types |
+| `encoding` | `u16` | Message encoding |
+| `name` | `bytes` | Nonempty type name |
+| `schema` | `bytes` | Zero length if absent |
 
 | Value | Encoding | Example name |
 | --- | --- | --- |
@@ -41,21 +41,12 @@ bytes. Fields have no padding. Names use `utf8` without a trailing `null` byte.
 
 ## Topic descriptor
 
-| Payload offset | Field | Type | Meaning |
-| --- | --- | --- | --- |
-| 0 | `topic_id` | `u32` | Unique among topics |
-| 4 | `type_id` | `u32` | One fixed type per topic |
-| 8 | `compression` | `u16` | Fixed for all chunks of this topic |
-| 10 | `name` | `bytes` | Nonempty, unique within the tape |
-
-| Value | Compression |
-| --- | --- |
-| 0 | `none` |
-| 1 | `lz4` |
-| 2 | `zstd` |
-
-Topics sharing a message type may use different compression algorithms.
-Each [chunk](../data/#compression) is compressed independently.
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `topic_id` | `u32` | Unique among topics |
+| `type_id` | `u32` | One fixed type per topic |
+| `compression` | `u16` | Fixed for all chunks of this topic |
+| `name` | `bytes` | Nonempty, unique within the tape |
 
 Example topic record for `/imu` with `zstd`, including the record header.
 
@@ -63,6 +54,17 @@ Example topic record for `/imu` with `zstd`, including the record header.
 02  12 00 00 00  07 00 00 00  05 00 00 00  02 00  04 00 00 00  2f 69 6d 75
     payload: 18  topic: 7     type: 5      zstd   length: 4    /imu
 ```
+
+### Compression
+
+The topic descriptor sets the codec for all chunks of that topic.
+Each [chunk body](../data/#chunk-header) can be decoded independently.
+
+| Value | Compression | Stored body |
+| --- | --- | --- |
+| 0 | `none` | Uncompressed messages, `stored_size = raw_size` |
+| 1 | `lz4` | One lz4 block |
+| 2 | `zstd` | One zstd frame |
 
 ## Index segment
 

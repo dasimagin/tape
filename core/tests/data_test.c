@@ -42,7 +42,7 @@ static void check_chunk(tape_chunk chunk, tape_chunk_descriptor entry) {
 
 static void wire_format(void) {
     const uint8_t expected[] = {
-        7,0,0,0, 0,0,0,0, 1,0,0,0,0,0,0,0,
+        7,0,0,0, 1,0,0,0,0,0,0,0,
         27,0,0,0,0,0,0,0, 27,0,0,0,0,0,0,0,
         105,0,0,0,0,0,0,0, 90,0,0,0,0,0,0,0,
         3,0,0,0,0,0,0,0, 1,0,2,
@@ -63,7 +63,7 @@ static void wire_format(void) {
     CHECK(tape_data_next(&r, &chunk) == TAPE_OK);
     tape_message message;
     CHECK(tape_message_next(&chunk.body, &message) == TAPE_OK);
-    CHECK(message.payload.data == bytes + 16 + 32 + 24);
+    CHECK(message.payload.data == bytes + 16 + 28 + 24);
     tape_data_reader_close(&r);
 }
 
@@ -142,7 +142,7 @@ static void round_trip(tape_topic_id topic) {
     CHECK(tape_data_next(&r, &chunk) == TAPE_TRUNCATED);
     tape_data_reader_close(&r);
     if (topic != 7) {
-        memset(buffer + 48, 0, size - 48);
+        memset(buffer + 44, 0, size - 44);
         CHECK(tape_data_read_buffer(&meta, (tape_bytes){buffer, size}, sizeof buffer, &r) == TAPE_OK);
         CHECK(tape_data_next(&r, &chunk) == TAPE_INVALID);
         tape_data_reader_close(&r);
@@ -163,12 +163,12 @@ static void compressed_fixtures(void) {
         uint8_t bytes[96] = {};
         memcpy(bytes, uuid.bytes, 16);
         bytes[16] = (uint8_t)topics[i + 1].id;
-        bytes[24] = 1;
-        bytes[32] = (uint8_t)(prefixes[i].size + sizeof body);
-        bytes[40] = sizeof body;
-        memcpy(bytes + 48, prefixes[i].data, prefixes[i].size);
-        memcpy(bytes + 48 + prefixes[i].size, body, sizeof body);
-        tape_bytes buffer = {bytes, 48 + bytes[32]};
+        bytes[20] = 1;
+        bytes[28] = (uint8_t)(prefixes[i].size + sizeof body);
+        bytes[36] = sizeof body;
+        memcpy(bytes + 44, prefixes[i].data, prefixes[i].size);
+        memcpy(bytes + 44 + prefixes[i].size, body, sizeof body);
+        tape_bytes buffer = {bytes, 44 + bytes[28]};
         tape_data_reader r;
         tape_chunk chunk;
         CHECK(tape_data_read_buffer(&meta, buffer, sizeof bytes, &r) == TAPE_OK);
@@ -207,7 +207,7 @@ static void mixed_recording(void) {
         CHECK(tape_data_next(&r, &chunk) == TAPE_OK);
         check_chunk(chunk, entry);
         CHECK(chunk.descriptor.topic_id == ids[i]);
-        if (ids[i] == 7) CHECK(chunk.body.data == bytes + entry.offset + 32);
+        if (ids[i] == 7) CHECK(chunk.body.data == bytes + entry.offset + 28);
     }
     for (size_t i = 4; i > 0; --i) {
         CHECK(tape_data_read_indexed(&r, &entries[i - 1], &chunk) == TAPE_OK);
@@ -246,8 +246,8 @@ static void invalid_data(void) {
     CHECK(tape_data_read_buffer(&meta, data, 26, &r) == TAPE_OK);
     CHECK(tape_data_next(&r, &chunk) == TAPE_NO_SPACE);
     tape_data_reader_close(&r);
-    // Unknown topic, reserved bits, count, stored size, raw size, payload size.
-    const size_t fields[] = {16, 20, 24, 32, 40, 64};
+    // Unknown topic, count, stored size, raw size, payload size.
+    const size_t fields[] = {16, 20, 28, 36, 60};
     for (size_t i = 0; i < sizeof fields / sizeof fields[0]; ++i) {
         bytes[fields[i]] ^= 1;
         CHECK(tape_data_read_buffer(&meta, data, 256, &r) == TAPE_OK);
