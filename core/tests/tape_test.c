@@ -53,6 +53,26 @@ static void recording(void) {
     CHECK(tape_query_next(q, &topic, &msg) == TAPE_EOF);
     tape_query_close(q);
     tape_reader_close(r);
+    // Move the last descriptor past 4 GiB without allocating the gap.
+    uint8_t *last = i + 16 + 2 * TAPE_INDEX_ENTRY_SIZE;
+    tape_chunk_descriptor entry;
+    CHECK(tape_index_decode_entry((tape_bytes){last, TAPE_INDEX_ENTRY_SIZE}, &entry) == TAPE_OK);
+    tape_bytes bytes = {d + entry.offset, (size_t)entry.length};
+    entry.offset = (UINT64_C(1) << 33) + 17;
+    CHECK(tape_index_encode_entry(&entry, last, TAPE_INDEX_ENTRY_SIZE) == TAPE_OK);
+    CHECK(tape_reader_open(view(meta), view(index), (tape_bytes){d, 16}, 1024, &r) == TAPE_OK);
+    CHECK(tape_reader_query(r, &b, 1, TAPE_PUBLISH_TIME, (tape_time_range){0, 0}, &q) == TAPE_OK);
+    uint64_t offset;
+    size_t length;
+    CHECK(tape_query_range(q, &offset, &length) == TAPE_OK);
+    CHECK(offset == entry.offset && length == bytes.size);
+    CHECK(tape_query_supply(q, bytes) == TAPE_OK);
+    CHECK(tape_query_range(q, &offset, &length) == TAPE_INVALID);
+    CHECK(tape_query_message(q, &topic, &msg) == TAPE_OK && topic == b);
+    CHECK(tape_query_message(q, &topic, &msg) == TAPE_EOF);
+    CHECK(tape_query_range(q, &offset, &length) == TAPE_EOF);
+    tape_query_close(q);
+    tape_reader_close(r);
     i[0] ^= 1;
     CHECK(tape_reader_open(view(meta), view(index), view(data), 1024, &r) == TAPE_INVALID);
 }

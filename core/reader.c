@@ -18,7 +18,7 @@ struct tape_query {
     tape_timeline timeline;
     tape_time_range time;
     tape_bytes messages;
-    tape_topic_id current;
+    tape_chunk_descriptor entry;
     tape_status status;
     bool all;
     size_t count;
@@ -147,7 +147,7 @@ static void skip_segments(tape_query *q) {
     }
 }
 
-static tape_status next_chunk(tape_query *q) {
+static tape_status next_entry(tape_query *q) {
     while (true) {
         skip_segments(q);
         tape_chunk_descriptor entry;
@@ -158,32 +158,66 @@ static tape_status next_chunk(tape_query *q) {
         if (status == TAPE_STOP) return TAPE_EOF;
         if (status != TAPE_OK) return status;
         if (!selected(q, entry.topic_id) || !overlaps(q, entry.publish, entry.source)) continue;
-        tape_chunk chunk;
-        status = tape_data_read_indexed(&q->data, &entry, &chunk);
-        if (status != TAPE_OK) return status;
-        q->current = entry.topic_id;
-        q->messages = chunk.body;
+        q->entry = entry;
         return TAPE_OK;
     }
 }
 
-tape_status tape_query_next(tape_query *q, tape_topic_id *topic, tape_message *message) {
+tape_status tape_query_range(tape_query *q, uint64_t *offset, size_t *length) {
+    if (!q || !offset || !length || q->messages.size) return TAPE_INVALID;
+    if (q->status != TAPE_OK) return q->status;
+    if (!q->entry.length) q->status = next_entry(q);
+    if (q->status != TAPE_OK) return q->status;
+    if (q->entry.length > SIZE_MAX ||
+        (q->entry.length > TAPE_CHUNK_HEADER_SIZE &&
+         q->entry.length - TAPE_CHUNK_HEADER_SIZE > q->data.max_body_size))
+        return q->status = TAPE_NO_SPACE;
+    *offset = q->entry.offset;
+    *length = (size_t)q->entry.length;
+    return TAPE_OK;
+}
+
+tape_status tape_query_supply(tape_query *q, tape_bytes bytes) {
+    if (!q || !q->entry.length || q->messages.size) return TAPE_INVALID;
+    if (q->status != TAPE_OK) return q->status;
+    tape_chunk chunk;
+    q->status = tape_data_read_range(&q->data, &q->entry, bytes, &chunk);
+    if (q->status == TAPE_OK) q->messages = chunk.body;
+    return q->status;
+}
+
+tape_status tape_query_message(tape_query *q, tape_topic_id *topic, tape_message *message) {
     if (!q || !topic || !message) return TAPE_INVALID;
     if (q->status != TAPE_OK) return q->status;
-    while (true) {
-        if (!q->messages.size) {
-            q->status = next_chunk(q);
-            if (q->status != TAPE_OK) return q->status;
-        }
+    while (q->messages.size) {
         tape_message m;
         q->status = tape_message_next(&q->messages, &m);
         if (q->status != TAPE_OK) return q->status;
         uint64_t ts = q->timeline == TAPE_PUBLISH_TIME ? m.publish_ts : m.source_ts;
         if (ts >= q->time.min && ts <= q->time.max) {
-            *topic = q->current;
+            *topic = q->entry.topic_id;
             *message = m;
             return TAPE_OK;
         }
+    }
+    q->entry.length = 0;
+    return TAPE_EOF;
+}
+
+tape_status tape_query_next(tape_query *q, tape_topic_id *topic, tape_message *message) {
+    if (!q || !topic || !message) return TAPE_INVALID;
+    while (true) {
+        if (q->status != TAPE_OK) return q->status;
+        if (!q->messages.size) {
+            q->status = next_entry(q);
+            if (q->status != TAPE_OK) return q->status;
+            tape_chunk chunk;
+            q->status = tape_data_read_indexed(&q->data, &q->entry, &chunk);
+            if (q->status != TAPE_OK) return q->status;
+            q->messages = chunk.body;
+        }
+        tape_status status = tape_query_message(q, topic, message);
+        if (status != TAPE_EOF) return status;
     }
 }
 

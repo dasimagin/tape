@@ -79,6 +79,10 @@ void tape_data_writer_close(tape_data_writer *writer);
 [[nodiscard]] tape_status tape_data_read_indexed(tape_data_reader *reader,
                                                 const tape_chunk_descriptor *entry,
                                                 tape_chunk *out);
+// Decode just the requested range. Keep bytes alive while using the returned view.
+[[nodiscard]] tape_status tape_data_read_range(tape_data_reader *reader,
+                                              const tape_chunk_descriptor *entry,
+                                              tape_bytes bytes, tape_chunk *out);
 void tape_data_reader_close(tape_data_reader *reader);
 
 // Start with a copy of chunk.body. The cursor advances on success only.

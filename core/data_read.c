@@ -82,9 +82,10 @@ static bool covers(tape_time_range bounds, tape_time_range actual) {
 }
 
 static tape_status read_chunk(tape_data_reader *r, const tape_chunk_descriptor *expected,
-                              tape_chunk *out) {
+                              tape_chunk *out, bool range) {
     uint64_t offset = expected ? expected->offset : r->offset;
     if (offset < sizeof(tape_uuid)) return TAPE_INVALID;
+    uint64_t pos = range ? 0 : offset;
     uint8_t header[TAPE_CHUNK_HEADER_SIZE];
     if (r->read) {
         bool eof = false;
@@ -93,9 +94,9 @@ static tape_status read_chunk(tape_data_reader *r, const tape_chunk_descriptor *
         if (eof) return expected ? TAPE_TRUNCATED : TAPE_EOF;
     } else {
         if (!expected && offset == r->buffer.size) return TAPE_EOF;
-        if (offset > r->buffer.size || r->buffer.size - offset < sizeof header)
+        if (pos > r->buffer.size || r->buffer.size - pos < sizeof header)
             return TAPE_TRUNCATED;
-        memcpy(header, r->buffer.data + offset, sizeof header);
+        memcpy(header, r->buffer.data + pos, sizeof header);
     }
 
     tape_topic_id id = load_u32(header);
@@ -123,8 +124,8 @@ static tape_status read_chunk(tape_data_reader *r, const tape_chunk_descriptor *
         if (status != TAPE_OK) return status;
         bytes = (tape_bytes){r->stored.data, (size_t)stored};
     } else {
-        if (length > r->buffer.size - offset) return TAPE_TRUNCATED;
-        bytes = (tape_bytes){r->buffer.data + offset + sizeof header, (size_t)stored};
+        if (length > r->buffer.size - pos) return TAPE_TRUNCATED;
+        bytes = (tape_bytes){r->buffer.data + pos + sizeof header, (size_t)stored};
     }
 
     tape_bytes body;
@@ -151,13 +152,25 @@ static tape_status read_chunk(tape_data_reader *r, const tape_chunk_descriptor *
 
 tape_status tape_data_next(tape_data_reader *reader, tape_chunk *out) {
     if (!reader || !reader->meta || !out) return TAPE_INVALID;
-    if (reader->status == TAPE_OK) reader->status = read_chunk(reader, nullptr, out);
+    if (reader->status == TAPE_OK) reader->status = read_chunk(reader, nullptr, out, false);
     return reader->status;
 }
 
 tape_status tape_data_read_indexed(tape_data_reader *reader, const tape_chunk_descriptor *entry,
                                    tape_chunk *out) {
     if (!reader || !reader->meta || !entry || !out) return TAPE_INVALID;
-    reader->status = read_chunk(reader, entry, out);
+    reader->status = read_chunk(reader, entry, out, false);
+    return reader->status;
+}
+
+tape_status tape_data_read_range(tape_data_reader *reader, const tape_chunk_descriptor *entry,
+                                 tape_bytes bytes, tape_chunk *out) {
+    if (!reader || !reader->meta || reader->read || !entry || !out || !bytes.data ||
+        bytes.size != entry->length) return TAPE_INVALID;
+    if (reader->status != TAPE_OK) return reader->status;
+    tape_bytes saved = reader->buffer;
+    reader->buffer = bytes;
+    reader->status = read_chunk(reader, entry, out, true);
+    reader->buffer = saved;
     return reader->status;
 }

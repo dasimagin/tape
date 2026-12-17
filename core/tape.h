@@ -54,6 +54,13 @@ void tape_reader_close(tape_reader *reader);
 // Payloads are borrowed until the next call or query_close.
 [[nodiscard]] tape_status tape_query_next(tape_query *query, tape_topic_id *topic,
                                          tape_message *message);
+// For asynchronous I/O use this sequence instead of query_next. Open the
+// reader with the data UUID only. Request a range, supply its bytes and drain
+// messages until TAPE_EOF before releasing bytes. EOF from range ends the query.
+[[nodiscard]] tape_status tape_query_range(tape_query *query, uint64_t *offset, size_t *length);
+[[nodiscard]] tape_status tape_query_supply(tape_query *query, tape_bytes bytes);
+[[nodiscard]] tape_status tape_query_message(tape_query *query, tape_topic_id *topic,
+                                            tape_message *message);
 void tape_query_close(tape_query *query);
 
 #ifdef __cplusplus
