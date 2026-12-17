@@ -3,7 +3,8 @@
 #include "core/src/common.h"
 #include <tape/metadata.h>
 
-typedef tape_status (*tape_range_fn)(void *context, uint64_t offset, uint64_t length);
+typedef tape_status (*tape_range_fn)(void *context, uint64_t offset,
+                                     uint64_t length);
 
 #ifdef __cplusplus
 extern "C" {
@@ -11,38 +12,48 @@ extern "C" {
 
 // On success, release *out with tape_meta_free. On failure, *out is null.
 // The buffer must remain alive and unchanged until the result is released.
-[[nodiscard]] tape_status tape_meta_read_buffer(tape_bytes buffer, const tape_meta **out);
-[[nodiscard]] tape_status tape_meta_read_stream(tape_read_fn read, void *context,
-                                               const tape_meta **out);
+[[nodiscard]] tape_status tape_meta_read_buffer(tape_bytes buffer,
+                                                const tape_meta **out);
+[[nodiscard]] tape_status
+tape_meta_read_stream(tape_read_fn read, void *context, const tape_meta **out);
 // Allow EOF inside the last record after a complete file header.
-[[nodiscard]] tape_status tape_meta_read_buffer_prefix(tape_bytes buffer, const tape_meta **out);
-[[nodiscard]] tape_status tape_meta_read_stream_prefix(tape_read_fn read, void *context,
-                                                      const tape_meta **out);
+[[nodiscard]] tape_status tape_meta_read_buffer_prefix(tape_bytes buffer,
+                                                       const tape_meta **out);
+[[nodiscard]] tape_status tape_meta_read_stream_prefix(tape_read_fn read,
+                                                       void *context,
+                                                       const tape_meta **out);
 void tape_meta_free(const tape_meta *meta);
 
-[[nodiscard]] tape_status tape_meta_encoded_size(const tape_meta *meta, size_t *size);
+[[nodiscard]] tape_status tape_meta_encoded_size(const tape_meta *meta,
+                                                 size_t *size);
 // The destination must not overlap the input. A short buffer stays unchanged.
-[[nodiscard]] tape_status tape_meta_write_buffer(const tape_meta *meta, uint8_t *data,
-                                               size_t capacity, size_t *written);
+[[nodiscard]] tape_status tape_meta_write_buffer(const tape_meta *meta,
+                                                 uint8_t *data, size_t capacity,
+                                                 size_t *written);
 [[nodiscard]] tape_status tape_meta_write_stream(const tape_meta *meta,
-                                               tape_write_fn write, void *context);
+                                                 tape_write_fn write,
+                                                 void *context);
 
 // Append one record at EOF after writing the UUID header. Schema bytes are
 // part of the type record. The caller ensures uniqueness, references and
 // segment order and per-topic prefix coverage. No prior bytes are read.
-[[nodiscard]] tape_status tape_meta_append_type(const tape_type_descriptor *type,
-                                               tape_write_fn write, void *context);
-[[nodiscard]] tape_status tape_meta_append_topic(const tape_topic_descriptor *topic,
-                                                tape_write_fn write, void *context);
-[[nodiscard]] tape_status tape_meta_append_segment(const tape_index_segment *segment,
-                                                  tape_write_fn write, void *context);
+[[nodiscard]] tape_status
+tape_meta_append_type(const tape_type_descriptor *type, tape_write_fn write,
+                      void *context);
+[[nodiscard]] tape_status
+tape_meta_append_topic(const tape_topic_descriptor *topic, tape_write_fn write,
+                       void *context);
+[[nodiscard]] tape_status
+tape_meta_append_segment(const tape_index_segment *segment, tape_write_fn write,
+                         void *context);
 
 // Visit matching segments and any gaps beyond this topic's covered prefix.
 // index_size includes the UUID header. Returned ranges exclude it.
-[[nodiscard]] tape_status tape_meta_plan_index_read(const tape_meta *meta, uint64_t index_size,
-                                                   tape_topic_id topic, tape_timeline timeline,
-                                                   tape_time_range time, tape_range_fn visit,
-                                                   void *context);
+[[nodiscard]] tape_status
+tape_meta_plan_index_read(const tape_meta *meta, uint64_t index_size,
+                          tape_topic_id topic, tape_timeline timeline,
+                          tape_time_range time, tape_range_fn visit,
+                          void *context);
 
 #ifdef __cplusplus
 }
