@@ -2,7 +2,7 @@
 
 #include <stdio.h>
 
-#include "core/index.h"
+#include "core/src/index.h"
 
 #ifdef __cplusplus
 extern "C" {

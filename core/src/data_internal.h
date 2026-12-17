@@ -1,7 +1,7 @@
 #pragma once
 
-#include "core/data.h"
-#include "core/io_internal.h"
+#include "core/src/data.h"
+#include "core/src/io_internal.h"
 
 #include <lz4.h>
 #include <zstd.h>

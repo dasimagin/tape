@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/common.h"
+#include "core/src/common.h"
 
 static inline uint16_t load_u16(const uint8_t *p) {
     return (uint16_t)(p[0] | p[1] << 8);

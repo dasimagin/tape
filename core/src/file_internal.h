@@ -2,7 +2,7 @@
 
 #include <stdio.h>
 
-#include "core/common.h"
+#include "core/src/common.h"
 
 static inline size_t read_bytes(void *context, uint8_t *data, size_t size) {
     FILE *file = context;

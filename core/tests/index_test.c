@@ -1,5 +1,5 @@
-#include "core/index.h"
-#include "core/index_file.h"
+#include "core/src/index.h"
+#include "core/src/index_file.h"
 
 #include "core/tests/test_helpers.h"
 

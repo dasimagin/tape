@@ -1,5 +1,5 @@
-#include "core/meta.h"
-#include "core/meta_file.h"
+#include "core/src/meta.h"
+#include "core/src/meta_file.h"
 
 #include "core/tests/test_helpers.h"
 

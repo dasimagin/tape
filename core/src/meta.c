@@ -1,4 +1,4 @@
-#include "core/meta_internal.h"
+#include "core/src/meta_internal.h"
 
 #include <stdlib.h>
 #include <string.h>

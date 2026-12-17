@@ -47,9 +47,8 @@ typedef enum {
     TAPE_STOP,  // Valid end-of-recording token in the index.
 } tape_status;
 
-// Transfer up to size bytes. Short transfers are allowed. Return SIZE_MAX
-// on error. Zero means EOF on read and failure on write.
-typedef size_t (*tape_read_fn)(void *context, uint8_t *data, size_t size);
-typedef size_t (*tape_write_fn)(void *context, const uint8_t *data, size_t size);
-
-enum { TAPE_INDEX_ENTRY_SIZE = 60 };
+typedef struct {
+    uint64_t publish_ts;
+    uint64_t source_ts;
+    tape_bytes payload;
+} tape_message;

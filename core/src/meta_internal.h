@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/meta.h"
+#include "core/src/meta.h"
 
 enum {
     META_TYPE = 1,

@@ -1,5 +1,5 @@
-#include "core/index_file.h"
-#include "core/file_internal.h"
+#include "core/src/index_file.h"
+#include "core/src/file_internal.h"
 
 tape_status tape_index_read_file(FILE *file, tape_index_reader *reader) {
     return tape_index_read_stream(file ? read_bytes : nullptr, file, reader);

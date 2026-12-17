@@ -1,5 +1,5 @@
-#include "core/index.h"
-#include "core/io_internal.h"
+#include "core/src/index.h"
+#include "core/src/io_internal.h"
 
 #include <string.h>
 

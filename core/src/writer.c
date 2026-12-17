@@ -1,5 +1,6 @@
-#include "core/tape.h"
-#include "core/meta_internal.h"
+#include <tape/tape.h>
+#include "core/src/data.h"
+#include "core/src/meta_internal.h"
 
 #include <stdlib.h>
 #include <string.h>

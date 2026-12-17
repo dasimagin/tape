@@ -1,15 +1,9 @@
 #pragma once
 
-#include "core/index.h"
-#include "core/meta.h"
+#include "core/src/index.h"
+#include "core/src/meta.h"
 
 enum { TAPE_CHUNK_HEADER_SIZE = 28, TAPE_MESSAGE_HEADER_SIZE = 24 };
-
-typedef struct {
-    uint64_t publish_ts;
-    uint64_t source_ts;
-    tape_bytes payload;
-} tape_message;
 
 // A validated view. Message payloads borrow the decoded body.
 typedef struct {

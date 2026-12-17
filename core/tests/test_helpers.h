@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/common.h"
+#include "core/src/common.h"
 
 #include <stdio.h>
 #include <stdlib.h>

@@ -1,4 +1,4 @@
-#include "core/data_internal.h"
+#include "core/src/data_internal.h"
 
 tape_status tape_data_write_buffer(const tape_meta *meta, uint8_t *data, size_t capacity,
                                    tape_data_writer *writer) {

@@ -1,5 +1,5 @@
-#include "core/meta_file.h"
-#include "core/file_internal.h"
+#include "core/src/meta_file.h"
+#include "core/src/file_internal.h"
 
 tape_status tape_meta_read_file(FILE *file, const tape_meta **out) {
     return tape_meta_read_stream(file ? read_bytes : nullptr, file, out);

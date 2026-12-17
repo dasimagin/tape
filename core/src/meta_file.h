@@ -2,7 +2,7 @@
 
 #include <stdio.h>
 
-#include "core/meta.h"
+#include "core/src/meta.h"
 
 #ifdef __cplusplus
 extern "C" {

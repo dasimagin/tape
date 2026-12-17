@@ -1,6 +1,6 @@
 #pragma once
 
-#include "core/common.h"
+#include "core/src/common.h"
 
 // One chunk in data. Offsets are absolute and time bounds are inclusive.
 typedef struct {

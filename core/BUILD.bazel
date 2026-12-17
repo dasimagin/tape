@@ -2,38 +2,45 @@ load("@rules_cc//cc:cc_library.bzl", "cc_library")
 load("@rules_cc//cc:cc_test.bzl", "cc_test")
 
 cc_library(
+    name = "headers",
+    hdrs = glob(["include/tape/*.h"]),
+    includes = ["include"],
+)
+
+cc_library(
     name = "common",
-    hdrs = ["common.h"],
+    hdrs = ["src/common.h"],
+    deps = [":headers"],
 )
 
 cc_library(
     name = "io_internal",
-    hdrs = ["io_internal.h"],
+    hdrs = ["src/io_internal.h"],
     deps = [":common"],
 )
 
 cc_library(
     name = "file_internal",
-    hdrs = ["file_internal.h"],
+    hdrs = ["src/file_internal.h"],
     deps = [":common"],
 )
 
 cc_library(
     name = "meta",
     srcs = [
-        "meta.c",
-        "meta_internal.h",
-        "meta_read.c",
-        "meta_write.c",
+        "src/meta.c",
+        "src/meta_internal.h",
+        "src/meta_read.c",
+        "src/meta_write.c",
     ],
-    hdrs = ["meta.h"],
+    hdrs = ["src/meta.h"],
     deps = [":common", ":io_internal"],
 )
 
 cc_library(
     name = "meta_file",
-    srcs = ["meta_file.c"],
-    hdrs = ["meta_file.h"],
+    srcs = ["src/meta_file.c"],
+    hdrs = ["src/meta_file.h"],
     deps = [":file_internal", ":meta"],
 )
 
@@ -54,17 +61,17 @@ cc_test(
 cc_library(
     name = "index",
     srcs = [
-        "index.c",
-        "index_read.c",
+        "src/index.c",
+        "src/index_read.c",
     ],
-    hdrs = ["index.h"],
+    hdrs = ["src/index.h"],
     deps = [":common", ":io_internal"],
 )
 
 cc_library(
     name = "index_file",
-    srcs = ["index_file.c"],
-    hdrs = ["index_file.h"],
+    srcs = ["src/index_file.c"],
+    hdrs = ["src/index_file.h"],
     deps = [":file_internal", ":index"],
 )
 
@@ -81,11 +88,11 @@ cc_test(
 cc_library(
     name = "data",
     srcs = [
-        "data_internal.h",
-        "data_read.c",
-        "data_write.c",
+        "src/data_internal.h",
+        "src/data_read.c",
+        "src/data_write.c",
     ],
-    hdrs = ["data.h"],
+    hdrs = ["src/data.h"],
     deps = [
         ":common",
         ":index",
@@ -98,8 +105,8 @@ cc_library(
 
 cc_library(
     name = "data_file",
-    srcs = ["data_file.c"],
-    hdrs = ["data_file.h"],
+    srcs = ["src/data_file.c"],
+    hdrs = ["src/data_file.h"],
     deps = [":data", ":file_internal"],
 )
 
@@ -122,12 +129,12 @@ cc_test(
 cc_library(
     name = "tape",
     srcs = [
-        "reader.c",
-        "writer.c",
+        "src/reader.c",
+        "src/writer.c",
     ],
-    hdrs = ["tape.h"],
-    visibility = ["//go:__pkg__", "//py:__pkg__", "//ts:__pkg__"],
-    deps = [
+    visibility = ["//visibility:public"],
+    deps = [":headers"],
+    implementation_deps = [
         ":common",
         ":data",
         ":index",
@@ -142,5 +149,5 @@ cc_test(
         "tests/tape_test.c",
         "tests/test_helpers.h",
     ],
-    deps = [":common", ":tape"],
+    deps = [":common", ":index", ":meta", ":tape"],
 )
