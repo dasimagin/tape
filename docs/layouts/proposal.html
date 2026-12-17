@@ -2,7 +2,13 @@
   <div class="hx:mx-auto hx:flex hextra-max-page-width">
     {{ partial "sidebar.html" (dict "context" . "disableSidebar" true) }}
     <main id="content" class="content tape-proposal">
-      {{ .Content }}
+      {{- /* Render each section separately so footnote numbering restarts at one. */ -}}
+      {{- range $index, $part := split .RawContent "\n## " -}}
+        {{- $source := cond (eq $index 0) $part (printf "## %s" $part) -}}
+        {{- $html := $.RenderString (dict "display" "block") $source -}}
+        {{- $prefix := index (split $part "\n") 0 | urlize -}}
+        {{- replaceRE `((?:id="|href="#)fn(?:ref)?[0-9]*:)` (printf "${1}%s-" $prefix) $html | safeHTML -}}
+      {{- end -}}
     </main>
   </div>
 {{ end }}

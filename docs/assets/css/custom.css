@@ -182,7 +182,10 @@ body:has(.tape-landing) .hextra-nav-container nav > a:has(> img) {
   padding-top: 0;
 }
 .tape-proposal .footnotes > hr {
-  display: none;
+  display: block;
+  margin: 1rem 0 0;
+  border: 0;
+  border-top: 1px solid light-dark(#dfe4eb, #394553);
 }
 .tape-proposal .footnotes ol {
   margin-top: .65rem;

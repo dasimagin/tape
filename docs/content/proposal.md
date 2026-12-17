@@ -8,34 +8,43 @@ description: How Tape could store and query timestamped events on multiple timel
 
 ## Motivation
 
-Data visualization is a crucial part of development and debugging in robotics
-and similar domains. It requires time-based logs that include 2D and 3D
+Observability is essential for developing and debugging robotic systems and
+other complex applications. It requires time-based logs that include 2D and 3D
 visualizations, plots, events, text logs, and more. To store these logs, we
 need a common, high-performance container format along with an SDK and
 supporting tools.
 
 ## Requirements
 
-1. {{< requirement "Topic model" >}} Store stamped messages, with a single message type per topic.
-2. {{< requirement "Multiple timelines" >}} Use publication time (`publish_ts`) as the primary
-   timeline and support others, such as source time (`source_ts`).
-3. {{< requirement "Serialization" >}} Support multiple message serialization formats.
-4. {{< requirement "Embedded schemas" >}} Allow writers to embed message schemas
+1. {{< requirement "Topic model" >}} Store messages grouped by topic. Each topic
+   has a single message type.
+2. {{< requirement "Multiple timelines" >}} Tape is a time-based container:
+   1. `publish_ts` &mdash; message publication time (primary timeline).
+   2. `source_ts` &mdash; data generation time at the source.
+   3. Fast access to tape start and end times on any timeline.
+3. {{< requirement "Serialization" >}} Remain agnostic to the message serialization format.[^columnar]
+4. {{< requirement "Schema" >}} Allow writers to embed message schemas
    for self-contained recordings.
-5. {{< requirement "Fast discovery" >}} Quick access to topics, schemas, and
+5. {{< requirement "Metadata discovery" >}} Quick access to topics, schemas, and
    per-topic time ranges without scanning the entire tape.
 6. {{< requirement "Random access" >}} Low-latency random access by topic and time
    for local files and cloud storage.
-7. {{< requirement "Streaming" >}} Sequential reading and writing of message streams
-   without seeking, including streaming to and from S3.
-8. {{< requirement "Resilience" >}} All committed data remain immediately
-   accessible after a writer crash, without recovery or index rebuilding.
-9. {{< requirement "Per-topic compression" >}} Lossless compression at the container
+7. {{< requirement "Streaming" >}} Tape supports sequential processing of both
+   complete and in-progress recordings:
+   1. Sequential reads and writes without seeking or knowing the final recording size.
+   2. Incremental message decoding while recording.
+   3. Memory usage independent of recording duration.
+   4. Explicit end-of-stream signal.
+   5. All committed data remain readable after a writer crash without recovery
+      or index rebuilding.
+8. {{< requirement "Per-topic compression" >}} Lossless compression at the container
    level by topic (zstd or lz4), regardless of message format.
-10. {{< requirement "SDK bindings" >}} The core library can be easily wrapped for
-    C++, Python, Go and TypeScript.
-11. {{< requirement "Support" >}} Minimal dependencies and support for multiple
+9. {{< requirement "SDK bindings" >}} The core library can be easily wrapped for
+   C++, Python, Go and TypeScript.
+10. {{< requirement "Support" >}} Minimal dependencies and support for multiple
     operating systems. Recordings can be read directly in browsers.
+
+[^columnar]: Tape treats message payloads as opaque bytes, so it cannot split their fields into columns. Columnar storage can speed up queries that read only a few fields across many messages.
 
 ## Comparison
 
@@ -48,15 +57,13 @@ supporting tools.
 4. **[Rosbag2 (SQLite3)](https://github.com/ros2/rosbag2)** pairs the ROS 2 recording and playback tool with its SQLite3 storage plugin.
    The plugin stores timestamped topic messages in a SQLite database.
 
-{{< comparison >}}
-
 | | MCAP | Rerun RRD | VRS | Rosbag2 (SQLite3) |
 | :--- | :---: | :---: | :---: | :---: |
 | Topic model | *Per channel*[^mcap] | *Per component*[^rerun] | *Per record format*[^vrs] | Yes |
 | Multiple timelines | Yes[^mcap-time] | Yes | **No** | **No** |
 | Serialization | Yes | *Arrow IPC only* | *VRS record layouts* | Yes |
-| Embedded schemas | Yes | Yes | Yes | Yes |
-| Fast discovery | *File time range*[^ranges] | Yes | Yes | *Bag time range*[^ranges] |
+| Schema | Yes | Yes | Yes | Yes |
+| Metadata discovery | *File time range*[^ranges] | Yes | Yes | *Bag time range*[^ranges] |
 | RA (local) | Yes | Yes[^rrd-footer] | Yes | Yes |
 | Streaming (local) | Yes | Yes | *Header rewrites*[^vrs-header] | **No** |
 | RA (cloud) | Yes | *Via Rerun Hub*[^hub] | *Custom backend* | **No** |
@@ -77,4 +84,64 @@ supporting tools.
 [^mcap-sdk]: [MCAP](https://github.com/foxglove/mcap) provides separate C++, Python, Go and TypeScript implementations. Each maintains its own reader and writer.
 [^browser]: Browser support means a first-party reader or viewer that opens recordings directly in the browser.
 
-{{< /comparison >}}
+## Design choices
+
+### C core
+
+[{{< badge "SDK bindings" >}}](#req-sdk-bindings)
+[{{< badge "Support" >}}](#req-support)
+
+Implement the core library in C23 and expose a C API shared by all language
+bindings. Compile the same core to WebAssembly for browser support.
+
+Use a little-endian binary layout with fixed field offsets for fast decoding
+of record headers into C structs.
+
+### Metadata section
+
+[{{< badge "Topic model" >}}](#req-topic-model)
+[{{< badge "Serialization" >}}](#req-serialization)
+[{{< badge "Schema" >}}](#req-schema)
+[{{< badge "Metadata discovery" >}}](#req-metadata-discovery)
+
+Store topic and type descriptors in a dedicated `meta` section. Each topic
+references one message type, which specifies the encoding and optional schema.
+Readers can discover topics and schemas without reading message payloads.
+
+### Per-topic chunks and index
+
+[{{< badge "Random access" >}}](#req-random-access)
+[{{< badge "Multiple timelines" >}}](#req-multiple-timelines)
+[{{< badge "Per-topic compression" >}}](#req-per-topic-compression)
+
+Group messages by topic into chunks in `data`. For each chunk, store its topic,
+time ranges on both timelines, and byte range in a separate `index` section.
+Readers can fetch and decompress only the chunks that overlap a query.
+
+Compress each chunk independently using the topic's codec. Messages of the
+same type often share byte patterns, which can improve compression.
+
+### Three append-only files
+
+[{{< badge "Streaming" >}}](#req-streaming)
+
+Store `meta`, `index`, and `data` in separate files so each can grow
+independently. After the shared UUID header, `meta` and `index` are streams
+of records, while `data` is a stream of chunks.
+
+Readers and writers can process all three sequentially without seeking
+or knowing the final recording size.
+
+Append an `index` entry to commit each chunk once its metadata and data are
+available. Readers can decode committed chunks immediately, even after a
+writer crash. A final stop token in `index` signals a clean shutdown.
+
+### Two-level index
+
+[{{< badge "Random access" >}}](#req-random-access)
+[{{< badge "Multiple timelines" >}}](#req-multiple-timelines)
+
+For large indexes, writers can add optional index segments to `meta`.
+Each segment summarizes consecutive `index` entries for one topic, with
+time ranges on both timelines. Readers skip segments outside the query
+and scan any entries not covered by a segment.
