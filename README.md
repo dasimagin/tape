@@ -1,3 +1,5 @@
+[![Documentation build](https://img.shields.io/github/actions/workflow/status/dasimagin/tape/docs.yml?branch=master&label=Docs)](https://github.com/dasimagin/tape/actions/workflows/docs.yml)
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/static/full_logo_dark.svg">
