@@ -32,3 +32,10 @@
 - In C++, use `PascalCase` for types and enum values, `camelCase` for functions
   and methods, and `snake_case` for variables, parameters, and namespaces.
   For example, use `TopicId`, `addTopic`, and `topic_id`.
+- Separate function and method declarations and definitions with a blank line.
+- Prefer starting method names with a verb. Omit it when a shorter name is
+  clearer.
+- Use `const` wherever possible, including for function parameters and local
+  variables. This makes it clear to readers which values cannot change.
+- Use a trailing comma in multiline initializer lists. Omit it in single-line
+  initializers.

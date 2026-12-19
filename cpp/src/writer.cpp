@@ -1,0 +1,142 @@
+#include <tape/writer.h>
+
+#include "cpp/src/io.h"
+#include "cpp/src/util.h"
+
+#include <utility>
+
+namespace tape {
+namespace {
+
+tape_output makeOutputStream(Output* const stream) {
+  return {
+      stream,
+      [](void* const ctx, const uint8_t* const data, const size_t size) -> size_t {
+        auto* const output = static_cast<Output*>(ctx);
+        const auto result = output->write({data, size});
+        return result ? size : SIZE_MAX;
+      },
+      [](void* const ctx) {
+        auto* const output = static_cast<Output*>(ctx);
+        const auto result = output->flush();
+        return result.has_value();
+      },
+  };
+}
+
+} // namespace
+
+struct Writer::Impl {
+  Sink sink;
+  tape_writer* writer = nullptr;
+
+  Result<void> close() {
+    if (!writer) {
+      return {};
+    }
+    const auto streams = std::move(sink);
+    auto result = detail::check(tape_writer_close(std::exchange(writer, nullptr)));
+    for (auto* const stream : {streams.data.get(), streams.meta.get(), streams.index.get()}) {
+      if (!result) {
+        break;
+      }
+      result = stream->close();
+    }
+    return result;
+  }
+
+  ~Impl() { (void)close(); }
+};
+
+Writer::Writer(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
+Writer::Writer(Writer&&) noexcept = default;
+Writer& Writer::operator=(Writer&&) noexcept = default;
+Writer::~Writer() = default;
+
+Result<Writer> Writer::open(const std::filesystem::path& path, const WriterOptions& options) {
+  if (!options.chunk.bytes) {
+    return std::unexpected(Status::Invalid);
+  }
+  auto sink = detail::makeFileSink(path);
+  if (!sink) {
+    return std::unexpected(sink.error());
+  }
+  return open(std::move(*sink), options);
+}
+
+Result<Writer> Writer::open(Sink sink, const WriterOptions& options) {
+  if (!sink.meta || !sink.index || !sink.data || !options.chunk.bytes) {
+    return std::unexpected(Status::Invalid);
+  }
+  Uuid uuid;
+  if (const auto result = detail::check(tape_uuid_generate(&uuid)); !result) {
+    return std::unexpected(result.error());
+  }
+  auto impl = std::make_unique<Impl>();
+  impl->sink = std::move(sink);
+  const tape_sink output{
+      makeOutputStream(impl->sink.meta.get()),
+      makeOutputStream(impl->sink.index.get()),
+      makeOutputStream(impl->sink.data.get()),
+  };
+  const auto status = tape_writer_open(uuid, output, options, &impl->writer);
+  if (status != TAPE_OK) {
+    return std::unexpected(static_cast<Status>(status));
+  }
+  return Writer(std::move(impl));
+}
+
+Result<TypeId> Writer::addType(
+    const std::string_view name,
+    const std::string_view encoding,
+    const Bytes schema) {
+  TypeId id;
+  const auto status = tape_writer_add_type(
+      impl_->writer,
+      detail::view(name),
+      detail::view(encoding),
+      {schema.data(), schema.size()},
+      &id);
+  if (status != TAPE_OK) {
+    return std::unexpected(static_cast<Status>(status));
+  }
+  return id;
+}
+
+Result<TopicId> Writer::addTopic(
+    const std::string_view name,
+    const TypeId type,
+    const Compression compression) {
+  TopicId id;
+  const auto status = tape_writer_add_topic(
+      impl_->writer,
+      detail::view(name),
+      type,
+      static_cast<tape_compression>(compression),
+      &id);
+  if (status != TAPE_OK) {
+    return std::unexpected(static_cast<Status>(status));
+  }
+  return id;
+}
+
+Result<void> Writer::write(const TopicId topic, const Bytes payload, const Timestamp publish_ts) {
+  return write(topic, payload, publish_ts, publish_ts);
+}
+
+Result<void> Writer::write(
+    const TopicId topic,
+    const Bytes payload,
+    const Timestamp publish_ts,
+    const Timestamp source_ts) {
+  return detail::check(tape_writer_write(
+      impl_->writer,
+      topic,
+      {publish_ts, source_ts, {payload.data(), payload.size()}}));
+}
+
+Result<void> Writer::flush() { return detail::check(tape_writer_flush(impl_->writer)); }
+
+Result<void> Writer::close() { return impl_->close(); }
+
+} // namespace tape

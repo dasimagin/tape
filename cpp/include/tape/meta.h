@@ -1,14 +1,15 @@
 #pragma once
 
+#include <tape/common.h>
 #include <tape/core/meta.h>
 
-#include <string_view>
+#include <optional>
+#include <string>
+#include <vector>
 
 namespace tape {
 
 using TypeId = tape_type_id;
-using TopicDescriptor = tape_topic_descriptor;
-using TypeDescriptor = tape_type_descriptor;
 
 enum class Compression : uint16_t {
   None = TAPE_COMPRESSION_NONE,
@@ -16,10 +17,18 @@ enum class Compression : uint16_t {
   Zstd = TAPE_COMPRESSION_ZSTD,
 };
 
-namespace detail {
+struct TypeDescriptor {
+  TypeId id;
+  std::string name;
+  std::string encoding = "raw";
+  std::optional<std::vector<uint8_t>> schema = std::nullopt;
+};
 
-inline tape_string_view view(std::string_view s) { return {s.data(), s.size()}; }
-
-} // namespace detail
+struct TopicDescriptor {
+  TopicId id;
+  std::string name;
+  TypeId type_id;
+  Compression compression = Compression::None;
+};
 
 } // namespace tape

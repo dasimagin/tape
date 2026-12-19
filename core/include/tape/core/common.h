@@ -4,12 +4,12 @@
 #include <stdint.h>
 
 typedef struct {
-  const char *data;
+  const char* data;
   size_t size; // byte count in UTF-8, no null terminator required
 } tape_string_view;
 
 typedef struct {
-  const uint8_t *data;
+  const uint8_t* data;
   size_t size;
 } tape_bytes_view;
 

@@ -7,37 +7,41 @@
 #define API EMSCRIPTEN_KEEPALIVE
 
 // JavaScript copies each view before returning to C.
-EM_JS(void, emit, (int file, const uint8_t *p, size_t size), {
+EM_JS(void, emit, (int file, const uint8_t* p, size_t size), {
   Module["emit"](file, HEAPU8.slice(p, p + size));
 });
 
-static size_t append(void *ctx, const uint8_t *p, size_t size) {
+static size_t append(void* const ctx, const uint8_t* const p, const size_t size) {
   emit((int)(uintptr_t)ctx, p, size);
   return size;
 }
 
-API tape_writer *create(size_t bytes, size_t messages, size_t segments) {
+API tape_writer* create(const size_t bytes, const size_t messages, const size_t segments) {
   tape_uuid id;
   if (tape_uuid_generate(&id) != TAPE_OK) {
     return nullptr;
   }
-  tape_writer *w;
-  tape_sink sink = {.meta = {(void *)0, append, nullptr},
-                    .index = {(void *)1, append, nullptr},
-                    .data = {(void *)2, append, nullptr}};
-  tape_writer_options opts = {.chunk = {.bytes = bytes, .count = messages},
-                              .segment.count = segments};
+  tape_writer* w;
+  const tape_sink sink = {
+      .meta = {(void*)0, append, nullptr},
+      .index = {(void*)1, append, nullptr},
+      .data = {(void*)2, append, nullptr},
+  };
+  const tape_writer_options opts = {
+      .chunk = {.bytes = bytes, .count = messages},
+      .segment.count = segments,
+  };
   return tape_writer_open(id, sink, opts, &w) == TAPE_OK ? w : nullptr;
 }
 
 API int64_t
-add(tape_writer *w,
-    const char *name,
-    const char *type,
-    const char *encoding,
-    uint16_t compression,
-    const uint8_t *schema,
-    size_t size) {
+add(tape_writer* const w,
+    const char* const name,
+    const char* const type,
+    const char* const encoding,
+    const uint16_t compression,
+    const uint8_t* const schema,
+    const size_t size) {
   tape_type_id type_id;
   tape_status status = tape_writer_add_type(
       w,
@@ -54,7 +58,13 @@ add(tape_writer *w,
   return status == TAPE_OK ? (int64_t)id : -(int64_t)status;
 }
 
-API int put(tape_writer *w, uint32_t id, const uint8_t *p, size_t n, uint64_t pub, uint64_t src) {
+API int put(
+    tape_writer* const w,
+    const uint32_t id,
+    const uint8_t* const p,
+    const size_t n,
+    const uint64_t pub,
+    const uint64_t src) {
   return tape_writer_write(w, id, (tape_message){pub, src, {p, n}});
 }
 
@@ -62,14 +72,14 @@ EM_JS(
     void,
     topic,
     (uint32_t id,
-     const char *name,
+     const char* name,
      size_t n,
-     const char *type,
+     const char* type,
      size_t t,
-     const char *enc,
+     const char* enc,
      size_t e,
      int codec,
-     const uint8_t *schema,
+     const uint8_t* schema,
      size_t size),
     {
       Module["topic"](
@@ -81,14 +91,14 @@ EM_JS(
           HEAPU8.slice(schema, schema + size));
     });
 
-API tape_reader *open_reader(
-    const uint8_t *meta,
-    size_t m,
-    const uint8_t *index,
-    size_t i,
-    const uint8_t *data,
-    size_t limit) {
-  tape_reader *r;
+API tape_reader* open_reader(
+    const uint8_t* const meta,
+    const size_t m,
+    const uint8_t* const index,
+    const size_t i,
+    const uint8_t* const data,
+    const size_t limit) {
+  tape_reader* r;
   if (tape_reader_open(
           (tape_bytes_view){meta, m},
           (tape_bytes_view){index, i},
@@ -97,12 +107,12 @@ API tape_reader *open_reader(
           &r) != TAPE_OK) {
     return nullptr;
   }
-  tape_topic_view topics = tape_reader_topics(r);
-  tape_type_view types = tape_reader_types(r);
+  const tape_topic_view topics = tape_reader_topics(r);
+  const tape_type_view types = tape_reader_types(r);
   for (size_t j = 0; j < topics.size; ++j) {
-    const tape_topic_descriptor *s = &topics.data[j];
+    const tape_topic_descriptor* const s = &topics.data[j];
     for (size_t k = 0; k < types.size; ++k) {
-      const tape_type_descriptor *t = &types.data[k];
+      const tape_type_descriptor* const t = &types.data[k];
       if (s->type_id != t->id) {
         continue;
       }
@@ -123,43 +133,43 @@ API tape_reader *open_reader(
   return r;
 }
 
-API tape_query *query(
-    tape_reader *r,
-    const uint32_t *ids,
-    size_t count,
-    int timeline,
-    uint64_t start,
-    uint64_t end) {
-  tape_query *q;
-  tape_status status =
+API tape_query* query(
+    const tape_reader* const r,
+    const uint32_t* const ids,
+    const size_t count,
+    const int timeline,
+    const uint64_t start,
+    const uint64_t end) {
+  tape_query* q;
+  const tape_status status =
       tape_reader_query(r, ids, count, timeline, (tape_time_range){start, end}, &q);
   return status == TAPE_OK ? q : nullptr;
 }
 
 EM_JS(void, request, (uint64_t offset, size_t length), { Module["request"](offset, length); });
 
-API int next_range(tape_query *q) {
+API int next_range(tape_query* const q) {
   uint64_t offset;
   size_t length;
-  tape_status status = tape_query_range(q, &offset, &length);
+  const tape_status status = tape_query_range(q, &offset, &length);
   if (status == TAPE_OK) {
     request(offset, length);
   }
   return status == TAPE_EOF ? -1 : (int)status;
 }
 
-API int supply(tape_query *q, const uint8_t *bytes, size_t size) {
+API int supply(tape_query* const q, const uint8_t* const bytes, const size_t size) {
   return tape_query_supply(q, (tape_bytes_view){bytes, size});
 }
 
-EM_JS(void, message, (uint32_t id, uint64_t pub, uint64_t src, const uint8_t *p, size_t size), {
+EM_JS(void, message, (uint32_t id, uint64_t pub, uint64_t src, const uint8_t* p, size_t size), {
   Module["message"](id, pub, src, HEAPU8.slice(p, p + size));
 });
 
-API int next_message(tape_query *q) {
+API int next_message(tape_query* const q) {
   tape_topic_id id;
   tape_message m;
-  tape_status status = tape_query_message(q, &id, &m);
+  const tape_status status = tape_query_message(q, &id, &m);
   if (status == TAPE_OK) {
     message(id, m.publish_ts, m.source_ts, m.payload.data, m.payload.size);
   }

@@ -33,6 +33,7 @@ fn round_trip() -> io::Result<()> {
             ..Default::default()
         };
         let a = w.add_topic(imu)?;
+        assert_eq!(w.add_topic(imu).unwrap_err().kind(), io::ErrorKind::AlreadyExists);
         let b = w.add_topic(cam)?;
         w.write(a, b"abc", 10, 2)?;
         w.write(a, b"", 11, 1)?;

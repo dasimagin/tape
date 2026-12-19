@@ -3,10 +3,10 @@
 #include <limits.h>
 
 tape_status tape_data_read_buffer(
-    const tape_meta *meta,
-    tape_bytes_view buffer,
-    size_t max_body_size,
-    tape_data_reader *reader) {
+    const tape_meta* const meta,
+    const tape_bytes_view buffer,
+    const size_t max_body_size,
+    tape_data_reader* const reader) {
   if (!reader || !data_valid_meta(meta) || (buffer.size && !buffer.data)) {
     return TAPE_INVALID;
   }
@@ -26,16 +26,16 @@ tape_status tape_data_read_buffer(
 }
 
 tape_status tape_data_read_stream(
-    const tape_meta *meta,
-    tape_stream_read_fn read,
-    void *context,
-    size_t max_body_size,
-    tape_data_reader *reader) {
+    const tape_meta* const meta,
+    const tape_stream_read_fn read,
+    void* const context,
+    const size_t max_body_size,
+    tape_data_reader* const reader) {
   if (!reader || !read || !data_valid_meta(meta)) {
     return TAPE_INVALID;
   }
   tape_uuid uuid;
-  tape_status status = read_exact(read, context, uuid.bytes, sizeof uuid.bytes, nullptr);
+  const tape_status status = read_exact(read, context, uuid.bytes, sizeof uuid.bytes, nullptr);
   if (status != TAPE_OK) {
     return status;
   }
@@ -52,7 +52,7 @@ tape_status tape_data_read_stream(
   return TAPE_OK;
 }
 
-void tape_data_reader_close(tape_data_reader *reader) {
+void tape_data_reader_close(tape_data_reader* const reader) {
   if (!reader) {
     return;
   }
@@ -61,7 +61,7 @@ void tape_data_reader_close(tape_data_reader *reader) {
   *reader = (tape_data_reader){};
 }
 
-tape_status tape_message_next(tape_bytes_view *cursor, tape_message *out) {
+tape_status tape_message_next(tape_bytes_view* const cursor, tape_message* const out) {
   if (!cursor || !out || (cursor->size && !cursor->data)) {
     return TAPE_INVALID;
   }
@@ -71,8 +71,8 @@ tape_status tape_message_next(tape_bytes_view *cursor, tape_message *out) {
   if (cursor->size < TAPE_MESSAGE_HEADER_SIZE) {
     return TAPE_TRUNCATED;
   }
-  const uint8_t *p = cursor->data;
-  uint64_t size = load_u64(p + 16);
+  const uint8_t* const p = cursor->data;
+  const uint64_t size = load_u64(p + 16);
   if (size > cursor->size - TAPE_MESSAGE_HEADER_SIZE) {
     return TAPE_TRUNCATED;
   }
@@ -87,21 +87,21 @@ tape_status tape_message_next(tape_bytes_view *cursor, tape_message *out) {
 }
 
 static tape_status decode_body(
-    tape_data_reader *r,
-    tape_compression compression,
-    tape_bytes_view stored,
-    size_t raw,
-    tape_bytes_view *out) {
+    tape_data_reader* const r,
+    const tape_compression compression,
+    const tape_bytes_view stored,
+    const size_t raw,
+    tape_bytes_view* const out) {
   if (compression == TAPE_COMPRESSION_NONE) {
     *out = stored;
     return TAPE_OK;
   }
   if (compression == TAPE_COMPRESSION_ZSTD) {
-    size_t frame = ZSTD_findFrameCompressedSize(stored.data, stored.size);
+    const size_t frame = ZSTD_findFrameCompressedSize(stored.data, stored.size);
     if (ZSTD_isError(frame) || frame != stored.size) {
       return TAPE_INVALID;
     }
-    unsigned long long size = ZSTD_getFrameContentSize(stored.data, stored.size);
+    const unsigned long long size = ZSTD_getFrameContentSize(stored.data, stored.size);
     if (size == ZSTD_CONTENTSIZE_ERROR || (size != ZSTD_CONTENTSIZE_UNKNOWN && size != raw)) {
       return TAPE_INVALID;
     }
@@ -110,16 +110,16 @@ static tape_status decode_body(
     return TAPE_NO_MEMORY;
   }
   if (compression == TAPE_COMPRESSION_LZ4) {
-    int n = LZ4_decompress_safe(
-        (const char *)stored.data,
-        (char *)r->raw.data,
+    const int n = LZ4_decompress_safe(
+        (const char*)stored.data,
+        (char*)r->raw.data,
         (int)stored.size,
         (int)raw);
     if (n != (int)raw) {
       return TAPE_INVALID;
     }
   } else {
-    size_t n = ZSTD_decompress(r->raw.data, raw, stored.data, stored.size);
+    const size_t n = ZSTD_decompress(r->raw.data, raw, stored.data, stored.size);
     if (ZSTD_isError(n) || n != raw) {
       return TAPE_INVALID;
     }
@@ -128,24 +128,24 @@ static tape_status decode_body(
   return TAPE_OK;
 }
 
-static bool covers(tape_time_range bounds, tape_time_range actual) {
+static bool covers(const tape_time_range bounds, const tape_time_range actual) {
   return bounds.min <= actual.min && actual.max <= bounds.max;
 }
 
 static tape_status read_chunk(
-    tape_data_reader *r,
-    const tape_chunk_descriptor *expected,
-    tape_chunk *out,
-    bool range) {
-  uint64_t offset = expected ? expected->offset : r->offset;
+    tape_data_reader* const r,
+    const tape_chunk_descriptor* const expected,
+    tape_chunk* const out,
+    const bool range) {
+  const uint64_t offset = expected ? expected->offset : r->offset;
   if (offset < sizeof(tape_uuid)) {
     return TAPE_INVALID;
   }
-  uint64_t pos = range ? 0 : offset;
+  const uint64_t pos = range ? 0 : offset;
   uint8_t header[TAPE_CHUNK_HEADER_SIZE];
   if (r->read) {
     bool eof = false;
-    tape_status status = read_exact(r->read, r->context, header, sizeof header, &eof);
+    const tape_status status = read_exact(r->read, r->context, header, sizeof header, &eof);
     if (status != TAPE_OK) {
       return status;
     }
@@ -162,21 +162,21 @@ static tape_status read_chunk(
     memcpy(header, r->buffer.data + pos, sizeof header);
   }
 
-  tape_topic_id id = load_u32(header);
-  const tape_topic_descriptor *topic = find_topic(r->meta, id);
+  const tape_topic_id id = load_u32(header);
+  const tape_topic_descriptor* const topic = find_topic(r->meta, id);
   if (!topic || topic->compression > TAPE_COMPRESSION_ZSTD) {
     return TAPE_INVALID;
   }
-  uint64_t count = load_u64(header + 4);
-  uint64_t stored = load_u64(header + 12);
-  uint64_t raw = load_u64(header + 20);
+  const uint64_t count = load_u64(header + 4);
+  const uint64_t stored = load_u64(header + 12);
+  const uint64_t raw = load_u64(header + 20);
   if (!stored || !count || count > raw / TAPE_MESSAGE_HEADER_SIZE) {
     return TAPE_INVALID;
   }
   if (stored > UINT64_MAX - sizeof header || offset > UINT64_MAX - sizeof header - stored) {
     return TAPE_OVERFLOW;
   }
-  uint64_t length = sizeof header + stored;
+  const uint64_t length = sizeof header + stored;
   if (expected && (expected->topic_id != id || expected->length != length ||
                    expected->message_count != count)) {
     return TAPE_INVALID;
@@ -197,7 +197,8 @@ static tape_status read_chunk(
     if (!reserve_bytes(&r->stored, (size_t)stored)) {
       return TAPE_NO_MEMORY;
     }
-    tape_status status = read_exact(r->read, r->context, r->stored.data, (size_t)stored, nullptr);
+    const tape_status status =
+        read_exact(r->read, r->context, r->stored.data, (size_t)stored, nullptr);
     if (status != TAPE_OK) {
       return status;
     }
@@ -210,7 +211,7 @@ static tape_status read_chunk(
   }
 
   tape_bytes_view body;
-  tape_status status = decode_body(r, topic->compression, bytes, (size_t)raw, &body);
+  const tape_status status = decode_body(r, topic->compression, bytes, (size_t)raw, &body);
   if (status != TAPE_OK) {
     return status;
   }
@@ -243,7 +244,7 @@ static tape_status read_chunk(
   return TAPE_OK;
 }
 
-tape_status tape_data_next(tape_data_reader *reader, tape_chunk *out) {
+tape_status tape_data_next(tape_data_reader* const reader, tape_chunk* const out) {
   if (!reader || !reader->meta || !out) {
     return TAPE_INVALID;
   }
@@ -254,9 +255,9 @@ tape_status tape_data_next(tape_data_reader *reader, tape_chunk *out) {
 }
 
 tape_status tape_data_read_indexed(
-    tape_data_reader *reader,
-    const tape_chunk_descriptor *entry,
-    tape_chunk *out) {
+    tape_data_reader* const reader,
+    const tape_chunk_descriptor* const entry,
+    tape_chunk* const out) {
   if (!reader || !reader->meta || !entry || !out) {
     return TAPE_INVALID;
   }
@@ -265,10 +266,10 @@ tape_status tape_data_read_indexed(
 }
 
 tape_status tape_data_read_range(
-    tape_data_reader *reader,
-    const tape_chunk_descriptor *entry,
-    tape_bytes_view bytes,
-    tape_chunk *out) {
+    tape_data_reader* const reader,
+    const tape_chunk_descriptor* const entry,
+    const tape_bytes_view bytes,
+    tape_chunk* const out) {
   if (!reader || !reader->meta || reader->read || !entry || !out || !bytes.data ||
       bytes.size != entry->length) {
     return TAPE_INVALID;
@@ -276,7 +277,7 @@ tape_status tape_data_read_range(
   if (reader->status != TAPE_OK) {
     return reader->status;
   }
-  tape_bytes_view saved = reader->buffer;
+  const tape_bytes_view saved = reader->buffer;
   reader->buffer = bytes;
   reader->status = read_chunk(reader, entry, out, true);
   reader->buffer = saved;

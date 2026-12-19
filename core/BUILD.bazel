@@ -58,11 +58,12 @@ cc_test(
     name = "meta_test",
     size = "small",
     srcs = [
-        "tests/meta_test.c",
+        "tests/meta_test.cpp",
         "tests/test_helpers.h",
     ],
-    conlyopts = C23,
+    copts = ["-std=c++23", "-fno-exceptions"],
     deps = [
+        "@googletest//:gtest_main",
         ":common",
         ":meta",
         ":meta_file",
@@ -92,11 +93,11 @@ cc_test(
     name = "index_test",
     size = "small",
     srcs = [
-        "tests/index_test.c",
+        "tests/index_test.cpp",
         "tests/test_helpers.h",
     ],
-    conlyopts = C23,
-    deps = [":common", ":index", ":index_file"],
+    copts = ["-std=c++23", "-fno-exceptions"],
+    deps = [":common", ":index", ":index_file", "@googletest//:gtest_main"],
 )
 
 cc_library(
@@ -130,11 +131,12 @@ cc_test(
     name = "data_test",
     size = "small",
     srcs = [
-        "tests/data_test.c",
+        "tests/data_test.cpp",
         "tests/test_helpers.h",
     ],
-    conlyopts = C23,
+    copts = ["-std=c++23", "-fno-exceptions"],
     deps = [
+        "@googletest//:gtest_main",
         ":common",
         ":data",
         ":data_file",
@@ -164,11 +166,11 @@ cc_test(
     name = "tape_test",
     size = "small",
     srcs = [
-        "tests/tape_test.c",
+        "tests/tape_test.cpp",
         "tests/test_helpers.h",
     ],
-    conlyopts = C23,
-    deps = [":common", ":index", ":meta", ":tape"],
+    copts = ["-std=c++23", "-fno-exceptions"],
+    deps = [":common", ":index", ":meta", ":tape", "@googletest//:gtest_main"],
 )
 
 exports_files(

@@ -25,11 +25,11 @@ typedef struct {
 } tape_topic_descriptor;
 
 typedef struct {
-  const tape_topic_descriptor *data;
+  const tape_topic_descriptor* data;
   size_t size;
 } tape_topic_view;
 
 typedef struct {
-  const tape_type_descriptor *data;
+  const tape_type_descriptor* data;
   size_t size;
 } tape_type_view;

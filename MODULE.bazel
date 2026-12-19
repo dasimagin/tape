@@ -1,6 +1,7 @@
 module(name = "tape")
 
 bazel_dep(name = "emsdk", version = "6.0.11")
+bazel_dep(name = "googletest", version = "1.18.0.bcr.1", dev_dependency = True)
 bazel_dep(name = "llvm_lite", dev_dependency = True)
 bazel_dep(name = "lz4", version = "1.10.0.bcr.2")
 bazel_dep(name = "nanobind", version = "3.1.0")

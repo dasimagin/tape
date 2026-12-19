@@ -11,9 +11,9 @@ typedef struct {
 extern "C" {
 #endif
 
-[[nodiscard]] tape_status tape_uuid_generate(tape_uuid *out);
-bool tape_uuid_is_valid(tape_uuid uuid);
-[[nodiscard]] tape_status tape_uuid_timestamp_ms(tape_uuid uuid, uint64_t *out);
+[[nodiscard]] tape_status tape_uuid_generate(tape_uuid* const out);
+bool tape_uuid_is_valid(const tape_uuid uuid);
+[[nodiscard]] tape_status tape_uuid_timestamp_ms(const tape_uuid uuid, uint64_t* const out);
 
 #ifdef __cplusplus
 }

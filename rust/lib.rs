@@ -18,6 +18,7 @@ fn check(status: ffi::Status) -> io::Result<()> {
         4 => (InvalidData, "Tape size overflow"),
         5 => (OutOfMemory, "Tape allocation failed"),
         6 => (Other, "Tape I/O error"),
+        ffi::ALREADY_EXISTS => (AlreadyExists, "topic already registered"),
         _ => (Other, "unexpected Tape status"),
     };
     Err(io::Error::new(kind, reason))

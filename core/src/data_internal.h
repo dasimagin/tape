@@ -9,11 +9,13 @@
 #include <stdlib.h>
 #include <string.h>
 
-static inline bool data_valid_meta(const tape_meta *meta) {
+static inline bool data_valid_meta(const tape_meta* const meta) {
   return meta && tape_uuid_is_valid(meta->uuid) && (!meta->topic_count || meta->topics);
 }
 
-static inline const tape_topic_descriptor *find_topic(const tape_meta *meta, tape_topic_id id) {
+static inline const tape_topic_descriptor* find_topic(
+    const tape_meta* const meta,
+    const tape_topic_id id) {
   for (size_t i = 0; i < meta->topic_count; ++i) {
     if (meta->topics[i].id == id) {
       return &meta->topics[i];
@@ -22,11 +24,11 @@ static inline const tape_topic_descriptor *find_topic(const tape_meta *meta, tap
   return nullptr;
 }
 
-static inline bool reserve_bytes(tape_workspace *workspace, size_t size) {
+static inline bool reserve_bytes(tape_workspace* const workspace, const size_t size) {
   if (size <= workspace->capacity) {
     return true;
   }
-  uint8_t *data = realloc(workspace->data, size);
+  uint8_t* const data = realloc(workspace->data, size);
   if (!data) {
     return false;
   }
@@ -35,7 +37,7 @@ static inline bool reserve_bytes(tape_workspace *workspace, size_t size) {
   return true;
 }
 
-static inline void include_time(tape_time_range *range, tape_timestamp value) {
+static inline void include_time(tape_time_range* const range, const tape_timestamp value) {
   if (value < range->min) {
     range->min = value;
   }

@@ -12,12 +12,12 @@ namespace nb = nanobind;
 
 namespace {
 
-void check(tape_status status) {
+void check(const tape_status status) {
   switch (status) {
   case TAPE_OK:
     return;
   case TAPE_ALREADY_EXISTS:
-    throw nb::value_error("Type already registered");
+    throw nb::value_error("Topic already registered");
   case TAPE_STOP:
   case TAPE_EOF:
     throw nb::stop_iteration();
@@ -41,22 +41,22 @@ void check(tape_status status) {
 
 struct Buffer {
   Py_buffer view{};
-  explicit Buffer(nb::handle object) {
+  explicit Buffer(const nb::handle object) {
     if (PyObject_GetBuffer(object.ptr(), &view, PyBUF_SIMPLE) < 0) {
       throw nb::python_error();
     }
   }
-  Buffer(const Buffer &) = delete;
+  Buffer(const Buffer&) = delete;
   ~Buffer() { PyBuffer_Release(&view); }
   tape_bytes_view bytes() const {
-    return {static_cast<const uint8_t *>(view.buf), static_cast<size_t>(view.len)};
+    return {static_cast<const uint8_t*>(view.buf), static_cast<size_t>(view.len)};
   }
 };
 
 using File = std::unique_ptr<FILE, decltype(&std::fclose)>;
 
-File openFile(nb::bytes path) {
-  FILE *file = std::fopen(path.c_str(), "wbx");
+File openFile(const nb::bytes path) {
+  FILE* const file = std::fopen(path.c_str(), "wbx");
   if (!file) {
     PyErr_SetFromErrnoWithFilename(PyExc_OSError, path.c_str());
     throw nb::python_error();
@@ -64,21 +64,27 @@ File openFile(nb::bytes path) {
   return File(file, std::fclose);
 }
 
-tape_output fileStream(FILE *file) {
+tape_output fileStream(FILE* const file) {
   return {
       file,
-      [](void *ctx, const uint8_t *p, size_t n) {
-        return std::fwrite(p, 1, n, static_cast<FILE *>(ctx));
+      [](void* const ctx, const uint8_t* const p, const size_t n) {
+        return std::fwrite(p, 1, n, static_cast<FILE*>(ctx));
       },
-      [](void *ctx) { return std::fflush(static_cast<FILE *>(ctx)) == 0; },
+      [](void* const ctx) { return std::fflush(static_cast<FILE*>(ctx)) == 0; },
   };
 }
 
 struct Writer {
   File meta, index, data;
-  tape_writer *writer = nullptr;
+  tape_writer* writer = nullptr;
 
-  Writer(nb::bytes m, nb::bytes i, nb::bytes d, size_t bytes, size_t messages, size_t segments)
+  Writer(
+      const nb::bytes m,
+      const nb::bytes i,
+      const nb::bytes d,
+      const size_t bytes,
+      const size_t messages,
+      const size_t segments)
       : meta(openFile(m)), index(openFile(i)), data(openFile(d)) {
     tape_uuid id;
     check(tape_uuid_generate(&id));
@@ -93,17 +99,17 @@ struct Writer {
   }
 
   uint32_t add(
-      const std::string &name,
-      const std::string &type,
-      const std::string &encoding,
-      uint16_t compression,
-      nb::bytes schema) {
+      const std::string& name,
+      const std::string& type,
+      const std::string& encoding,
+      const uint16_t compression,
+      const nb::bytes schema) {
     tape_type_id type_id;
-    auto status = tape_writer_add_type(
+    const auto status = tape_writer_add_type(
         writer,
         {type.data(), type.size()},
         {encoding.data(), encoding.size()},
-        {reinterpret_cast<const uint8_t *>(schema.c_str()), schema.size()},
+        {reinterpret_cast<const uint8_t*>(schema.c_str()), schema.size()},
         &type_id);
     if (status != TAPE_ALREADY_EXISTS) {
       check(status);
@@ -118,8 +124,12 @@ struct Writer {
     return id;
   }
 
-  void write(uint32_t id, nb::handle payload, uint64_t publish, uint64_t source) {
-    Buffer input(payload);
+  void write(
+      const uint32_t id,
+      const nb::handle payload,
+      const uint64_t publish,
+      const uint64_t source) {
+    const Buffer input(payload);
     check(tape_writer_write(writer, id, {publish, source, input.bytes()}));
   }
 
@@ -127,7 +137,7 @@ struct Writer {
     if (!writer) {
       return;
     }
-    auto status = tape_writer_close(std::exchange(writer, nullptr));
+    const auto status = tape_writer_close(std::exchange(writer, nullptr));
     meta.reset();
     data.reset();
     index.reset();
@@ -136,7 +146,7 @@ struct Writer {
 };
 
 struct Query {
-  tape_query *query = nullptr;
+  tape_query* query = nullptr;
   ~Query() { tape_query_close(query); }
 
   nb::tuple next() {
@@ -144,7 +154,7 @@ struct Query {
     tape_message message;
     tape_status status;
     {
-      nb::gil_scoped_release release;
+      const nb::gil_scoped_release release;
       status = tape_query_next(query, &id, &message);
     }
     check(status);
@@ -158,12 +168,13 @@ struct Query {
 
 struct Reader {
   Buffer meta, index, data;
-  tape_reader *reader = nullptr;
+  tape_reader* reader = nullptr;
 
-  Reader(nb::handle m, nb::handle i, nb::handle d, size_t limit) : meta(m), index(i), data(d) {
+  Reader(const nb::handle m, const nb::handle i, const nb::handle d, const size_t limit)
+      : meta(m), index(i), data(d) {
     tape_status status;
     {
-      nb::gil_scoped_release release;
+      const nb::gil_scoped_release release;
       status = tape_reader_open(meta.bytes(), index.bytes(), data.bytes(), limit, &reader);
     }
     check(status);
@@ -175,7 +186,7 @@ struct Reader {
     const auto topics = tape_reader_topics(reader);
     const auto types = tape_reader_types(reader);
     for (size_t i = 0; i < topics.size; ++i) {
-      const auto &topic = topics.data[i];
+      const auto& topic = topics.data[i];
       size_t j = 0;
       while (j < types.size && types.data[j].id != topic.type_id) {
         ++j;
@@ -183,7 +194,7 @@ struct Reader {
       if (j == types.size) {
         throw nb::value_error("Missing message type");
       }
-      const auto &type = types.data[j];
+      const auto& type = types.data[j];
       result.append(
           nb::make_tuple(
               topic.id,
@@ -196,15 +207,15 @@ struct Reader {
     return result;
   }
 
-  Query *read(
-      const std::vector<uint32_t> &ids,
-      bool all,
-      uint64_t start,
-      uint64_t end,
-      int timeline) const {
+  Query* read(
+      const std::vector<uint32_t>& ids,
+      const bool all,
+      const uint64_t start,
+      const uint64_t end,
+      const int timeline) const {
     auto q = std::make_unique<Query>();
-    uint32_t empty = 0;
-    const auto *topics = all ? nullptr : ids.empty() ? &empty : ids.data();
+    const uint32_t empty = 0;
+    const auto* const topics = all ? nullptr : ids.empty() ? &empty : ids.data();
     check(tape_reader_query(
         reader,
         topics,
@@ -223,12 +234,12 @@ NB_MODULE(_native, m) {
       .def(nb::init<nb::bytes, nb::bytes, nb::bytes, size_t, size_t, size_t>())
       .def("add", &Writer::add)
       .def("write", &Writer::write)
-      .def("flush", [](Writer &w) { check(tape_writer_flush(w.writer)); })
+      .def("flush", [](const Writer& w) { check(tape_writer_flush(w.writer)); })
       .def("close", &Writer::close);
   nb::class_<Query>(m, "Query").def("__next__", &Query::next);
   nb::class_<Reader>(m, "Reader")
       .def(nb::init<nb::handle, nb::handle, nb::handle, size_t>())
-      .def_prop_ro("finished", [](const Reader &r) { return tape_reader_finished(r.reader); })
+      .def_prop_ro("finished", [](const Reader& r) { return tape_reader_finished(r.reader); })
       .def("topics", &Reader::topics)
       .def("read", &Reader::read, nb::rv_policy::take_ownership, nb::keep_alive<0, 1>());
 }

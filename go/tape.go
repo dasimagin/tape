@@ -93,6 +93,8 @@ func check(status C.tape_status) error {
 		return nil
 	case C.TAPE_INVALID:
 		return errors.New("tape: invalid recording or argument")
+	case C.TAPE_ALREADY_EXISTS:
+		return fmt.Errorf("tape: duplicate topic: %w", os.ErrExist)
 	case C.TAPE_TRUNCATED:
 		return errors.New("tape: truncated recording")
 	case C.TAPE_NO_SPACE:

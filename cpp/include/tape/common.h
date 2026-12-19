@@ -41,15 +41,4 @@ struct Message {
   Bytes payload;
 };
 
-namespace detail {
-
-inline Result<void> check(tape_status status) {
-  if (status != TAPE_OK) {
-    return std::unexpected(static_cast<Status>(status));
-  }
-  return {};
-}
-
-} // namespace detail
-
 } // namespace tape

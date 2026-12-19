@@ -22,8 +22,8 @@ func TestRoundTrip(t *testing.T) {
 		defer w.Close()
 		a, err := w.AddTopic(Topic{Name: "a", MessageType: "robot.Imu", Encoding: "fbs", Compression: codec, Schema: []byte{1, 0, 2}})
 		must(t, err)
-		if _, err := w.AddTopic(*a); err == nil {
-			t.Fatal("duplicate topic")
+		if _, err := w.AddTopic(*a); !errors.Is(err, os.ErrExist) {
+			t.Fatalf("duplicate topic: got %v, want os.ErrExist", err)
 		}
 		b, err := w.AddTopic(Topic{Name: "b", MessageType: "bytes"})
 		must(t, err)
