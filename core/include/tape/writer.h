@@ -24,26 +24,32 @@ typedef struct {
 } tape_writer_options;
 
 // The caller owns all three sinks and positions them at offset zero.
-[[nodiscard]] tape_status tape_writer_open(tape_uuid uuid, tape_sink meta,
-                                           tape_sink index, tape_sink data,
-                                           tape_writer_options options,
-                                           tape_writer **out);
+[[nodiscard]] tape_status tape_writer_open(
+    tape_uuid uuid,
+    tape_sink meta,
+    tape_sink index,
+    tape_sink data,
+    tape_writer_options options,
+    tape_writer **out);
 // The writer copies names, encodings, schemas and payloads before returning.
 // Matching name, encoding and schema return TAPE_ALREADY_EXISTS and set
 // *id to the existing type id.
-[[nodiscard]] tape_status tape_writer_add_type(tape_writer *writer,
-                                               tape_string_view name,
-                                               tape_string_view encoding,
-                                               tape_bytes_view schema,
-                                               tape_type_id *id);
-[[nodiscard]] tape_status tape_writer_add_topic(tape_writer *writer,
-                                                tape_string_view name,
-                                                tape_type_id type_id,
-                                                tape_compression compression,
-                                                tape_topic_id *id);
-[[nodiscard]] tape_status tape_writer_write(tape_writer *writer,
-                                            tape_topic_id topic,
-                                            tape_message message);
+[[nodiscard]] tape_status tape_writer_add_type(
+    tape_writer *writer,
+    tape_string_view name,
+    tape_string_view encoding,
+    tape_bytes_view schema,
+    tape_type_id *id);
+[[nodiscard]] tape_status tape_writer_add_topic(
+    tape_writer *writer,
+    tape_string_view name,
+    tape_type_id type_id,
+    tape_compression compression,
+    tape_topic_id *id);
+[[nodiscard]] tape_status tape_writer_write(
+    tape_writer *writer,
+    tape_topic_id topic,
+    tape_message message);
 [[nodiscard]] tape_status tape_writer_flush(tape_writer *writer);
 // Flush and consume the writer, including on failure.
 [[nodiscard]] tape_status tape_writer_close(tape_writer *writer);

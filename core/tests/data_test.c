@@ -1,17 +1,16 @@
 #include "core/src/data_file.h"
 #include "core/tests/test_helpers.h"
 
-static const tape_type_descriptor type = {
-    .id = 5, .name = {"robot.Imu", 9}, .encoding = {"raw", 3}};
+static const tape_type_descriptor type = {.id = 5,
+                                          .name = {"robot.Imu", 9},
+                                          .encoding = {"raw", 3}};
 static const tape_topic_descriptor topics[] = {
     {7, {"/raw", 4}, 5, TAPE_COMPRESSION_NONE},
     {8, {"/lz4", 4}, 5, TAPE_COMPRESSION_LZ4},
     {9, {"/zstd", 5}, 5, TAPE_COMPRESSION_ZSTD},
 };
 
-static tape_meta metadata(void) {
-  return (tape_meta){uuid, &type, 1, topics, 3, nullptr, 0};
-}
+static tape_meta metadata(void) { return (tape_meta){uuid, &type, 1, topics, 3, nullptr, 0}; }
 
 static const uint8_t payload[4096] = {1, 0, 2, [4095] = 0xff};
 static const tape_message messages[] = {
@@ -24,10 +23,8 @@ static void check_chunk(tape_chunk chunk, tape_chunk_descriptor entry) {
   CHECK(chunk.descriptor.topic_id == entry.topic_id);
   CHECK(chunk.descriptor.offset == entry.offset);
   CHECK(chunk.descriptor.length == entry.length);
-  CHECK(chunk.descriptor.publish.min == 100 &&
-        chunk.descriptor.publish.max == 119);
-  CHECK(chunk.descriptor.source.min == 80 &&
-        chunk.descriptor.source.max == 110);
+  CHECK(chunk.descriptor.publish.min == 100 && chunk.descriptor.publish.max == 119);
+  CHECK(chunk.descriptor.source.min == 80 && chunk.descriptor.source.max == 110);
   CHECK(chunk.descriptor.message_count == 3);
   CHECK(chunk.body.size == 3 * 24 + sizeof payload + 3);
   tape_bytes_view cursor = chunk.body;
@@ -38,8 +35,7 @@ static void check_chunk(tape_chunk chunk, tape_chunk_descriptor entry) {
     CHECK(message.source_ts == messages[i].source_ts);
     CHECK(message.payload.size == messages[i].payload.size);
     if (message.payload.size) {
-      CHECK(memcmp(message.payload.data, messages[i].payload.data,
-                   message.payload.size) == 0);
+      CHECK(memcmp(message.payload.data, messages[i].payload.data, message.payload.size) == 0);
     }
   }
   CHECK(tape_message_next(&cursor, &message) == TAPE_EOF);
@@ -47,9 +43,8 @@ static void check_chunk(tape_chunk chunk, tape_chunk_descriptor entry) {
 
 static void wire_format(void) {
   const uint8_t expected[] = {
-      7, 0,  0, 0, 1, 0, 0, 0, 0, 0,   0, 0, 27, 0, 0, 0, 0, 0,  0,
-      0, 27, 0, 0, 0, 0, 0, 0, 0, 105, 0, 0, 0,  0, 0, 0, 0, 90, 0,
-      0, 0,  0, 0, 0, 0, 3, 0, 0, 0,   0, 0, 0,  0, 1, 0, 2,
+      7,   0, 0, 0, 1, 0, 0, 0, 0,  0, 0, 0, 27, 0, 0, 0, 0, 0, 0, 0, 27, 0, 0, 0, 0, 0, 0, 0,
+      105, 0, 0, 0, 0, 0, 0, 0, 90, 0, 0, 0, 0,  0, 0, 0, 3, 0, 0, 0, 0,  0, 0, 0, 1, 0, 2,
   };
   tape_meta meta = metadata();
   uint8_t bytes[16 + sizeof expected];
@@ -57,14 +52,12 @@ static void wire_format(void) {
   CHECK(tape_data_write_buffer(&meta, bytes, sizeof bytes, &w) == TAPE_OK);
   tape_chunk_descriptor entry;
   CHECK(tape_data_append_chunk(&w, 7, messages + 2, 1, &entry) == TAPE_OK);
-  CHECK(entry.offset == 16 && entry.length == sizeof expected &&
-        w.offset == sizeof bytes);
+  CHECK(entry.offset == 16 && entry.length == sizeof expected && w.offset == sizeof bytes);
   CHECK(!memcmp(bytes, uuid.bytes, 16));
   CHECK(!memcmp(bytes + 16, expected, sizeof expected));
   tape_data_writer_close(&w);
   tape_data_reader r;
-  CHECK(tape_data_read_buffer(&meta, (tape_bytes_view){bytes, sizeof bytes}, 27,
-                              &r) == TAPE_OK);
+  CHECK(tape_data_read_buffer(&meta, (tape_bytes_view){bytes, sizeof bytes}, 27, &r) == TAPE_OK);
   tape_chunk chunk;
   CHECK(tape_data_next(&r, &chunk) == TAPE_OK);
   tape_message message;
@@ -81,10 +74,8 @@ static void round_trip(tape_topic_id topic) {
   CHECK(tape_data_write_buffer(&meta, buffer, sizeof buffer, &w) == TAPE_OK);
   CHECK(tape_data_append_chunk(&w, topic, messages, 3, &entry) == TAPE_OK);
   size_t size = w.offset;
-  CHECK(entry.offset == 16 && entry.length == size - 16 &&
-        entry.topic_id == topic);
-  CHECK(entry.message_count == 3 && entry.publish.min == 100 &&
-        entry.publish.max == 119);
+  CHECK(entry.offset == 16 && entry.length == size - 16 && entry.topic_id == topic);
+  CHECK(entry.message_count == 3 && entry.publish.min == 100 && entry.publish.max == 119);
   CHECK(entry.source.min == 80 && entry.source.max == 110);
   if (topic != 7) {
     CHECK(size < sizeof payload);
@@ -93,8 +84,8 @@ static void round_trip(tape_topic_id topic) {
 
   tape_data_reader r;
   tape_chunk chunk;
-  CHECK(tape_data_read_buffer(&meta, (tape_bytes_view){buffer, size},
-                              sizeof buffer, &r) == TAPE_OK);
+  CHECK(
+      tape_data_read_buffer(&meta, (tape_bytes_view){buffer, size}, sizeof buffer, &r) == TAPE_OK);
   CHECK(tape_data_next(&r, &chunk) == TAPE_OK);
   check_chunk(chunk, entry);
   CHECK(tape_data_next(&r, &chunk) == TAPE_EOF);
@@ -108,8 +99,7 @@ static void round_trip(tape_topic_id topic) {
   CHECK(s.pos == size && memcmp(buffer, streamed, size) == 0);
   tape_data_writer_close(&w);
   s.pos = 0;
-  CHECK(tape_data_read_stream(&meta, read_one, &s, sizeof buffer, &r) ==
-        TAPE_OK);
+  CHECK(tape_data_read_stream(&meta, read_one, &s, sizeof buffer, &r) == TAPE_OK);
   CHECK(s.pos == 16);
   CHECK(tape_data_next(&r, &chunk) == TAPE_OK);
   check_chunk(chunk, entry);
@@ -132,8 +122,7 @@ static void round_trip(tape_topic_id topic) {
   // A short destination cannot publish even the chunk header.
   memset(streamed, 0xaa, size);
   CHECK(tape_data_write_buffer(&meta, streamed, size - 1, &w) == TAPE_OK);
-  CHECK(tape_data_append_chunk(&w, topic, messages, 3, &entry) ==
-        TAPE_NO_SPACE);
+  CHECK(tape_data_append_chunk(&w, topic, messages, 3, &entry) == TAPE_NO_SPACE);
   CHECK(w.offset == 16);
   for (size_t i = 16; i < size; ++i) {
     CHECK(streamed[i] == 0xaa);
@@ -141,8 +130,8 @@ static void round_trip(tape_topic_id topic) {
   tape_data_writer_close(&w);
 
   for (size_t n = 0; n < size; ++n) {
-    tape_status status = tape_data_read_buffer(
-        &meta, (tape_bytes_view){buffer, n}, sizeof buffer, &r);
+    tape_status status =
+        tape_data_read_buffer(&meta, (tape_bytes_view){buffer, n}, sizeof buffer, &r);
     if (n < 16) {
       CHECK(status == TAPE_TRUNCATED);
       continue;
@@ -154,14 +143,14 @@ static void round_trip(tape_topic_id topic) {
   s.data = buffer;
   s.size = size - 1;
   s.pos = 0;
-  CHECK(tape_data_read_stream(&meta, read_one, &s, sizeof buffer, &r) ==
-        TAPE_OK);
+  CHECK(tape_data_read_stream(&meta, read_one, &s, sizeof buffer, &r) == TAPE_OK);
   CHECK(tape_data_next(&r, &chunk) == TAPE_TRUNCATED);
   tape_data_reader_close(&r);
   if (topic != 7) {
     memset(buffer + 44, 0, size - 44);
-    CHECK(tape_data_read_buffer(&meta, (tape_bytes_view){buffer, size},
-                                sizeof buffer, &r) == TAPE_OK);
+    CHECK(
+        tape_data_read_buffer(&meta, (tape_bytes_view){buffer, size}, sizeof buffer, &r) ==
+        TAPE_OK);
     CHECK(tape_data_next(&r, &chunk) == TAPE_INVALID);
     tape_data_reader_close(&r);
   }
@@ -174,8 +163,7 @@ static void compressed_fixtures(void) {
   const uint8_t zstd[] = {0x28, 0xb5, 0x2f, 0xfd, 0x20, 27, 0xd9, 0, 0};
   const tape_bytes_view prefixes[] = {{lz4, sizeof lz4}, {zstd, sizeof zstd}};
   const uint8_t body[] = {
-      105, 0, 0, 0, 0, 0, 0, 0, 90, 0, 0, 0, 0, 0,
-      0,   0, 3, 0, 0, 0, 0, 0, 0,  0, 1, 0, 2,
+      105, 0, 0, 0, 0, 0, 0, 0, 90, 0, 0, 0, 0, 0, 0, 0, 3, 0, 0, 0, 0, 0, 0, 0, 1, 0, 2,
   };
   tape_meta meta = metadata();
   for (size_t i = 0; i < 2; ++i) {
@@ -192,8 +180,7 @@ static void compressed_fixtures(void) {
     tape_chunk chunk;
     CHECK(tape_data_read_buffer(&meta, buffer, sizeof bytes, &r) == TAPE_OK);
     CHECK(tape_data_next(&r, &chunk) == TAPE_OK);
-    CHECK(chunk.body.size == sizeof body &&
-          !memcmp(chunk.body.data, body, sizeof body));
+    CHECK(chunk.body.size == sizeof body && !memcmp(chunk.body.data, body, sizeof body));
     CHECK(tape_data_next(&r, &chunk) == TAPE_EOF);
     tape_data_reader_close(&r);
   }
@@ -203,27 +190,24 @@ static void mixed_recording(void) {
   tape_meta original = metadata();
   uint8_t metadata_bytes[512], index_bytes[272], bytes[16384];
   size_t written;
-  CHECK(tape_meta_write_buffer(&original, metadata_bytes, sizeof metadata_bytes,
-                               &written) == TAPE_OK);
+  CHECK(
+      tape_meta_write_buffer(&original, metadata_bytes, sizeof metadata_bytes, &written) ==
+      TAPE_OK);
   const tape_meta *meta;
-  CHECK(tape_meta_read_buffer((tape_bytes_view){metadata_bytes, written},
-                              &meta) == TAPE_OK);
+  CHECK(tape_meta_read_buffer((tape_bytes_view){metadata_bytes, written}, &meta) == TAPE_OK);
   tape_data_writer w;
   CHECK(tape_data_write_buffer(meta, bytes, sizeof bytes, &w) == TAPE_OK);
   tape_chunk_descriptor entries[4];
   const tape_topic_id ids[] = {8, 7, 9, 8};
   for (size_t i = 0; i < 4; ++i) {
-    CHECK(tape_data_append_chunk(&w, ids[i], messages, 3, &entries[i]) ==
-          TAPE_OK);
+    CHECK(tape_data_append_chunk(&w, ids[i], messages, 3, &entries[i]) == TAPE_OK);
   }
   tape_bytes_view data = {bytes, w.offset};
   tape_data_writer_close(&w);
   tape_index index = {meta->uuid, entries, 4};
-  CHECK(tape_index_write_buffer(&index, index_bytes, sizeof index_bytes,
-                                &written) == TAPE_OK);
+  CHECK(tape_index_write_buffer(&index, index_bytes, sizeof index_bytes, &written) == TAPE_OK);
   tape_index_reader ir;
-  CHECK(tape_index_read_buffer((tape_bytes_view){index_bytes, written}, &ir) ==
-        TAPE_OK);
+  CHECK(tape_index_read_buffer((tape_bytes_view){index_bytes, written}, &ir) == TAPE_OK);
   tape_data_reader r;
   CHECK(tape_data_read_buffer(meta, data, sizeof bytes, &r) == TAPE_OK);
   tape_chunk chunk;
@@ -288,8 +272,7 @@ static void invalid_data(void) {
   CHECK(tape_data_append_chunk(&w, 7, messages, 1, &entry) == TAPE_IO_ERROR);
   CHECK(w.offset == 16);
   tape_data_writer_close(&w);
-  CHECK(tape_data_read_stream(&meta, fail_read, nullptr, 256, &r) ==
-        TAPE_IO_ERROR);
+  CHECK(tape_data_read_stream(&meta, fail_read, nullptr, 256, &r) == TAPE_IO_ERROR);
 }
 
 int main(void) {

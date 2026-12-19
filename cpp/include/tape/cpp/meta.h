@@ -8,9 +8,7 @@ namespace tape {
 
 namespace detail {
 
-inline tape_string_view view(std::string_view s) {
-  return {s.data(), s.size()};
-}
+inline tape_string_view view(std::string_view s) { return {s.data(), s.size()}; }
 
 } // namespace detail
 

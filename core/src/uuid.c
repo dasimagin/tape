@@ -51,8 +51,7 @@ tape_status tape_uuid_generate(tape_uuid *out) {
 
   tape_uuid id;
 #ifdef _WIN32
-  if (BCryptGenRandom(nullptr, id.bytes + 6, 10,
-                      BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) {
+  if (BCryptGenRandom(nullptr, id.bytes + 6, 10, BCRYPT_USE_SYSTEM_PREFERRED_RNG) != 0) {
     return TAPE_IO_ERROR;
   }
 #else

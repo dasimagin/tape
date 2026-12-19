@@ -10,12 +10,10 @@
 #include <string.h>
 
 static inline bool data_valid_meta(const tape_meta *meta) {
-  return meta && tape_uuid_is_valid(meta->uuid) &&
-         (!meta->topic_count || meta->topics);
+  return meta && tape_uuid_is_valid(meta->uuid) && (!meta->topic_count || meta->topics);
 }
 
-static inline const tape_topic_descriptor *find_topic(const tape_meta *meta,
-                                                      tape_topic_id id) {
+static inline const tape_topic_descriptor *find_topic(const tape_meta *meta, tape_topic_id id) {
   for (size_t i = 0; i < meta->topic_count; ++i) {
     if (meta->topics[i].id == id) {
       return &meta->topics[i];

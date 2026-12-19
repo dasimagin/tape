@@ -28,9 +28,12 @@ struct tape_query {
   tape_topic_id topics[];
 };
 
-tape_status tape_reader_open(tape_bytes_view meta, tape_bytes_view index,
-                             tape_bytes_view data, size_t limit,
-                             tape_reader **out) {
+tape_status tape_reader_open(
+    tape_bytes_view meta,
+    tape_bytes_view index,
+    tape_bytes_view data,
+    size_t limit,
+    tape_reader **out) {
   if (!out) {
     return TAPE_INVALID;
   }
@@ -43,8 +46,7 @@ tape_status tape_reader_open(tape_bytes_view meta, tape_bytes_view index,
   if (status == TAPE_OK) {
     status = tape_index_read_buffer(index, &r->index);
   }
-  if (status == TAPE_OK &&
-      memcmp(r->meta->uuid.bytes, r->index.uuid.bytes, sizeof(tape_uuid))) {
+  if (status == TAPE_OK && memcmp(r->meta->uuid.bytes, r->index.uuid.bytes, sizeof(tape_uuid))) {
     status = TAPE_INVALID;
   }
   if (status == TAPE_OK) {
@@ -64,9 +66,7 @@ tape_status tape_reader_open(tape_bytes_view meta, tape_bytes_view index,
   return TAPE_OK;
 }
 
-tape_uuid tape_reader_uuid(const tape_reader *r) {
-  return r ? r->meta->uuid : (tape_uuid){};
-}
+tape_uuid tape_reader_uuid(const tape_reader *r) { return r ? r->meta->uuid : (tape_uuid){}; }
 
 tape_topic_view tape_reader_topics(const tape_reader *r) {
   if (!r) {
@@ -104,9 +104,13 @@ void tape_reader_close(tape_reader *r) {
   free(r);
 }
 
-tape_status tape_reader_query(const tape_reader *r, const tape_topic_id *topics,
-                              size_t count, tape_timeline timeline,
-                              tape_time_range time, tape_query **out) {
+tape_status tape_reader_query(
+    const tape_reader *r,
+    const tape_topic_id *topics,
+    size_t count,
+    tape_timeline timeline,
+    tape_time_range time,
+    tape_query **out) {
   if (!out) {
     return TAPE_INVALID;
   }
@@ -131,8 +135,7 @@ tape_status tape_reader_query(const tape_reader *r, const tape_topic_id *topics,
   if (!q) {
     return TAPE_NO_MEMORY;
   }
-  tape_status status =
-      tape_data_read_buffer(r->meta, r->data, r->limit, &q->data);
+  tape_status status = tape_data_read_buffer(r->meta, r->data, r->limit, &q->data);
   if (status != TAPE_OK) {
     free(q);
     return status;
@@ -173,8 +176,7 @@ static bool selected(const tape_query *q, tape_topic_id topic) {
   return false;
 }
 
-static bool overlaps(const tape_query *q, tape_time_range publish,
-                     tape_time_range source) {
+static bool overlaps(const tape_query *q, tape_time_range publish, tape_time_range source) {
   tape_time_range bounds = q->timeline == TAPE_PUBLISH_TIME ? publish : source;
   return bounds.min <= q->time.max && q->time.min <= bounds.max;
 }
@@ -225,8 +227,7 @@ static tape_status next_entry(tape_query *q) {
     if (status != TAPE_OK) {
       return status;
     }
-    if (!selected(q, entry.topic_id) ||
-        !overlaps(q, entry.publish, entry.source)) {
+    if (!selected(q, entry.topic_id) || !overlaps(q, entry.publish, entry.source)) {
       continue;
     }
     q->entry = entry;
@@ -272,8 +273,7 @@ tape_status tape_query_supply(tape_query *q, tape_bytes_view bytes) {
   return q->status;
 }
 
-tape_status tape_query_message(tape_query *q, tape_topic_id *out_topic,
-                               tape_message *out_message) {
+tape_status tape_query_message(tape_query *q, tape_topic_id *out_topic, tape_message *out_message) {
   if (!q || !out_topic || !out_message) {
     return TAPE_INVALID;
   }
@@ -297,8 +297,7 @@ tape_status tape_query_message(tape_query *q, tape_topic_id *out_topic,
   return TAPE_EOF;
 }
 
-tape_status tape_query_next(tape_query *q, tape_topic_id *out_topic,
-                            tape_message *out_message) {
+tape_status tape_query_next(tape_query *q, tape_topic_id *out_topic, tape_message *out_message) {
   if (!q || !out_topic || !out_message) {
     return TAPE_INVALID;
   }

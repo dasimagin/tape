@@ -8,11 +8,11 @@ int main(int argc, char **argv) {
   if (!writer) {
     return 1;
   }
-  auto type = writer->add_type("Imu");
+  auto type = writer->addType("Imu");
   if (!type) {
     return 1;
   }
-  auto imu = writer->add_topic("/imu", *type, TAPE_COMPRESSION_LZ4);
+  auto imu = writer->addTopic("/imu", *type, TAPE_COMPRESSION_LZ4);
   const uint8_t payload[] = {1, 2, 3};
   if (!imu || !writer->write(*imu, payload, 100, 95) || !writer->close()) {
     return 1;

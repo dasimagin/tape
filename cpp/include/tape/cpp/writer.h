@@ -37,9 +37,9 @@ class Writer {
   explicit Writer(std::unique_ptr<State> s) : state(std::move(s)) {}
 
 public:
-  [[nodiscard]] static Result<Writer>
-  create(const std::filesystem::path &path,
-         tape_writer_options options = {{1 << 20, 0, 0}, {0, 256, 0}}) {
+  [[nodiscard]] static Result<Writer> create(
+      const std::filesystem::path &path,
+      tape_writer_options options = {{1 << 20, 0, 0}, {0, 256, 0}}) {
     if (!options.chunk.bytes) {
       return std::unexpected(TAPE_INVALID);
     }
@@ -59,52 +59,60 @@ public:
     if (!s->meta || !s->index || !s->data) {
       return std::unexpected(TAPE_IO_ERROR);
     }
-    status =
-        tape_writer_open(uuid, detail::sink(s->meta), detail::sink(s->index),
-                         detail::sink(s->data), options, &s->writer);
+    status = tape_writer_open(
+        uuid,
+        detail::sink(s->meta),
+        detail::sink(s->index),
+        detail::sink(s->data),
+        options,
+        &s->writer);
     if (status != TAPE_OK) {
       return std::unexpected(status);
     }
     return Writer(std::move(s));
   }
 
-  [[nodiscard]] Result<tape_type_id> add_type(std::string_view name,
-                                              std::string_view encoding = "raw",
-                                              Bytes schema = {}) {
+  [[nodiscard]] Result<tape_type_id> addType(
+      std::string_view name,
+      std::string_view encoding = "raw",
+      Bytes schema = {}) {
     tape_type_id id;
-    auto status = tape_writer_add_type(state->writer, detail::view(name),
-                                       detail::view(encoding),
-                                       {schema.data(), schema.size()}, &id);
+    auto status = tape_writer_add_type(
+        state->writer,
+        detail::view(name),
+        detail::view(encoding),
+        {schema.data(), schema.size()},
+        &id);
     if (status != TAPE_OK) {
       return std::unexpected(status);
     }
     return id;
   }
 
-  [[nodiscard]] Result<tape_topic_id>
-  add_topic(std::string_view name, tape_type_id type,
-            tape_compression compression = TAPE_COMPRESSION_NONE) {
+  [[nodiscard]] Result<tape_topic_id> addTopic(
+      std::string_view name,
+      tape_type_id type,
+      tape_compression compression = TAPE_COMPRESSION_NONE) {
     tape_topic_id id;
-    auto status = tape_writer_add_topic(state->writer, detail::view(name), type,
-                                        compression, &id);
+    auto status = tape_writer_add_topic(state->writer, detail::view(name), type, compression, &id);
     if (status != TAPE_OK) {
       return std::unexpected(status);
     }
     return id;
   }
 
-  [[nodiscard]] Result<void> write(tape_topic_id topic, Bytes payload,
-                                   uint64_t publish_ts,
-                                   std::optional<uint64_t> source_ts = {}) {
-    return detail::check(tape_writer_write(state->writer, topic,
-                                           {publish_ts,
-                                            source_ts.value_or(publish_ts),
-                                            {payload.data(), payload.size()}}));
+  [[nodiscard]] Result<void> write(
+      tape_topic_id topic,
+      Bytes payload,
+      uint64_t publish_ts,
+      std::optional<uint64_t> source_ts = {}) {
+    return detail::check(tape_writer_write(
+        state->writer,
+        topic,
+        {publish_ts, source_ts.value_or(publish_ts), {payload.data(), payload.size()}}));
   }
 
-  [[nodiscard]] Result<void> flush() {
-    return detail::check(tape_writer_flush(state->writer));
-  }
+  [[nodiscard]] Result<void> flush() { return detail::check(tape_writer_flush(state->writer)); }
 
   [[nodiscard]] Result<void> close() { return detail::check(state->close()); }
 };

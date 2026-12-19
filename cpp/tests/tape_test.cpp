@@ -2,12 +2,12 @@
 
 #include <cstdlib>
 
-#define CHECK(expr)                                                            \
-  do {                                                                         \
-    if (!(expr)) {                                                             \
-      std::fprintf(stderr, "line %d: %s\n", __LINE__, #expr);                  \
-      std::abort();                                                            \
-    }                                                                          \
+#define CHECK(expr)                                                                                \
+  do {                                                                                             \
+    if (!(expr)) {                                                                                 \
+      std::fprintf(stderr, "line %d: %s\n", __LINE__, #expr);                                      \
+      std::abort();                                                                                \
+    }                                                                                              \
   } while (false)
 
 int main() {
@@ -17,12 +17,11 @@ int main() {
   CHECK(w);
   CHECK(tape::Writer::create(path) == std::unexpected(TAPE_ALREADY_EXISTS));
   const uint8_t schema[] = {1, 2};
-  auto type = w->add_type("Sample", "custom", schema);
+  auto type = w->addType("Sample", "custom", schema);
   CHECK(type);
-  CHECK(w->add_type("Sample", "custom", schema) ==
-        std::unexpected(TAPE_ALREADY_EXISTS));
-  auto a = w->add_topic("a", *type, TAPE_COMPRESSION_ZSTD);
-  auto b = w->add_topic("b", *type);
+  CHECK(w->addType("Sample", "custom", schema) == std::unexpected(TAPE_ALREADY_EXISTS));
+  auto a = w->addTopic("a", *type, TAPE_COMPRESSION_ZSTD);
+  auto b = w->addTopic("b", *type);
   CHECK(a && b);
   const uint8_t bytes[] = {42, 0, 12};
   CHECK(w->write(*a, bytes, 100, 90));
@@ -49,8 +48,7 @@ int main() {
   auto none = r->query({.topics = std::span<const tape_topic_id>{}});
   CHECK(none && none->next() == std::nullopt);
   const tape_topic_id ids[] = {*a};
-  auto selected =
-      r->query({.topics = ids, .timeline = TAPE_SOURCE_TIME, .time = {90, 90}});
+  auto selected = r->query({.topics = ids, .timeline = TAPE_SOURCE_TIME, .time = {90, 90}});
   CHECK(selected);
   auto match = selected->next();
   CHECK(match && *match && (**match).source_ts == 90);

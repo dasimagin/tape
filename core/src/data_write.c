@@ -1,7 +1,10 @@
 #include "core/src/data_internal.h"
 
-tape_status tape_data_write_buffer(const tape_meta *meta, uint8_t *data,
-                                   size_t capacity, tape_data_writer *writer) {
+tape_status tape_data_write_buffer(
+    const tape_meta *meta,
+    uint8_t *data,
+    size_t capacity,
+    tape_data_writer *writer) {
   if (!writer || !data || !data_valid_meta(meta)) {
     return TAPE_INVALID;
   }
@@ -18,8 +21,11 @@ tape_status tape_data_write_buffer(const tape_meta *meta, uint8_t *data,
   return TAPE_OK;
 }
 
-tape_status tape_data_write_stream(const tape_meta *meta, tape_write_fn write,
-                                   void *context, tape_data_writer *writer) {
+tape_status tape_data_write_stream(
+    const tape_meta *meta,
+    tape_write_fn write,
+    void *context,
+    tape_data_writer *writer) {
   if (!writer || !write || !data_valid_meta(meta)) {
     return TAPE_INVALID;
   }
@@ -50,8 +56,7 @@ static void message_header(uint8_t *p, const tape_message *message) {
   store_u64(p + 16, message->payload.size);
 }
 
-static void pack_messages(uint8_t *p, const tape_message *messages,
-                          size_t count) {
+static void pack_messages(uint8_t *p, const tape_message *messages, size_t count) {
   for (size_t i = 0; i < count; ++i) {
     tape_bytes_view bytes = messages[i].payload;
     message_header(p, &messages[i]);
@@ -63,10 +68,13 @@ static void pack_messages(uint8_t *p, const tape_message *messages,
   }
 }
 
-static tape_status compress_body(tape_data_writer *w,
-                                 tape_compression compression,
-                                 const tape_message *messages, size_t count,
-                                 size_t raw, size_t *stored) {
+static tape_status compress_body(
+    tape_data_writer *w,
+    tape_compression compression,
+    const tape_message *messages,
+    size_t count,
+    size_t raw,
+    size_t *stored) {
   size_t bound;
   if (compression == TAPE_COMPRESSION_LZ4) {
     if (raw > LZ4_MAX_INPUT_SIZE) {
@@ -86,8 +94,11 @@ static tape_status compress_body(tape_data_writer *w,
   }
   pack_messages(w->raw.data, messages, count);
   if (compression == TAPE_COMPRESSION_LZ4) {
-    int n = LZ4_compress_default((const char *)w->raw.data,
-                                 (char *)w->stored.data, (int)raw, (int)bound);
+    int n = LZ4_compress_default(
+        (const char *)w->raw.data,
+        (char *)w->stored.data,
+        (int)raw,
+        (int)bound);
     if (!n) {
       return TAPE_INVALID;
     }
@@ -103,8 +114,12 @@ static tape_status compress_body(tape_data_writer *w,
 }
 
 // Uncompressed streams send the caller's payloads directly.
-static bool send_body(tape_data_writer *w, const tape_message *messages,
-                      size_t count, const uint8_t *compressed, size_t stored) {
+static bool send_body(
+    tape_data_writer *w,
+    const tape_message *messages,
+    size_t count,
+    const uint8_t *compressed,
+    size_t stored) {
   if (compressed) {
     return send_all(w->write, w->context, compressed, stored);
   }
@@ -120,9 +135,12 @@ static bool send_body(tape_data_writer *w, const tape_message *messages,
   return true;
 }
 
-tape_status tape_data_append_chunk(tape_data_writer *w, tape_topic_id topic,
-                                   const tape_message *messages, size_t count,
-                                   tape_chunk_descriptor *entry) {
+tape_status tape_data_append_chunk(
+    tape_data_writer *w,
+    tape_topic_id topic,
+    const tape_message *messages,
+    size_t count,
+    tape_chunk_descriptor *entry) {
   if (!w || !w->meta || !messages || !count || !entry) {
     return TAPE_INVALID;
   }
@@ -160,8 +178,7 @@ tape_status tape_data_append_chunk(tape_data_writer *w, tape_topic_id topic,
   size_t stored = raw;
   const uint8_t *compressed = nullptr;
   if (descriptor->compression != TAPE_COMPRESSION_NONE) {
-    tape_status status = compress_body(w, descriptor->compression, messages,
-                                       count, raw, &stored);
+    tape_status status = compress_body(w, descriptor->compression, messages, count, raw, &stored);
     if (status != TAPE_OK) {
       return status;
     }

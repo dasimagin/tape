@@ -21,9 +21,7 @@ inline tape_sink sink(std::FILE *file) {
           [](void *ctx, const uint8_t *data, size_t size) {
             return std::fwrite(data, 1, size, static_cast<std::FILE *>(ctx));
           },
-          [](void *ctx) {
-            return std::fflush(static_cast<std::FILE *>(ctx)) == 0;
-          }};
+          [](void *ctx) { return std::fflush(static_cast<std::FILE *>(ctx)) == 0; }};
 }
 
 struct Mapping {

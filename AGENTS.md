@@ -20,3 +20,15 @@
   comments (`//` or `/* ... */`) may use normal capitalization and punctuation.
 - Prefer wrapping comments at sentence boundaries. If only a few words of
   the next sentence fit, move the whole sentence to the next line.
+
+## Style guide
+
+### C/C++
+
+- Use `.c` for C sources, `.cpp` for C++ sources, and `.h` for headers in both
+  languages.
+- In C, use `snake_case` for functions. Prefix public functions with
+  `tape_`, as in `tape_writer_add_topic`. Static functions may omit the prefix.
+- In C++, use `PascalCase` for types and enum values, `camelCase` for functions
+  and methods, and `snake_case` for variables, parameters, and namespaces.
+  For example, use `TopicId`, `addTopic`, and `topic_id`.

@@ -3,12 +3,15 @@
 
 #include <string.h>
 
-static tape_status encode_type(const tape_type_descriptor *type,
-                               tape_write_fn write, void *context) {
+static tape_status encode_type(
+    const tape_type_descriptor *type,
+    tape_write_fn write,
+    void *context) {
   uint8_t prefix[META_RECORD_HEADER_SIZE + 8] = {META_TYPE};
   uint8_t name_size[4], schema_size[4];
-  store_u32(prefix + 1, META_TYPE_FIXED + type->encoding.size +
-                            type->name.size + type->schema.size);
+  store_u32(
+      prefix + 1,
+      META_TYPE_FIXED + type->encoding.size + type->name.size + type->schema.size);
   store_u32(prefix + 5, type->id);
   store_u32(prefix + 9, type->encoding.size);
   store_u32(name_size, type->name.size);
@@ -24,8 +27,10 @@ static tape_status encode_type(const tape_type_descriptor *type,
   return TAPE_OK;
 }
 
-tape_status tape_meta_append_type(const tape_type_descriptor *type,
-                                  tape_write_fn write, void *context) {
+tape_status tape_meta_append_type(
+    const tape_type_descriptor *type,
+    tape_write_fn write,
+    void *context) {
   if (!write) {
     return TAPE_INVALID;
   }
@@ -37,8 +42,10 @@ tape_status tape_meta_append_type(const tape_type_descriptor *type,
   return encode_type(type, write, context);
 }
 
-static tape_status encode_topic(const tape_topic_descriptor *topic,
-                                tape_write_fn write, void *context) {
+static tape_status encode_topic(
+    const tape_topic_descriptor *topic,
+    tape_write_fn write,
+    void *context) {
   uint8_t prefix[META_RECORD_HEADER_SIZE + META_TOPIC_FIXED] = {META_TOPIC};
   store_u32(prefix + 1, META_TOPIC_FIXED + topic->name.size);
   store_u32(prefix + 5, topic->id);
@@ -52,8 +59,10 @@ static tape_status encode_topic(const tape_topic_descriptor *topic,
   return TAPE_OK;
 }
 
-tape_status tape_meta_append_topic(const tape_topic_descriptor *topic,
-                                   tape_write_fn write, void *context) {
+tape_status tape_meta_append_topic(
+    const tape_topic_descriptor *topic,
+    tape_write_fn write,
+    void *context) {
   if (!write) {
     return TAPE_INVALID;
   }
@@ -65,13 +74,14 @@ tape_status tape_meta_append_topic(const tape_topic_descriptor *topic,
   return encode_topic(topic, write, context);
 }
 
-tape_status tape_meta_append_segment(const tape_index_segment *s,
-                                     tape_write_fn write, void *context) {
+tape_status tape_meta_append_segment(
+    const tape_index_segment *s,
+    tape_write_fn write,
+    void *context) {
   if (!write || !valid_segment(s)) {
     return TAPE_INVALID;
   }
-  uint8_t record[META_RECORD_HEADER_SIZE + META_SEGMENT_SIZE] = {
-      META_INDEX_SEGMENT};
+  uint8_t record[META_RECORD_HEADER_SIZE + META_SEGMENT_SIZE] = {META_INDEX_SEGMENT};
   store_u32(record + 1, META_SEGMENT_SIZE);
   uint8_t *p = record + META_RECORD_HEADER_SIZE;
   store_u32(p, s->topic_id);
@@ -81,13 +91,11 @@ tape_status tape_meta_append_segment(const tape_index_segment *s,
   store_u64(p + 28, s->publish.max);
   store_u64(p + 36, s->source.min);
   store_u64(p + 44, s->source.max);
-  return send_all(write, context, record, sizeof record) ? TAPE_OK
-                                                         : TAPE_IO_ERROR;
+  return send_all(write, context, record, sizeof record) ? TAPE_OK : TAPE_IO_ERROR;
 }
 
 // All sizes and references have been checked before the first write.
-static tape_status encode(const tape_meta *meta, tape_write_fn write,
-                          void *context) {
+static tape_status encode(const tape_meta *meta, tape_write_fn write, void *context) {
   if (!send_all(write, context, meta->uuid.bytes, sizeof meta->uuid.bytes)) {
     return TAPE_IO_ERROR;
   }
@@ -106,8 +114,7 @@ static tape_status encode(const tape_meta *meta, tape_write_fn write,
     }
   }
   for (size_t i = 0; i < meta->index_segment_count; ++i) {
-    tape_status status =
-        tape_meta_append_segment(&meta->index_segments[i], write, context);
+    tape_status status = tape_meta_append_segment(&meta->index_segments[i], write, context);
     if (status != TAPE_OK) {
       return status;
     }
@@ -122,8 +129,11 @@ static size_t copy_bytes(void *context, const uint8_t *data, size_t size) {
   return size;
 }
 
-tape_status tape_meta_write_buffer(const tape_meta *meta, uint8_t *data,
-                                   size_t capacity, size_t *written) {
+tape_status tape_meta_write_buffer(
+    const tape_meta *meta,
+    uint8_t *data,
+    size_t capacity,
+    size_t *written) {
   if (!written) {
     return TAPE_INVALID;
   }
@@ -146,8 +156,7 @@ tape_status tape_meta_write_buffer(const tape_meta *meta, uint8_t *data,
   return status;
 }
 
-tape_status tape_meta_write_stream(const tape_meta *meta, tape_write_fn write,
-                                   void *context) {
+tape_status tape_meta_write_stream(const tape_meta *meta, tape_write_fn write, void *context) {
   if (!write) {
     return TAPE_INVALID;
   }

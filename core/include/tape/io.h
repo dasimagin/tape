@@ -8,8 +8,7 @@ extern "C" {
 
 // Read up to size bytes at an absolute byte offset. Short reads are allowed.
 // Return SIZE_MAX on error and zero at EOF.
-typedef size_t (*tape_read_fn)(void *context, uint64_t offset, uint8_t *data,
-                               size_t size);
+typedef size_t (*tape_read_fn)(void *context, uint64_t offset, uint8_t *data, size_t size);
 
 typedef struct {
   void *context;
@@ -19,8 +18,7 @@ typedef struct {
 
 // Write up to size bytes. Short writes are allowed.
 // Return SIZE_MAX on error. Zero also signals failure.
-typedef size_t (*tape_write_fn)(void *context, const uint8_t *data,
-                                size_t size);
+typedef size_t (*tape_write_fn)(void *context, const uint8_t *data, size_t size);
 
 // Return false on failure.
 typedef bool (*tape_flush_fn)(void *context);

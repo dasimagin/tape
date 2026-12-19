@@ -10,9 +10,12 @@ extern "C" {
 typedef struct tape_reader tape_reader;
 
 // Keep the input buffers immutable and alive until reader_close.
-[[nodiscard]] tape_status
-tape_reader_open(tape_bytes_view meta, tape_bytes_view index,
-                 tape_bytes_view data, size_t max_body_size, tape_reader **out);
+[[nodiscard]] tape_status tape_reader_open(
+    tape_bytes_view meta,
+    tape_bytes_view index,
+    tape_bytes_view data,
+    size_t max_body_size,
+    tape_reader **out);
 tape_uuid tape_reader_uuid(const tape_reader *reader);
 
 // Both views and their contents remain valid until tape_reader_close.

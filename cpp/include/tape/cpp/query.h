@@ -42,10 +42,7 @@ public:
     if (status != TAPE_OK) {
       return std::unexpected(status);
     }
-    return Message{topic,
-                   msg.publish_ts,
-                   msg.source_ts,
-                   {msg.payload.data, msg.payload.size}};
+    return Message{topic, msg.publish_ts, msg.source_ts, {msg.payload.data, msg.payload.size}};
   }
 };
 

@@ -49,8 +49,7 @@ static void *grow(void *data, size_t *capacity, size_t width) {
   return next;
 }
 
-static tape_status parse_record(decoded_meta *result, uint8_t kind,
-                                tape_bytes_view payload) {
+static tape_status parse_record(decoded_meta *result, uint8_t kind, tape_bytes_view payload) {
   tape_meta *meta = &result->view;
   const uint8_t *p = payload.data;
   if (kind == META_TYPE) {
@@ -76,8 +75,7 @@ static tape_status parse_record(decoded_meta *result, uint8_t kind,
     }
 
     if (meta->type_count == result->type_capacity) {
-      void *types =
-          grow(result->types, &result->type_capacity, sizeof *result->types);
+      void *types = grow(result->types, &result->type_capacity, sizeof *result->types);
       if (!types) {
         return TAPE_NO_MEMORY;
       }
@@ -93,13 +91,11 @@ static tape_status parse_record(decoded_meta *result, uint8_t kind,
   }
   if (kind == META_TOPIC) {
     // id:u32, type_id:u32, compression:u16, name_size:u32, name
-    if (payload.size < META_TOPIC_FIXED ||
-        load_u32(p + 10) != payload.size - META_TOPIC_FIXED) {
+    if (payload.size < META_TOPIC_FIXED || load_u32(p + 10) != payload.size - META_TOPIC_FIXED) {
       return TAPE_INVALID;
     }
     if (meta->topic_count == result->topic_capacity) {
-      void *topics =
-          grow(result->topics, &result->topic_capacity, sizeof *result->topics);
+      void *topics = grow(result->topics, &result->topic_capacity, sizeof *result->topics);
       if (!topics) {
         return TAPE_NO_MEMORY;
       }
@@ -109,8 +105,7 @@ static tape_status parse_record(decoded_meta *result, uint8_t kind,
         .id = load_u32(p),
         .type_id = load_u32(p + 4),
         .compression = (tape_compression)load_u16(p + 8),
-        .name = {(const char *)p + META_TOPIC_FIXED,
-                 payload.size - META_TOPIC_FIXED},
+        .name = {(const char *)p + META_TOPIC_FIXED, payload.size - META_TOPIC_FIXED},
     };
     return TAPE_OK;
   }
@@ -119,8 +114,7 @@ static tape_status parse_record(decoded_meta *result, uint8_t kind,
       return TAPE_INVALID;
     }
     if (meta->index_segment_count == result->segment_capacity) {
-      void *items = grow(result->segments, &result->segment_capacity,
-                         sizeof *result->segments);
+      void *items = grow(result->segments, &result->segment_capacity, sizeof *result->segments);
       if (!items) {
         return TAPE_NO_MEMORY;
       }
@@ -138,8 +132,11 @@ static tape_status parse_record(decoded_meta *result, uint8_t kind,
   return TAPE_INVALID;
 }
 
-static tape_status finish(decoded_meta *result, tape_status status,
-                          bool allow_partial_tail, const tape_meta **out) {
+static tape_status finish(
+    decoded_meta *result,
+    tape_status status,
+    bool allow_partial_tail,
+    const tape_meta **out) {
   if (allow_partial_tail && status == TAPE_TRUNCATED) {
     status = TAPE_OK;
   }
@@ -158,8 +155,10 @@ static tape_status finish(decoded_meta *result, tape_status status,
   return status;
 }
 
-static tape_status read_buffer(tape_bytes_view buffer, bool allow_partial_tail,
-                               const tape_meta **out) {
+static tape_status read_buffer(
+    tape_bytes_view buffer,
+    bool allow_partial_tail,
+    const tape_meta **out) {
   if (!out) {
     return TAPE_INVALID;
   }
@@ -204,20 +203,22 @@ static tape_status read_buffer(tape_bytes_view buffer, bool allow_partial_tail,
   return finish(result, status, allow_partial_tail, out);
 }
 
-tape_status tape_meta_read_buffer(tape_bytes_view buffer,
-                                  const tape_meta **out) {
+tape_status tape_meta_read_buffer(tape_bytes_view buffer, const tape_meta **out) {
   return read_buffer(buffer, false, out);
 }
 
-tape_status tape_meta_read_buffer_prefix(tape_bytes_view buffer,
-                                         const tape_meta **out) {
+tape_status tape_meta_read_buffer_prefix(tape_bytes_view buffer, const tape_meta **out) {
   return read_buffer(buffer, true, out);
 }
 
 // Grow with bytes received instead of allocating a full untrusted record up
 // front.
-static tape_status read_payload(decoded_meta *result, tape_stream_read_fn read,
-                                void *context, uint8_t kind, size_t size) {
+static tape_status read_payload(
+    decoded_meta *result,
+    tape_stream_read_fn read,
+    void *context,
+    uint8_t kind,
+    size_t size) {
   if (!size || kind < META_TYPE || kind > META_INDEX_SEGMENT) {
     return TAPE_INVALID;
   }
@@ -248,8 +249,7 @@ static tape_status read_payload(decoded_meta *result, tape_stream_read_fn read,
       return TAPE_NO_MEMORY;
     }
     payload = next;
-    tape_status status =
-        read_exact(read, context, payload->bytes + offset, step, nullptr);
+    tape_status status = read_exact(read, context, payload->bytes + offset, step, nullptr);
     if (status != TAPE_OK) {
       free(payload);
       return status;
@@ -261,8 +261,11 @@ static tape_status read_payload(decoded_meta *result, tape_stream_read_fn read,
   return parse_record(result, kind, (tape_bytes_view){payload->bytes, size});
 }
 
-static tape_status read_stream(tape_stream_read_fn read, void *context,
-                               bool allow_partial_tail, const tape_meta **out) {
+static tape_status read_stream(
+    tape_stream_read_fn read,
+    void *context,
+    bool allow_partial_tail,
+    const tape_meta **out) {
   if (!out) {
     return TAPE_INVALID;
   }
@@ -271,8 +274,7 @@ static tape_status read_stream(tape_stream_read_fn read, void *context,
     return TAPE_INVALID;
   }
   tape_uuid uuid;
-  tape_status status =
-      read_exact(read, context, uuid.bytes, sizeof uuid.bytes, nullptr);
+  tape_status status = read_exact(read, context, uuid.bytes, sizeof uuid.bytes, nullptr);
   if (status != TAPE_OK) {
     return status;
   }
@@ -291,8 +293,7 @@ static tape_status read_stream(tape_stream_read_fn read, void *context,
     if (status != TAPE_OK || eof) {
       break;
     }
-    status =
-        read_payload(result, read, context, header[0], load_u32(header + 1));
+    status = read_payload(result, read, context, header[0], load_u32(header + 1));
     if (status != TAPE_OK) {
       break;
     }
@@ -300,12 +301,13 @@ static tape_status read_stream(tape_stream_read_fn read, void *context,
   return finish(result, status, allow_partial_tail, out);
 }
 
-tape_status tape_meta_read_stream(tape_stream_read_fn read, void *context,
-                                  const tape_meta **out) {
+tape_status tape_meta_read_stream(tape_stream_read_fn read, void *context, const tape_meta **out) {
   return read_stream(read, context, false, out);
 }
 
-tape_status tape_meta_read_stream_prefix(tape_stream_read_fn read,
-                                         void *context, const tape_meta **out) {
+tape_status tape_meta_read_stream_prefix(
+    tape_stream_read_fn read,
+    void *context,
+    const tape_meta **out) {
   return read_stream(read, context, true, out);
 }

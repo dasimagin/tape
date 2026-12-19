@@ -4,13 +4,11 @@
 #include <string.h>
 
 static bool valid_entry(const tape_chunk_descriptor *e) {
-  return e && e->offset >= sizeof(tape_uuid) && e->length &&
-         e->length <= UINT64_MAX - e->offset &&
+  return e && e->offset >= sizeof(tape_uuid) && e->length && e->length <= UINT64_MAX - e->offset &&
          e->publish.min <= e->publish.max && e->source.min <= e->source.max;
 }
 
-tape_status tape_index_decode_entry(tape_bytes_view bytes,
-                                    tape_chunk_descriptor *out) {
+tape_status tape_index_decode_entry(tape_bytes_view bytes, tape_chunk_descriptor *out) {
   if (!out || (!bytes.data && bytes.size)) {
     return TAPE_INVALID;
   }
@@ -37,14 +35,16 @@ tape_status tape_index_decode_entry(tape_bytes_view bytes,
   return TAPE_OK;
 }
 
-bool tape_index_matches(const tape_chunk_descriptor *entry, tape_topic_id topic,
-                        tape_timeline timeline, tape_time_range time) {
+bool tape_index_matches(
+    const tape_chunk_descriptor *entry,
+    tape_topic_id topic,
+    tape_timeline timeline,
+    tape_time_range time) {
   if (!entry || entry->topic_id != topic || time.min > time.max ||
       (timeline != TAPE_PUBLISH_TIME && timeline != TAPE_SOURCE_TIME)) {
     return false;
   }
-  tape_time_range bounds =
-      timeline == TAPE_PUBLISH_TIME ? entry->publish : entry->source;
+  tape_time_range bounds = timeline == TAPE_PUBLISH_TIME ? entry->publish : entry->source;
   return bounds.min <= time.max && time.min <= bounds.max;
 }
 
@@ -59,8 +59,10 @@ static void encode_entry(const tape_chunk_descriptor *e, uint8_t *p) {
   store_u64(p + 52, e->message_count);
 }
 
-tape_status tape_index_encode_entry(const tape_chunk_descriptor *entry,
-                                    uint8_t *data, size_t capacity) {
+tape_status tape_index_encode_entry(
+    const tape_chunk_descriptor *entry,
+    uint8_t *data,
+    size_t capacity) {
   if (!valid_entry(entry) || !data) {
     return TAPE_INVALID;
   }
@@ -76,12 +78,10 @@ tape_status tape_index_encoded_size(const tape_index *index, size_t *size) {
     return TAPE_INVALID;
   }
   *size = 0;
-  if (!index || !tape_uuid_is_valid(index->uuid) ||
-      (index->entry_count && !index->entries)) {
+  if (!index || !tape_uuid_is_valid(index->uuid) || (index->entry_count && !index->entries)) {
     return TAPE_INVALID;
   }
-  if (index->entry_count >
-      (SIZE_MAX - sizeof(tape_uuid)) / TAPE_INDEX_ENTRY_SIZE) {
+  if (index->entry_count > (SIZE_MAX - sizeof(tape_uuid)) / TAPE_INDEX_ENTRY_SIZE) {
     return TAPE_OVERFLOW;
   }
   uint64_t end = sizeof(tape_uuid);
@@ -96,8 +96,11 @@ tape_status tape_index_encoded_size(const tape_index *index, size_t *size) {
   return TAPE_OK;
 }
 
-tape_status tape_index_write_buffer(const tape_index *index, uint8_t *data,
-                                    size_t capacity, size_t *written) {
+tape_status tape_index_write_buffer(
+    const tape_index *index,
+    uint8_t *data,
+    size_t capacity,
+    size_t *written) {
   if (!written) {
     return TAPE_INVALID;
   }
@@ -123,19 +126,19 @@ tape_status tape_index_write_buffer(const tape_index *index, uint8_t *data,
   return TAPE_OK;
 }
 
-tape_status tape_index_append_entry(const tape_chunk_descriptor *entry,
-                                    tape_write_fn write, void *context) {
+tape_status tape_index_append_entry(
+    const tape_chunk_descriptor *entry,
+    tape_write_fn write,
+    void *context) {
   if (!write || !valid_entry(entry)) {
     return TAPE_INVALID;
   }
   uint8_t record[TAPE_INDEX_ENTRY_SIZE];
   encode_entry(entry, record);
-  return send_all(write, context, record, sizeof record) ? TAPE_OK
-                                                         : TAPE_IO_ERROR;
+  return send_all(write, context, record, sizeof record) ? TAPE_OK : TAPE_IO_ERROR;
 }
 
-tape_status tape_index_write_stream(const tape_index *index,
-                                    tape_write_fn write, void *context) {
+tape_status tape_index_write_stream(const tape_index *index, tape_write_fn write, void *context) {
   if (!write) {
     return TAPE_INVALID;
   }
@@ -176,6 +179,5 @@ tape_status tape_index_append_stop(tape_write_fn write, void *context) {
   if (status != TAPE_OK) {
     return status;
   }
-  return send_all(write, context, record, sizeof record) ? TAPE_OK
-                                                         : TAPE_IO_ERROR;
+  return send_all(write, context, record, sizeof record) ? TAPE_OK : TAPE_IO_ERROR;
 }
