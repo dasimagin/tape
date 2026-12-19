@@ -94,7 +94,7 @@ impl Output {
         Ok(Self(Box::into_raw(Box::new(BufWriter::new(file)))))
     }
 
-    fn sink(&self) -> ffi::Sink {
+    fn stream(&self) -> ffi::Output {
         unsafe extern "C" fn write(ctx: Handle, data: *const u8, size: usize) -> usize {
             if size == 0 {
                 return 0;
@@ -112,7 +112,7 @@ impl Output {
                 .flush()
                 .is_ok()
         }
-        ffi::Sink {
+        ffi::Output {
             context: self.0.cast(),
             write,
             flush,
@@ -161,9 +161,11 @@ impl Writer {
         check(unsafe {
             ffi::tape_writer_open(
                 ffi::Uuid(uuid),
-                outputs[0].sink(),
-                outputs[1].sink(),
-                outputs[2].sink(),
+                ffi::Sink {
+                    meta: outputs[0].stream(),
+                    index: outputs[1].stream(),
+                    data: outputs[2].stream(),
+                },
                 ffi::WriterOptions {
                     chunk: ffi::BlockLimits {
                         bytes: options.chunk_bytes,

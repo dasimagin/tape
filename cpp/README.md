@@ -32,3 +32,18 @@ such as `<tape/reader.h>` and `<tape/writer.h>`.
   Each query keeps its snapshot alive and iterates in recording order.
 - `Query::next` returns an empty optional at the end of the snapshot.
   The payload is valid until the next call or destruction of the query.
+
+## Input and output
+
+A `Source` groups three `Input` objects for meta, index and data.
+Each input exposes `size()` and `read(offset, buffer)` for random access.
+
+`Writer::create(std::move(sink))` takes ownership of three sequential
+`Output` objects in a `Sink`. Each write consumes the entire byte span
+before returning. A stream that queues work must copy the bytes.
+The core can flush after each chunk. A flush does not close the stream.
+
+On success, the writer emits the stop token and calls `close()` on data,
+meta and index, in that order. If finalization fails, the remaining streams
+are destroyed without calling `close()`. Their destructors must release
+resources without publishing incomplete output.

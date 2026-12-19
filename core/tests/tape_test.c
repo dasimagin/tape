@@ -4,7 +4,13 @@
 
 #include "core/tests/test_helpers.h"
 
-static tape_sink sink(stream *s) { return (tape_sink){s, write_two, nullptr}; }
+static tape_sink sink(stream *meta, stream *index, stream *data) {
+  return (tape_sink){
+      .meta = {meta, write_two, nullptr},
+      .index = {index, write_two, nullptr},
+      .data = {data, write_two, nullptr},
+  };
+}
 
 static tape_bytes_view view(stream s) { return (tape_bytes_view){s.data, s.pos}; }
 
@@ -61,9 +67,7 @@ static void uuid_header(void) {
   CHECK(
       tape_writer_open(
           v4,
-          sink(&output),
-          sink(&output),
-          sink(&output),
+          sink(&output, &output, &output),
           (tape_writer_options){.chunk.bytes = 1024},
           &w) == TAPE_INVALID);
 
@@ -93,9 +97,7 @@ static void shared_type(void) {
   CHECK(
       tape_writer_open(
           uuid,
-          sink(&meta),
-          sink(&index),
-          sink(&data),
+          sink(&meta, &index, &data),
           (tape_writer_options){.chunk.bytes = 1024},
           &w) == TAPE_OK);
   tape_topic_id topic;
@@ -139,7 +141,7 @@ static void recording(void) {
   stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
   tape_writer *w;
   tape_writer_options options = {.chunk = {.bytes = 1024, .count = 2}, .segment.count = 2};
-  CHECK(tape_writer_open(uuid, sink(&meta), sink(&index), sink(&data), options, &w) == TAPE_OK);
+  CHECK(tape_writer_open(uuid, sink(&meta, &index, &data), options, &w) == TAPE_OK);
   tape_topic_id a, b;
   tape_type_id type = add_test_type(w);
   CHECK(
@@ -227,9 +229,7 @@ static void segment_coverage(void) {
   CHECK(
       tape_writer_open(
           uuid,
-          sink(&meta),
-          sink(&index),
-          sink(&data),
+          sink(&meta, &index, &data),
           (tape_writer_options){.chunk = {.bytes = 1024, .count = 1}, .segment.count = 2},
           &w) == TAPE_OK);
   tape_type_id type = add_test_type(w);
@@ -296,13 +296,13 @@ static void block_limits(void) {
   stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
   tape_writer *w;
   CHECK(
-      tape_writer_open(uuid, sink(&meta), sink(&index), sink(&data), (tape_writer_options){}, &w) ==
+      tape_writer_open(uuid, sink(&meta, &index, &data), (tape_writer_options){}, &w) ==
       TAPE_INVALID);
   tape_writer_options options = {
       .chunk = {.bytes = 1024, .duration_ns = 5},
       .segment = {.duration_ns = 10},
   };
-  CHECK(tape_writer_open(uuid, sink(&meta), sink(&index), sink(&data), options, &w) == TAPE_OK);
+  CHECK(tape_writer_open(uuid, sink(&meta, &index, &data), options, &w) == TAPE_OK);
   tape_type_id type = add_test_type(w);
   tape_topic_id id;
   CHECK(
@@ -342,7 +342,7 @@ static void segment_limits(void) {
     stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
     tape_writer_options options = {.chunk.bytes = 48, .segment = limits[j]};
     tape_writer *w;
-    CHECK(tape_writer_open(uuid, sink(&meta), sink(&index), sink(&data), options, &w) == TAPE_OK);
+    CHECK(tape_writer_open(uuid, sink(&meta, &index, &data), options, &w) == TAPE_OK);
     tape_type_id type = add_test_type(w);
     tape_topic_id id;
     CHECK(
@@ -370,9 +370,7 @@ static void interrupted(void) {
   CHECK(
       tape_writer_open(
           uuid,
-          sink(&meta),
-          sink(&index),
-          sink(&data),
+          sink(&meta, &index, &data),
           (tape_writer_options){.chunk.bytes = 1024, .segment.count = 1},
           &w) == TAPE_OK);
   tape_type_id type = add_test_type(w);

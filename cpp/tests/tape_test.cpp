@@ -11,7 +11,47 @@
     }                                                                                              \
   } while (false)
 
+class TestOutput final : public tape::Output {
+  std::string &closed;
+  const char id;
+  const bool fail;
+
+public:
+  TestOutput(std::string &closed, const char id, const bool fail = false)
+      : closed(closed), id(id), fail(fail) {}
+
+  tape::Result<void> write(const tape::Bytes) override { return {}; }
+  tape::Result<void> flush() override { return {}; }
+  tape::Result<void> close() override {
+    closed += id;
+    if (fail) {
+      return std::unexpected(tape::Status::IoError);
+    }
+    return {};
+  }
+};
+
+static void testCloseOrder() {
+  CHECK(tape::Writer::create(tape::Sink{}) == std::unexpected(tape::Status::Invalid));
+  for (const bool fail : {false, true}) {
+    std::string closed;
+    tape::Sink sink{std::make_unique<TestOutput>(closed, 'm'),
+                    std::make_unique<TestOutput>(closed, 'i'),
+                    std::make_unique<TestOutput>(closed, 'd', fail)};
+    auto writer = tape::Writer::create(std::move(sink));
+    CHECK(writer && writer->flush() && closed.empty());
+    const auto result = writer->close();
+    if (fail) {
+      CHECK(result == std::unexpected(tape::Status::IoError));
+      CHECK(closed == "d");
+    } else {
+      CHECK(result && closed == "dmi");
+    }
+  }
+}
+
 int main() {
+  testCloseOrder();
   auto path = std::filesystem::path(std::getenv("TEST_TMPDIR")) / "recording";
   CHECK(tape::Reader::open(path) == std::unexpected(tape::Status::IoError));
   auto w = tape::Writer::create(path);

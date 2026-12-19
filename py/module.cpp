@@ -64,7 +64,7 @@ File openFile(nb::bytes path) {
   return File(file, std::fclose);
 }
 
-tape_sink sink(FILE *file) {
+tape_output fileStream(FILE *file) {
   return {
       file,
       [](void *ctx, const uint8_t *p, size_t n) {
@@ -82,13 +82,8 @@ struct Writer {
       : meta(openFile(m)), index(openFile(i)), data(openFile(d)) {
     tape_uuid id;
     check(tape_uuid_generate(&id));
-    check(tape_writer_open(
-        id,
-        sink(meta.get()),
-        sink(index.get()),
-        sink(data.get()),
-        {{bytes, messages, 0}, {0, segments, 0}},
-        &writer));
+    const tape_sink sink{fileStream(meta.get()), fileStream(index.get()), fileStream(data.get())};
+    check(tape_writer_open(id, sink, {{bytes, messages, 0}, {0, segments, 0}}, &writer));
   }
 
   ~Writer() {

@@ -16,23 +16,28 @@ using BlockLimits = tape_block_limits;
 using WriterOptions = tape_writer_options;
 
 class Writer {
+  static constexpr WriterOptions defaults{{1 << 20, 0, 0}, {0, 256, 0}};
+
   struct State {
-    std::FILE *meta = nullptr, *index = nullptr, *data = nullptr;
+    Sink sink;
     tape_writer *writer = nullptr;
 
-    tape_status close() {
-      auto status = writer ? tape_writer_close(writer) : TAPE_OK;
-      writer = nullptr;
-      for (auto file : {meta, index, data}) {
-        if (file && std::fclose(file) && status == TAPE_OK) {
-          status = TAPE_IO_ERROR;
-        }
+    Result<void> close() {
+      if (!writer) {
+        return {};
       }
-      meta = index = data = nullptr;
-      return status;
+      auto streams = std::move(sink);
+      auto result = detail::check(tape_writer_close(std::exchange(writer, nullptr)));
+      for (auto *const stream : {streams.data.get(), streams.meta.get(), streams.index.get()}) {
+        if (!result) {
+          break;
+        }
+        result = stream->close();
+      }
+      return result;
     }
 
-    ~State() { close(); }
+    ~State() { (void)close(); }
   };
 
   std::unique_ptr<State> state;
@@ -41,33 +46,31 @@ class Writer {
 public:
   [[nodiscard]] static Result<Writer> create(
       const std::filesystem::path &path,
-      WriterOptions options = {{1 << 20, 0, 0}, {0, 256, 0}}) {
+      const WriterOptions options = defaults) {
     if (!options.chunk.bytes) {
       return std::unexpected(Status::Invalid);
     }
-    tape_uuid uuid;
-    auto status = tape_uuid_generate(&uuid);
-    if (status != TAPE_OK) {
-      return std::unexpected(static_cast<Status>(status));
+    auto sink = FileSink::create(path);
+    if (!sink) {
+      return std::unexpected(sink.error());
     }
-    std::error_code ec;
-    if (!std::filesystem::create_directory(path, ec)) {
-      return std::unexpected(ec ? Status::IoError : Status::AlreadyExists);
+    return create(std::move(*sink), options);
+  }
+
+  [[nodiscard]] static Result<Writer> create(Sink sink, const WriterOptions options = defaults) {
+    if (!sink.meta || !sink.index || !sink.data || !options.chunk.bytes) {
+      return std::unexpected(Status::Invalid);
+    }
+    Uuid uuid;
+    if (const auto result = detail::check(tape_uuid_generate(&uuid)); !result) {
+      return std::unexpected(result.error());
     }
     auto s = std::make_unique<State>();
-    s->meta = std::fopen((path / "meta").c_str(), "wbx");
-    s->index = std::fopen((path / "index").c_str(), "wbx");
-    s->data = std::fopen((path / "data").c_str(), "wbx");
-    if (!s->meta || !s->index || !s->data) {
-      return std::unexpected(Status::IoError);
-    }
-    status = tape_writer_open(
-        uuid,
-        detail::sink(s->meta),
-        detail::sink(s->index),
-        detail::sink(s->data),
-        options,
-        &s->writer);
+    s->sink = std::move(sink);
+    const tape_sink output{detail::output(s->sink.meta.get()),
+                           detail::output(s->sink.index.get()),
+                           detail::output(s->sink.data.get())};
+    const auto status = tape_writer_open(uuid, output, options, &s->writer);
     if (status != TAPE_OK) {
       return std::unexpected(static_cast<Status>(status));
     }
@@ -121,7 +124,7 @@ public:
 
   [[nodiscard]] Result<void> flush() { return detail::check(tape_writer_flush(state->writer)); }
 
-  [[nodiscard]] Result<void> close() { return detail::check(state->close()); }
+  [[nodiscard]] Result<void> close() { return state->close(); }
 };
 
 } // namespace tape

@@ -14,8 +14,8 @@ static bool sink_flush(void *f) {
     return fflush(f) == 0;
 }
 
-static tape_sink file_sink(FILE *f) {
-    return (tape_sink){f, sink_write, sink_flush};
+static tape_output file_stream(FILE *f) {
+    return (tape_output){f, sink_write, sink_flush};
 }
 
 static FILE *create_file(const char *path) {
@@ -159,7 +159,12 @@ func Create(path string, options *WriterOptions) (*Writer, error) {
 		chunk:   C.tape_block_limits{bytes: C.size_t(opts.ChunkBytes), count: C.size_t(opts.ChunkMessages)},
 		segment: C.tape_block_limits{count: C.size_t(opts.SegmentEntries)},
 	}
-	err := check(C.tape_writer_open(id, C.file_sink(w.files[0]), C.file_sink(w.files[1]), C.file_sink(w.files[2]), limits, &w.ptr))
+	sink := C.tape_sink{
+		meta:  C.file_stream(w.files[0]),
+		index: C.file_stream(w.files[1]),
+		data:  C.file_stream(w.files[2]),
+	}
+	err := check(C.tape_writer_open(id, sink, limits, &w.ptr))
 	if err != nil {
 		w.closeFiles()
 		return nil, err

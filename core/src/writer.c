@@ -6,7 +6,7 @@
 #include <string.h>
 
 struct tape_writer {
-  tape_sink meta_sink, index_sink, data_sink;
+  tape_sink sink;
   tape_meta meta;
   tape_topic_descriptor *topics;
   tape_type_descriptor *types;
@@ -23,7 +23,9 @@ struct tape_writer {
   size_t used, allocated;
 };
 
-static bool flush_sink(tape_sink sink) { return !sink.flush || sink.flush(sink.context); }
+static bool flush_stream(tape_output stream) {
+  return !stream.flush || stream.flush(stream.context);
+}
 
 static void destroy(tape_writer *w) {
   tape_data_writer_close(&w->data);
@@ -42,17 +44,15 @@ static void destroy(tape_writer *w) {
 
 tape_status tape_writer_open(
     tape_uuid uuid,
-    tape_sink meta,
-    tape_sink index,
-    tape_sink data,
+    tape_sink sink,
     tape_writer_options options,
     tape_writer **out) {
   if (!out) {
     return TAPE_INVALID;
   }
   *out = nullptr;
-  if (!tape_uuid_is_valid(uuid) || !options.chunk.bytes || !meta.write || !index.write ||
-      !data.write) {
+  if (!tape_uuid_is_valid(uuid) || !options.chunk.bytes || !sink.meta.write || !sink.index.write ||
+      !sink.data.write) {
     return TAPE_INVALID;
   }
   tape_writer *w = calloc(1, sizeof *w);
@@ -72,16 +72,14 @@ tape_status tape_writer_open(
   }
   w->options = options;
   w->index_offset = sizeof(tape_uuid);
-  w->meta_sink = meta;
-  w->index_sink = index;
-  w->data_sink = data;
+  w->sink = sink;
   tape_index empty = {.uuid = uuid};
-  tape_status status = tape_meta_write_stream(&w->meta, meta.write, meta.context);
+  tape_status status = tape_meta_write_stream(&w->meta, sink.meta.write, sink.meta.context);
   if (status == TAPE_OK) {
-    status = tape_data_write_stream(&w->meta, data.write, data.context, &w->data);
+    status = tape_data_write_stream(&w->meta, sink.data.write, sink.data.context, &w->data);
   }
   if (status == TAPE_OK) {
-    status = tape_index_write_stream(&empty, index.write, index.context);
+    status = tape_index_write_stream(&empty, sink.index.write, sink.index.context);
   }
   if (status == TAPE_OK) {
     status = tape_writer_flush(w);
@@ -152,7 +150,7 @@ tape_status tape_writer_add_type(
     memcpy(data, schema.data, schema.size);
     type.schema.data = data;
   }
-  status = tape_meta_append_type(&type, w->meta_sink.write, w->meta_sink.context);
+  status = tape_meta_append_type(&type, w->sink.meta.write, w->sink.meta.context);
   if (status != TAPE_OK) {
     free(copy);
     return w->status = status;
@@ -205,7 +203,7 @@ tape_status tape_writer_add_topic(
   }
   memcpy(copy, name.data, name.size);
   topic.name.data = copy;
-  status = tape_meta_append_topic(&topic, w->meta_sink.write, w->meta_sink.context);
+  status = tape_meta_append_topic(&topic, w->sink.meta.write, w->sink.meta.context);
   if (status != TAPE_OK) {
     free(copy);
     return w->status = status;
@@ -221,8 +219,8 @@ static tape_status publish_segment(tape_writer *w) {
     return TAPE_OK;
   }
   tape_status status =
-      tape_meta_append_segment(&w->segment, w->meta_sink.write, w->meta_sink.context);
-  if (status == TAPE_OK && !flush_sink(w->meta_sink)) {
+      tape_meta_append_segment(&w->segment, w->sink.meta.write, w->sink.meta.context);
+  if (status == TAPE_OK && !flush_stream(w->sink.meta)) {
     status = TAPE_IO_ERROR;
   }
   w->segment.length = 0;
@@ -251,14 +249,14 @@ static tape_status commit(tape_writer *w, const tape_message *messages, size_t c
   if (status != TAPE_OK) {
     return w->status = status;
   }
-  if (!flush_sink(w->meta_sink) || !flush_sink(w->data_sink)) {
+  if (!flush_stream(w->sink.meta) || !flush_stream(w->sink.data)) {
     return w->status = TAPE_IO_ERROR;
   }
-  status = tape_index_append_entry(&entry, w->index_sink.write, w->index_sink.context);
+  status = tape_index_append_entry(&entry, w->sink.index.write, w->sink.index.context);
   if (status != TAPE_OK) {
     return w->status = status;
   }
-  if (!flush_sink(w->index_sink)) {
+  if (!flush_stream(w->sink.index)) {
     return w->status = TAPE_IO_ERROR;
   }
   uint64_t offset = w->index_offset;
@@ -387,7 +385,7 @@ tape_status tape_writer_flush(tape_writer *w) {
   if (publish_segment(w) != TAPE_OK) {
     return w->status;
   }
-  if (!flush_sink(w->meta_sink) || !flush_sink(w->data_sink) || !flush_sink(w->index_sink)) {
+  if (!flush_stream(w->sink.meta) || !flush_stream(w->sink.data) || !flush_stream(w->sink.index)) {
     w->status = TAPE_IO_ERROR;
   }
   return w->status;
@@ -399,9 +397,9 @@ tape_status tape_writer_close(tape_writer *w) {
   }
   tape_status status = tape_writer_flush(w);
   if (status == TAPE_OK) {
-    status = tape_index_append_stop(w->index_sink.write, w->index_sink.context);
+    status = tape_index_append_stop(w->sink.index.write, w->sink.index.context);
   }
-  if (status == TAPE_OK && !flush_sink(w->index_sink)) {
+  if (status == TAPE_OK && !flush_stream(w->sink.index)) {
     status = TAPE_IO_ERROR;
   }
   destroy(w);

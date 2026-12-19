@@ -22,11 +22,12 @@ API tape_writer *create(size_t bytes, size_t messages, size_t segments) {
     return nullptr;
   }
   tape_writer *w;
-  tape_sink meta = {(void *)0, append, nullptr}, index = {(void *)1, append, nullptr},
-            data = {(void *)2, append, nullptr};
+  tape_sink sink = {.meta = {(void *)0, append, nullptr},
+                    .index = {(void *)1, append, nullptr},
+                    .data = {(void *)2, append, nullptr}};
   tape_writer_options opts = {.chunk = {.bytes = bytes, .count = messages},
                               .segment.count = segments};
-  return tape_writer_open(id, meta, index, data, opts, &w) == TAPE_OK ? w : nullptr;
+  return tape_writer_open(id, sink, opts, &w) == TAPE_OK ? w : nullptr;
 }
 
 API int64_t

@@ -36,6 +36,13 @@ pub struct Uuid(pub [u8; 16]);
 
 #[repr(C)]
 pub struct Sink {
+    pub meta: Output,
+    pub index: Output,
+    pub data: Output,
+}
+
+#[repr(C)]
+pub struct Output {
     pub context: Handle,
     pub write: unsafe extern "C" fn(Handle, *const u8, usize) -> usize,
     pub flush: unsafe extern "C" fn(Handle) -> bool,
@@ -94,9 +101,7 @@ unsafe extern "C" {
     pub fn tape_uuid_generate(out: *mut Uuid) -> Status;
     pub fn tape_writer_open(
         uuid: Uuid,
-        meta: Sink,
-        index: Sink,
-        data: Sink,
+        sink: Sink,
         options: WriterOptions,
         out: *mut Handle,
     ) -> Status;
