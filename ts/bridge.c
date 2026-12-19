@@ -30,10 +30,10 @@ API tape_writer *create(size_t bytes, size_t messages, size_t segments) {
 }
 
 API int64_t add(tape_writer *w, const char *name, const char *type,
-                uint16_t encoding, uint16_t compression, const uint8_t *schema,
-                size_t size) {
+                const char *encoding, uint16_t compression,
+                const uint8_t *schema, size_t size) {
   tape_type_descriptor desc = {
-      0, {type, strlen(type)}, encoding, {schema, size}};
+      0, {type, strlen(type)}, {encoding, strlen(encoding)}, {schema, size}};
   tape_topic_id id;
   tape_status status = tape_writer_add_topic(
       w, (tape_string){name, strlen(name)}, &desc, compression, &id);
@@ -47,10 +47,12 @@ API int put(tape_writer *w, uint32_t id, const uint8_t *p, size_t n,
 
 EM_JS(void, topic,
       (uint32_t id, const char *name, size_t n, const char *type, size_t t,
-       int enc, int codec, const uint8_t *schema, size_t size),
+       const char *enc, size_t e, int codec, const uint8_t *schema,
+       size_t size),
       {
-        Module["topic"](id, UTF8ToString(name, n), UTF8ToString(type, t), enc,
-                        codec, HEAPU8.slice(schema, schema + size));
+        Module["topic"](id, UTF8ToString(name, n), UTF8ToString(type, t),
+                        UTF8ToString(enc, e), codec,
+                        HEAPU8.slice(schema, schema + size));
       });
 
 API tape_reader *open_reader(const uint8_t *meta, size_t m,
@@ -70,7 +72,8 @@ API tape_reader *open_reader(const uint8_t *meta, size_t m,
         continue;
       }
       topic(s->id, s->name.data, s->name.size, t->name.data, t->name.size,
-            t->encoding, s->compression, t->schema.data, t->schema.size);
+            t->encoding.data, t->encoding.size, s->compression, t->schema.data,
+            t->schema.size);
       break;
     }
   }

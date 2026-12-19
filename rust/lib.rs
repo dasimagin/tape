@@ -25,15 +25,6 @@ fn check(status: ffi::Status) -> io::Result<()> {
 
 #[repr(u16)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Encoding {
-    #[default]
-    Raw,
-    Fbs,
-    Pbf,
-}
-
-#[repr(u16)]
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum Compression {
     #[default]
     None,
@@ -41,13 +32,25 @@ pub enum Compression {
     Zstd,
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Topic<'a> {
     pub name: &'a str,
     pub message_type: &'a str,
-    pub encoding: Encoding,
+    pub encoding: &'a str,
     pub schema: &'a [u8],
     pub compression: Compression,
+}
+
+impl Default for Topic<'_> {
+    fn default() -> Self {
+        Self {
+            name: "",
+            message_type: "",
+            encoding: "raw",
+            schema: &[],
+            compression: Compression::None,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -175,7 +178,7 @@ impl Writer {
         let ty = ffi::Type {
             id: 0,
             name: Bytes::new(topic.message_type.as_bytes()),
-            encoding: topic.encoding as u16,
+            encoding: Bytes::new(topic.encoding.as_bytes()),
             schema: Bytes::new(topic.schema),
         };
         let mut id = 0;
@@ -292,12 +295,8 @@ impl Reader {
             let name = std::str::from_utf8(unsafe { topic.name.slice() }).map_err(|_| invalid())?;
             let message_type =
                 std::str::from_utf8(unsafe { ty.name.slice() }).map_err(|_| invalid())?;
-            let encoding = match ty.encoding {
-                0 => Encoding::Raw,
-                1 => Encoding::Fbs,
-                2 => Encoding::Pbf,
-                _ => return Err(invalid()),
-            };
+            let encoding =
+                std::str::from_utf8(unsafe { ty.encoding.slice() }).map_err(|_| invalid())?;
             let compression = match topic.compression {
                 0 => Compression::None,
                 1 => Compression::Lz4,

@@ -5,14 +5,17 @@
 
 static tape_status encode_type(const tape_type_descriptor *type,
                                tape_write_fn write, void *context) {
-  uint8_t prefix[META_RECORD_HEADER_SIZE + 10] = {META_TYPE};
-  uint8_t schema_size[4];
-  store_u32(prefix + 1, META_TYPE_FIXED + type->name.size + type->schema.size);
+  uint8_t prefix[META_RECORD_HEADER_SIZE + 8] = {META_TYPE};
+  uint8_t name_size[4], schema_size[4];
+  store_u32(prefix + 1, META_TYPE_FIXED + type->encoding.size +
+                            type->name.size + type->schema.size);
   store_u32(prefix + 5, type->id);
-  store_u16(prefix + 9, type->encoding);
-  store_u32(prefix + 11, type->name.size);
+  store_u32(prefix + 9, type->encoding.size);
+  store_u32(name_size, type->name.size);
   store_u32(schema_size, type->schema.size);
   if (!send_all(write, context, prefix, sizeof prefix) ||
+      !send_all(write, context, type->encoding.data, type->encoding.size) ||
+      !send_all(write, context, name_size, sizeof name_size) ||
       !send_all(write, context, type->name.data, type->name.size) ||
       !send_all(write, context, schema_size, sizeof schema_size) ||
       !send_all(write, context, type->schema.data, type->schema.size)) {

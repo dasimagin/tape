@@ -44,7 +44,7 @@ pub struct Sink {
 pub struct Type {
     pub id: u32,
     pub name: Bytes,
-    pub encoding: u16,
+    pub encoding: Bytes,
     pub schema: Bytes,
 }
 

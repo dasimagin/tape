@@ -1,5 +1,5 @@
 use std::{env, fs, io, path::PathBuf};
-use tape::{Compression, Encoding, Reader, Timeline, Topic, Writer, WriterOptions};
+use tape::{Compression, Reader, Timeline, Topic, Writer, WriterOptions};
 
 const UUID: [u8; 16] = [1, 2, 3, 4, 5, 6, 0x70, 8, 0x80, 10, 11, 12, 13, 14, 15, 16];
 
@@ -23,7 +23,7 @@ fn round_trip() -> io::Result<()> {
         let imu = Topic {
             name: "/imu",
             message_type: "robot.Imu",
-            encoding: Encoding::Fbs,
+            encoding: "fbs",
             schema: b"\0schema",
             compression,
         };

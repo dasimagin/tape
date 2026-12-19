@@ -3,7 +3,6 @@
 
 #include "core/tests/test_helpers.h"
 
-static_assert(sizeof(tape_encoding) == 2);
 static_assert(sizeof(tape_compression) == 2);
 static_assert(sizeof(tape_uuid) == 16);
 
@@ -39,7 +38,7 @@ static void same_meta(const tape_meta *expected, const tape_meta *actual) {
     const tape_type_descriptor *a = &expected->types[i];
     const tape_type_descriptor *b = &actual->types[i];
     CHECK(a->id == b->id);
-    CHECK(a->encoding == b->encoding);
+    same_string(a->encoding, b->encoding);
     same_string(a->name, b->name);
     same_bytes(a->schema, b->schema);
   }
@@ -57,9 +56,9 @@ static void round_trip(void) {
   const uint8_t schema[9000] = {0x12, 0, 0xab, [8999] = 0xfe};
   const char imu[] = {'/', 'i', 'm', 'u'};
   const tape_type_descriptor types[] = {
-      {5, {"robot.Imu", 9}, TAPE_ENCODING_FBS, {schema, sizeof schema}},
-      {22, {"image/jpeg", 10}, TAPE_ENCODING_RAW, {}},
-      {300, {"robot.Pose", 10}, TAPE_ENCODING_PBF, {}},
+      {5, {"robot.Imu", 9}, {"fbs", 3}, {schema, sizeof schema}},
+      {22, {"image/jpeg", 10}, {"raw", 3}, {}},
+      {300, {"robot.Pose", 10}, {"custom.pose", 11}, {}},
   };
   const tape_topic_descriptor topics[] = {
       {7, {imu, sizeof imu}, 5, TAPE_COMPRESSION_ZSTD},
@@ -97,8 +96,9 @@ static void round_trip(void) {
   const tape_meta *decoded;
   CHECK(tape_meta_read_buffer((tape_bytes){bytes, size}, &decoded) == TAPE_OK);
   same_meta(&original, decoded);
-  CHECK(decoded->types[0].name.data == (const char *)bytes + 31);
-  CHECK(decoded->types[0].schema.data == bytes + 44);
+  CHECK(decoded->types[0].encoding.data == (const char *)bytes + 29);
+  CHECK(decoded->types[0].name.data == (const char *)bytes + 36);
+  CHECK(decoded->types[0].schema.data == bytes + 49);
   tape_meta_free(decoded);
 
   stream s = {.data = malloc(size), .size = size};
@@ -153,18 +153,19 @@ static void round_trip(void) {
 // Independent wire fixture, including the /imu example from the format page.
 static void wire_format(void) {
   uint8_t bytes[] = {
-      0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0x7c, 0xde, 0x8f, 0x10, 0x32, 0x54,
-      0x76, 0x98, 0xba, 0xdc, 1,    15,   0,    0,    0,    5,    0,    0,
-      0,    2,    0,    1,    0,    0,    0,    'T',  0,    0,    0,    0,
-      2,    18,   0,    0,    0,    7,    0,    0,    0,    5,    0,    0,
-      0,    2,    0,    4,    0,    0,    0,    '/',  'i',  'm',  'u',
+      0x01, 0x23, 0x45, 0x67, 0x89, 0xab, 0x7c, 0xde, 0x8f, 0x10, 0x32,
+      0x54, 0x76, 0x98, 0xba, 0xdc, 1,    20,   0,    0,    0,    5,
+      0,    0,    0,    3,    0,    0,    0,    'p',  'b',  'f',  1,
+      0,    0,    0,    'T',  0,    0,    0,    0,    2,    18,   0,
+      0,    0,    7,    0,    0,    0,    5,    0,    0,    0,    2,
+      0,    4,    0,    0,    0,    '/',  'i',  'm',  'u',
   };
   const tape_meta *meta;
   CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) ==
         TAPE_OK);
   CHECK(memcmp(meta->uuid.bytes, uuid.bytes, 16) == 0);
   CHECK(meta->type_count == 1 && meta->types[0].id == 5);
-  CHECK(meta->types[0].encoding == TAPE_ENCODING_PBF);
+  same_string((tape_string){"pbf", 3}, meta->types[0].encoding);
   CHECK(meta->topic_count == 1 && meta->topics[0].id == 7);
   CHECK(meta->topics[0].type_id == 5);
   CHECK(meta->topics[0].compression == TAPE_COMPRESSION_ZSTD);
@@ -176,8 +177,8 @@ static void wire_format(void) {
   CHECK(written == sizeof bytes && memcmp(bytes, encoded, written) == 0);
 
   // Forward references are resolved after the last record.
-  memcpy(encoded + 16, bytes + 36, 23);
-  memcpy(encoded + 39, bytes + 16, 20);
+  memcpy(encoded + 16, bytes + 41, 23);
+  memcpy(encoded + 39, bytes + 16, 25);
   const tape_meta *reordered;
   CHECK(tape_meta_read_buffer((tape_bytes){encoded, sizeof encoded},
                               &reordered) == TAPE_OK);
@@ -187,7 +188,7 @@ static void wire_format(void) {
 
   for (size_t n = 0; n < sizeof bytes; ++n) {
     // A prefix ending at a record boundary is a valid shorter tape.
-    tape_status expected = (n == 16 || n == 36) ? TAPE_OK : TAPE_TRUNCATED;
+    tape_status expected = (n == 16 || n == 41) ? TAPE_OK : TAPE_TRUNCATED;
     CHECK(tape_meta_read_buffer((tape_bytes){bytes, n}, &meta) == expected);
     CHECK((meta != nullptr) == (expected == TAPE_OK));
     tape_meta_free(meta);
@@ -202,21 +203,29 @@ static void wire_format(void) {
   CHECK(tape_meta_read_buffer_prefix((tape_bytes){bytes, 5}, &meta) ==
         TAPE_TRUNCATED);
   CHECK(!meta);
-  bytes[45] = 9; // missing type
+  bytes[50] = 9; // missing type
   CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) ==
         TAPE_INVALID);
-  bytes[45] = 5;
-  bytes[50] = 1; // unknown compression with a valid low byte
+  bytes[50] = 5;
+  bytes[55] = 1; // unknown compression with a valid low byte
   CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) ==
         TAPE_INVALID);
   stream invalid = {.data = bytes, .size = sizeof bytes};
   CHECK(tape_meta_read_stream(read_one, &invalid, &meta) == TAPE_INVALID);
-  bytes[50] = 0;
-  bytes[51] = 0xff; // name extends past the record
+  bytes[55] = 0;
+  bytes[56] = 0xff; // name extends past the record
   CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) ==
         TAPE_INVALID);
-  bytes[51] = 4;
-  bytes[32] = 0xff; // schema extends past the record
+  bytes[56] = 4;
+  bytes[25] = 0xff; // encoding extends past the record
+  CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) ==
+        TAPE_INVALID);
+  bytes[25] = 3;
+  bytes[32] = 0xff; // type name extends past the record
+  CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) ==
+        TAPE_INVALID);
+  bytes[32] = 1;
+  bytes[37] = 0xff; // schema extends past the record
   CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) ==
         TAPE_INVALID);
 }
@@ -251,7 +260,8 @@ static void file_header(void) {
 static void append_errors(void) {
   uint8_t bytes[32];
   stream s = {.data = bytes, .size = sizeof bytes};
-  tape_type_descriptor type = {.name = {"T", 1}, .schema = {nullptr, 1}};
+  tape_type_descriptor type = {
+      .name = {"T", 1}, .encoding = {"raw", 3}, .schema = {nullptr, 1}};
   tape_topic_descriptor topic = {};
   CHECK(tape_meta_append_type(&type, write_two, &s) == TAPE_INVALID);
   CHECK(tape_meta_append_topic(&topic, write_two, &s) == TAPE_INVALID);
@@ -262,6 +272,13 @@ static void append_errors(void) {
   CHECK(s.pos == 0);
 
   type.schema = (tape_bytes){};
+  type.encoding = (tape_string){"x", UINT32_MAX};
+  CHECK(tape_meta_append_type(&type, write_two, &s) == TAPE_OVERFLOW);
+  type.encoding = (tape_string){nullptr, 1};
+  CHECK(tape_meta_append_type(&type, write_two, &s) == TAPE_INVALID);
+  type.encoding = (tape_string){"a\0b", 3};
+  CHECK(tape_meta_append_type(&type, write_two, &s) == TAPE_INVALID);
+  type.encoding = (tape_string){"raw", 3};
   topic.name.size = 4;
   topic.compression = (tape_compression)3;
   CHECK(tape_meta_append_topic(&topic, write_two, &s) == TAPE_INVALID);
@@ -277,8 +294,8 @@ static void append_errors(void) {
 
 static void invalid_descriptors(void) {
   tape_type_descriptor types[] = {
-      {.id = 1, .name = {"a", 1}},
-      {.id = 2, .name = {"b", 1}},
+      {.id = 1, .name = {"a", 1}, .encoding = {"raw", 3}},
+      {.id = 2, .name = {"b", 1}, .encoding = {"raw", 3}},
   };
   tape_topic_descriptor topics[] = {
       {0, {"/a", 2}, 2, TAPE_COMPRESSION_NONE},
@@ -389,7 +406,8 @@ static void covered_prefix(void) {
 }
 
 static void segment_format(void) {
-  tape_type_descriptor type = {.id = 1, .name = {"T", 1}};
+  tape_type_descriptor type = {
+      .id = 1, .name = {"T", 1}, .encoding = {"raw", 3}};
   tape_topic_descriptor topic = {7, {"/imu", 4}, 1, TAPE_COMPRESSION_NONE};
   tape_index_segment segments[] = {
       {7, 0x1020304050606f4ULL, 60, {1, 2}, {3, 4}},

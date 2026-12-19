@@ -29,15 +29,19 @@ bytes. Fields have no padding. Names use `utf8` without a trailing `null` byte.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `type_id` | `u32` | Unique among types |
-| `encoding` | `u16` | Message encoding |
+| `encoding` | `bytes` | Nonempty message encoding identifier |
 | `name` | `bytes` | Nonempty type name |
 | `schema` | `bytes` | Zero length if absent |
 
-| Value | Encoding | Example name |
+The writer defaults to `raw` for an omitted or empty encoding.
+Consumers can define custom identifiers such as `custom.imu`.
+Tape stores the identifier as `utf8` without `null` bytes.
+
+| Encoding | Format | Example name |
 | --- | --- | --- |
-| 0 | `RAW` (opaque bytes) | `image/jpeg` |
-| 1 | `FBS` (FlatBuffers) | `robot.Imu` |
-| 2 | `PBF` (Protocol Buffers) | `robot.Pose` |
+| `raw` | Opaque bytes | `image/jpeg` |
+| `fbs` | FlatBuffers | `robot.Imu` |
+| `pbf` | Protocol Buffers | `robot.Pose` |
 
 ## Topic descriptor
 
@@ -82,8 +86,8 @@ Segments are ordered by offset and do not overlap.
 | `source_max` | `u64` | Latest source time |
 
 - **Time ranges** are inclusive.
-- **Coverage** is per topic. Segments must cover every entry for that topic
-  through the end of its last segment. Gaps may contain only other topics.
+- **Coverage** is per topic. Segments cover a contiguous prefix of the topic's
+  index entries or are absent entirely.
 - **Writes** append each segment after its entries. A topic change ends
   the current segment, even if it has not reached the size limit.
 - **Reads** check matching segments and scan the tail after the topic's last

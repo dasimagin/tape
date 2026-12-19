@@ -11,13 +11,7 @@ from pathlib import Path
 
 from . import _native
 
-__all__ = ["Compression", "Encoding", "Message", "Reader", "Timeline", "Topic", "Writer"]
-
-
-class Encoding(IntEnum):
-    RAW = 0
-    FBS = 1
-    PBF = 2
+__all__ = ["Compression", "Message", "Reader", "Timeline", "Topic", "Writer"]
 
 
 class Compression(IntEnum):
@@ -36,7 +30,7 @@ class Topic:
     id: int
     name: str
     message_type: str
-    encoding: Encoding
+    encoding: str
     compression: Compression
     schema: bytes
 
@@ -80,16 +74,18 @@ class _WriterTopics(_Topics):
         super().__init__()
         self._writer = writer
 
-    def add(self, name: str, message_type: str, *, encoding=Encoding.RAW,
+    def add(self, name: str, message_type: str, *, encoding: str = "raw",
             compression=Compression.NONE, schema: bytes = b"") -> Topic:
         if name in self._names:
             raise ValueError(f"Duplicate topic: {name}")
         if not name or not message_type or "\0" in name or "\0" in message_type:
             raise ValueError("Expected nonempty names without NUL bytes")
-        encoding = Encoding(encoding)
+        if "\0" in encoding:
+            raise ValueError("Expected encoding without NUL bytes")
+        encoding = encoding or "raw"
         compression = Compression(compression)
         schema = bytes(schema)
-        topic_id = self._writer.add(name, message_type, int(encoding), int(compression), schema)
+        topic_id = self._writer.add(name, message_type, encoding, int(compression), schema)
         return self._insert(Topic(topic_id, name, message_type, encoding, compression, schema))
 
 
@@ -179,7 +175,7 @@ class Reader(_Handle):
     @staticmethod
     def _topics(handle):
         for key, name, typ, enc, codec, schema in handle.topics():
-            yield Topic(key, name, typ, Encoding(enc), Compression(codec), schema)
+            yield Topic(key, name, typ, enc, Compression(codec), schema)
 
     @property
     def finished(self) -> bool:

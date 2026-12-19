@@ -1,6 +1,5 @@
 import init, { type Native } from "./native.mjs";
 
-export enum Encoding { RAW, FBS, PBF }
 export enum Compression { NONE, LZ4, ZSTD }
 export enum Timeline { PUBLISH, SOURCE }
 
@@ -8,7 +7,7 @@ export interface Topic {
     readonly id: number;
     readonly name: string;
     readonly messageType: string;
-    readonly encoding: Encoding;
+    readonly encoding: string;
     readonly compression: Compression;
     readonly schema: Uint8Array;
 }
@@ -33,7 +32,7 @@ type Bytes = Blob | Uint8Array;
 export interface Files { meta: Bytes; index: Bytes; data: Bytes | ReadRange }
 export interface Recording { meta: Blob; index: Blob; data: Blob }
 export interface WriterOptions { chunkBytes?: number; chunkMessages?: number; segmentEntries?: number }
-export interface TopicOptions { encoding?: Encoding; compression?: Compression; schema?: Uint8Array }
+export interface TopicOptions { encoding?: string; compression?: Compression; schema?: Uint8Array }
 
 const maxTime = (1n << 64n) - 1n;
 const text = new TextEncoder();
@@ -87,12 +86,15 @@ export class Writer {
         if (!this.#handle) throw new Error("Writer closed");
         if (!name || !messageType || name.includes("\0") || messageType.includes("\0") ||
             this.#topics.has(name)) throw new Error("Invalid or duplicate topic");
-        const { encoding = Encoding.RAW, compression = Compression.NONE, schema = new Uint8Array() } = options;
+        const encoding = options.encoding || "raw";
+        if (encoding.includes("\0")) throw new Error("Invalid encoding");
+        const { compression = Compression.NONE, schema = new Uint8Array() } = options;
         const m = this.#m;
         const id = Number(withBytes(m, text.encode(name + "\0"), n =>
             withBytes(m, text.encode(messageType + "\0"), t =>
-                withBytes(m, schema, s => m._add(this.#handle, n, t, size(encoding, 0, 2),
-                    size(compression, 0, 2), s, schema.length)))));
+                withBytes(m, text.encode(encoding + "\0"), e =>
+                    withBytes(m, schema, s => m._add(this.#handle, n, t, e,
+                        size(compression, 0, 2), s, schema.length))))));
         if (id < 0) check(-id);
         const topic = Object.freeze({ id, name, messageType, encoding, compression, schema: schema.slice() });
         this.#topics.set(name, topic);

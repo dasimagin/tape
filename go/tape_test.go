@@ -22,7 +22,7 @@ func TestRoundTrip(t *testing.T) {
 		w, err := Create(path, &WriterOptions{ChunkMessages: 2, SegmentEntries: 1})
 		must(t, err)
 		defer w.Close()
-		a, err := w.AddTopic(Topic{Name: "a", MessageType: "robot.Imu", Encoding: FBS, Compression: codec, Schema: []byte{1, 0, 2}})
+		a, err := w.AddTopic(Topic{Name: "a", MessageType: "robot.Imu", Encoding: "fbs", Compression: codec, Schema: []byte{1, 0, 2}})
 		must(t, err)
 		if _, err := w.AddTopic(*a); err == nil {
 			t.Fatal("duplicate topic")

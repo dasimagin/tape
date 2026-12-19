@@ -1,7 +1,8 @@
 #include "core/src/data_file.h"
 #include "core/tests/test_helpers.h"
 
-static const tape_type_descriptor type = {.id = 5, .name = {"robot.Imu", 9}};
+static const tape_type_descriptor type = {
+    .id = 5, .name = {"robot.Imu", 9}, .encoding = {"raw", 3}};
 static const tape_topic_descriptor topics[] = {
     {7, {"/raw", 4}, 5, TAPE_COMPRESSION_NONE},
     {8, {"/lz4", 4}, 5, TAPE_COMPRESSION_LZ4},

@@ -3,7 +3,7 @@ export interface Native {
     _malloc(size: number): number;
     _free(ptr: number): void;
     emit(file: number, data: Uint8Array): void;
-    topic(id: number, name: string, type: string, encoding: number, compression: number, schema: Uint8Array): void;
+    topic(id: number, name: string, type: string, encoding: string, compression: number, schema: Uint8Array): void;
     message(id: number, pub: bigint, src: bigint, payload: Uint8Array): void;
     request(offset: bigint, size: number): void;
     _create(bytes: number, messages: number, segments: number): number;

@@ -16,7 +16,7 @@ class InteropTest(unittest.TestCase):
                 src, dst = Path(tmp) / "source", Path(tmp) / "copy"
                 start = time_ns() // 1_000_000
                 with tape.Writer(src, chunk_messages=1, segment_entries=1) as w:
-                    topic = w.topics.add("/imu", "robot.Imu", encoding=tape.Encoding.FBS,
+                    topic = w.topics.add("/imu", "robot.Imu", encoding="custom.imu",
                                          compression=codec, schema=b"\x00schema")
                     w.write(topic, b"\x00sample" * 1024, 2**64 - 1, 1)
                     w.write(topic, b"", 0, 2**63)

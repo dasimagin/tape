@@ -83,7 +83,7 @@ tape_status tape_writer_open(tape_uuid uuid, tape_sink meta, tape_sink index,
   return status;
 }
 
-static bool same_name(tape_string a, tape_string b) {
+static bool same_string(tape_string a, tape_string b) {
   return a.size == b.size && !memcmp(a.data, b.data, a.size);
 }
 
@@ -93,7 +93,8 @@ static tape_status register_type(tape_writer *w,
   size_t n = w->meta.type_count;
   for (size_t i = 0; i < n; ++i) {
     const tape_type_descriptor *t = &w->types[i];
-    if (t->encoding == type->encoding && same_name(t->name, type->name) &&
+    if (same_string(t->encoding, type->encoding) &&
+        same_string(t->name, type->name) &&
         t->schema.size == type->schema.size &&
         (!t->schema.size ||
          !memcmp(t->schema.data, type->schema.data, t->schema.size))) {
@@ -109,18 +110,23 @@ static tape_status register_type(tape_writer *w,
     return TAPE_NO_MEMORY;
   }
   w->meta.types = w->types = types;
-  uint8_t *bytes = malloc(type->name.size + type->schema.size);
+  uint8_t *bytes =
+      malloc(type->name.size + type->encoding.size + type->schema.size);
   if (!bytes) {
     return TAPE_NO_MEMORY;
   }
   memcpy(bytes, type->name.data, type->name.size);
+  uint8_t *encoding = bytes + type->name.size;
+  memcpy(encoding, type->encoding.data, type->encoding.size);
+  uint8_t *schema = encoding + type->encoding.size;
   if (type->schema.size) {
-    memcpy(bytes + type->name.size, type->schema.data, type->schema.size);
+    memcpy(schema, type->schema.data, type->schema.size);
   }
   types[n] = *type;
   types[n].id = (tape_type_id)n;
   types[n].name.data = (const char *)bytes;
-  types[n].schema.data = type->schema.size ? bytes + type->name.size : nullptr;
+  types[n].encoding.data = (const char *)encoding;
+  types[n].schema.data = type->schema.size ? schema : nullptr;
   w->meta.type_count++;
   *id = types[n].id;
   return tape_meta_append_type(&types[n], w->meta_sink.write,
@@ -131,12 +137,17 @@ tape_status tape_writer_add_topic(tape_writer *w, tape_string name,
                                   const tape_type_descriptor *type,
                                   tape_compression compression,
                                   tape_topic_id *id) {
-  if (!w || !id || !type || type->encoding > TAPE_ENCODING_PBF) {
+  if (!w || !id || !type) {
     return TAPE_INVALID;
   }
   if (w->status != TAPE_OK) {
     return w->status;
   }
+  tape_type_descriptor normalized = *type;
+  if (!normalized.encoding.size) {
+    normalized.encoding = (tape_string){"raw", 3};
+  }
+  type = &normalized;
   size_t n = w->meta.topic_count;
   if (n >= UINT32_MAX || n >= SIZE_MAX / sizeof *w->topics) {
     return TAPE_OVERFLOW;
@@ -152,7 +163,7 @@ tape_status tape_writer_add_topic(tape_writer *w, tape_string name,
     return status;
   }
   for (size_t i = 0; i < n; ++i) {
-    if (same_name(name, w->topics[i].name)) {
+    if (same_string(name, w->topics[i].name)) {
       return TAPE_INVALID;
     }
   }

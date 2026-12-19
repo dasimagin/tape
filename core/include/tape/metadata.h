@@ -5,17 +5,11 @@
 
 typedef uint32_t tape_type_id;
 
-typedef enum : uint16_t {
-  TAPE_ENCODING_RAW = 0,
-  TAPE_ENCODING_FBS = 1,
-  TAPE_ENCODING_PBF = 2,
-} tape_encoding;
-
 typedef struct {
   tape_type_id id;
   tape_string name;
-  tape_encoding encoding;
-  tape_bytes schema; // empty if omitted
+  tape_string encoding; // defaults to "raw" on write
+  tape_bytes schema;    // empty if omitted
 } tape_type_descriptor;
 
 typedef enum : uint16_t {
@@ -28,10 +22,12 @@ typedef struct {
   tape_topic_id id;
   tape_string name;
   tape_type_id type_id;
-  tape_compression compression; // fixed for every chunk of this topic
+  tape_compression compression;
 } tape_topic_descriptor;
 
 // A run of complete index entries for one topic. Time bounds are inclusive.
+// For each topic, segments cover a contiguous prefix of its index entries
+// or are absent entirely.
 typedef struct {
   tape_topic_id topic_id;
   uint64_t offset;

@@ -86,11 +86,12 @@ static tape_status check_keys(const tape_meta *meta) {
 }
 
 static bool add_record(size_t *total, size_t fixed, size_t name,
-                       size_t schema) {
-  if (name > UINT32_MAX - fixed || schema > UINT32_MAX - fixed - name) {
+                       size_t encoding, size_t schema) {
+  if (name > UINT32_MAX - fixed || encoding > UINT32_MAX - fixed - name ||
+      schema > UINT32_MAX - fixed - name - encoding) {
     return false;
   }
-  size_t payload = fixed + name + schema;
+  size_t payload = fixed + name + encoding + schema;
   if (*total > SIZE_MAX - META_RECORD_HEADER_SIZE ||
       payload > SIZE_MAX - META_RECORD_HEADER_SIZE - *total) {
     return false;
@@ -101,13 +102,16 @@ static bool add_record(size_t *total, size_t fixed, size_t name,
 
 tape_status meta_add_type_size(const tape_type_descriptor *type,
                                size_t *total) {
-  if (!type || !type->name.size || !type->name.data ||
-      (type->schema.size && !type->schema.data)) {
+  if (!type || !type->name.size || !type->name.data || !type->encoding.size ||
+      !type->encoding.data || (type->schema.size && !type->schema.data)) {
     return TAPE_INVALID;
   }
-  return add_record(total, META_TYPE_FIXED, type->name.size, type->schema.size)
-             ? TAPE_OK
-             : TAPE_OVERFLOW;
+  if (!add_record(total, META_TYPE_FIXED, type->name.size, type->encoding.size,
+                  type->schema.size)) {
+    return TAPE_OVERFLOW;
+  }
+  return memchr(type->encoding.data, 0, type->encoding.size) ? TAPE_INVALID
+                                                             : TAPE_OK;
 }
 
 tape_status meta_add_topic_size(const tape_topic_descriptor *topic,
@@ -116,7 +120,7 @@ tape_status meta_add_topic_size(const tape_topic_descriptor *topic,
       topic->compression > TAPE_COMPRESSION_ZSTD) {
     return TAPE_INVALID;
   }
-  return add_record(total, META_TOPIC_FIXED, topic->name.size, 0)
+  return add_record(total, META_TOPIC_FIXED, topic->name.size, 0, 0)
              ? TAPE_OK
              : TAPE_OVERFLOW;
 }
@@ -149,7 +153,7 @@ tape_status meta_validate(const tape_meta *meta, size_t *encoded_size) {
       return TAPE_INVALID;
     }
     end = s->offset + s->length;
-    if (!add_record(&total, META_SEGMENT_SIZE, 0, 0)) {
+    if (!add_record(&total, META_SEGMENT_SIZE, 0, 0, 0)) {
       return TAPE_OVERFLOW;
     }
   }

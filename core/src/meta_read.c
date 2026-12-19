@@ -54,16 +54,24 @@ static tape_status parse_record(decoded_meta *result, uint8_t kind,
   tape_meta *meta = &result->view;
   const uint8_t *p = payload.data;
   if (kind == META_TYPE) {
-    // id:u32, encoding:u16, name_size:u32, name, schema_size:u32, schema
+    // id:u32, encoding:bytes, name:bytes, schema:bytes
     if (payload.size < META_TYPE_FIXED) {
       return TAPE_INVALID;
     }
-    size_t name_size = load_u32(p + 6);
-    if (name_size > payload.size - META_TYPE_FIXED) {
+    size_t remaining = payload.size - META_TYPE_FIXED;
+    size_t encoding_size = load_u32(p + 4);
+    if (encoding_size > remaining) {
       return TAPE_INVALID;
     }
-    size_t schema_size = load_u32(p + 10 + name_size);
-    if (schema_size != payload.size - META_TYPE_FIXED - name_size) {
+    remaining -= encoding_size;
+    const uint8_t *encoding = p + 8;
+    size_t name_size = load_u32(encoding + encoding_size);
+    if (name_size > remaining) {
+      return TAPE_INVALID;
+    }
+    const uint8_t *name = encoding + encoding_size + 4;
+    size_t schema_size = load_u32(name + name_size);
+    if (schema_size != remaining - name_size) {
       return TAPE_INVALID;
     }
 
@@ -77,10 +85,9 @@ static tape_status parse_record(decoded_meta *result, uint8_t kind,
     }
     result->types[meta->type_count++] = (tape_type_descriptor){
         .id = load_u32(p),
-        .encoding = (tape_encoding)load_u16(p + 4),
-        .name = {(const char *)p + 10, name_size},
-        .schema = {schema_size ? p + META_TYPE_FIXED + name_size : nullptr,
-                   schema_size},
+        .encoding = {(const char *)encoding, encoding_size},
+        .name = {(const char *)name, name_size},
+        .schema = {schema_size ? name + name_size + 4 : nullptr, schema_size},
     };
     return TAPE_OK;
   }

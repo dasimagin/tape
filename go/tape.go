@@ -23,7 +23,7 @@ static FILE *create_file(const char *path) {
 }
 
 static tape_status add_topic(tape_writer *w, tape_string name, tape_string type,
-                             uint16_t encoding, uint16_t compression, tape_bytes schema,
+                             tape_string encoding, uint16_t compression, tape_bytes schema,
                              tape_topic_id *id) {
     tape_type_descriptor desc = {.name = type, .encoding = encoding, .schema = schema};
     return tape_writer_add_topic(w, name, &desc, compression, id);
@@ -47,14 +47,6 @@ import (
 	"unsafe"
 )
 
-type Encoding uint16
-
-const (
-	RAW Encoding = C.TAPE_ENCODING_RAW
-	FBS Encoding = C.TAPE_ENCODING_FBS
-	PBF Encoding = C.TAPE_ENCODING_PBF
-)
-
 type Compression uint16
 
 const (
@@ -72,7 +64,7 @@ const (
 
 type Topic struct {
 	Name, MessageType string
-	Encoding          Encoding
+	Encoding          string
 	Compression       Compression
 	Schema            []byte
 }
@@ -203,13 +195,16 @@ func (w *Writer) AddTopic(t Topic) (*Topic, error) {
 	if w.ptr == nil {
 		return nil, os.ErrClosed
 	}
-	for _, s := range []string{t.Name, t.MessageType} {
+	if t.Encoding == "" {
+		t.Encoding = "raw"
+	}
+	for _, s := range []string{t.Name, t.MessageType, t.Encoding} {
 		if s == "" || strings.IndexByte(s, 0) >= 0 || !utf8.ValidString(s) {
 			return nil, os.ErrInvalid
 		}
 	}
 	var id C.tape_topic_id
-	err := check(C.add_topic(w.ptr, nameView(t.Name), nameView(t.MessageType), C.uint16_t(t.Encoding), C.uint16_t(t.Compression), view(t.Schema), &id))
+	err := check(C.add_topic(w.ptr, nameView(t.Name), nameView(t.MessageType), nameView(t.Encoding), C.uint16_t(t.Compression), view(t.Schema), &id))
 	if err != nil {
 		return nil, err
 	}
@@ -318,7 +313,7 @@ func (r *Reader) snapshot() (*snapshot, error) {
 			s.release()
 			return nil, os.ErrInvalid
 		}
-		topic := &Topic{Name: nameString(t.name), MessageType: nameString(d.name), Encoding: Encoding(d.encoding), Compression: Compression(t.compression), Schema: copyBytes(d.schema)}
+		topic := &Topic{Name: nameString(t.name), MessageType: nameString(d.name), Encoding: nameString(d.encoding), Compression: Compression(t.compression), Schema: copyBytes(d.schema)}
 		s.topics[t.id] = topic
 		s.ids[topic.Name] = t.id
 	}

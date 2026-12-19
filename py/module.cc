@@ -77,10 +77,10 @@ struct Writer {
         if (writer) (void)tape_writer_close(writer);
     }
 
-    uint32_t add(const std::string &name, const std::string &type, uint16_t encoding,
-                 uint16_t compression, nb::bytes schema) {
+    uint32_t add(const std::string &name, const std::string &type,
+                 const std::string &encoding, uint16_t compression, nb::bytes schema) {
         const tape_type_descriptor descriptor = {
-            0, {type.data(), type.size()}, static_cast<tape_encoding>(encoding),
+            0, {type.data(), type.size()}, {encoding.data(), encoding.size()},
             {reinterpret_cast<const uint8_t *>(schema.c_str()), schema.size()},
         };
         tape_topic_id id;
@@ -154,7 +154,7 @@ struct Reader {
             const auto &type = m->types[j];
             result.append(nb::make_tuple(
                 topic.id, nb::str(topic.name.data, topic.name.size),
-                nb::str(type.name.data, type.name.size), static_cast<int>(type.encoding),
+                nb::str(type.name.data, type.name.size), nb::str(type.encoding.data, type.encoding.size),
                 static_cast<int>(topic.compression), nb::bytes(type.schema.data, type.schema.size)));
         }
         return result;

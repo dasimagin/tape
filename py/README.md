@@ -31,7 +31,7 @@ directory for reading. The public API uses messages and topics.
 - A writer creates a new directory with meta, index and data files sharing
   one UUIDv7. Existing recordings are never overwritten.
 - A topic has a unique name and a fixed type, encoding, optional schema and
-  compression setting. Encoding defaults to RAW and compression to NONE.
+  compression setting. Encoding defaults to `raw` and compression to NONE.
 - Consecutive messages for one topic form a chunk. A topic change, the
   raw byte limit (including 24 bytes per message), the message count
   limit, flush or close ends a chunk. A larger message occupies its own

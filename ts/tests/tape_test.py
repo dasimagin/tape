@@ -10,7 +10,7 @@ with tempfile.TemporaryDirectory() as tmp:
     root = Path(tmp)
     with tape.Writer(root / "input", chunk_messages=1, segment_entries=1) as writer:
         for codec in tape.Compression:
-            topic = writer.topics.add(codec.name, "robot.Imu", encoding=tape.Encoding.FBS,
+            topic = writer.topics.add(codec.name, "robot.Imu", encoding="custom.imu",
                                       compression=codec, schema=b"a\0b")
             writer.write(topic, b"payload", 2**64 - 1, 0)
             writer.write(topic, b"", 2, 2**63)

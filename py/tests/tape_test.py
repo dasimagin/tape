@@ -15,7 +15,7 @@ class TapeTest(unittest.TestCase):
 
     def test_intervals(self):
         with tape.Writer(self.path) as w:
-            imu = w.topics.add("/imu", "robot.Imu", encoding=tape.Encoding.FBS,
+            imu = w.topics.add("/imu", "robot.Imu", encoding="fbs",
                                compression=tape.Compression.ZSTD, schema=b"a\0b")
             cam = w.topics.add("/cam", "image/jpeg")
             with self.assertRaises(ValueError):
@@ -28,6 +28,7 @@ class TapeTest(unittest.TestCase):
             w.write(imu, b"third", 110, 100)
         with tape.Reader(self.path) as r:
             self.assertEqual(list(r.topics), [imu, cam])
+            self.assertEqual(cam.encoding, "raw")
             self.assertEqual(r.topics["/imu"].schema, b"a\0b")
             self.assertEqual(list(r.read([])), [])
             self.assertEqual([m.payload for m in r.read("/imu", start=100)],
