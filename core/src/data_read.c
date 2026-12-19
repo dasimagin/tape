@@ -23,8 +23,9 @@ tape_status tape_data_read_buffer(const tape_meta *meta, tape_bytes_view buffer,
   return TAPE_OK;
 }
 
-tape_status tape_data_read_stream(const tape_meta *meta, tape_read_fn read,
-                                  void *context, size_t max_body_size,
+tape_status tape_data_read_stream(const tape_meta *meta,
+                                  tape_stream_read_fn read, void *context,
+                                  size_t max_body_size,
                                   tape_data_reader *reader) {
   if (!reader || !read || !data_valid_meta(meta)) {
     return TAPE_INVALID;

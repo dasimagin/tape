@@ -15,7 +15,7 @@ static inline uint64_t load_u64(const uint8_t *p) {
   return load_u32(p) | (uint64_t)load_u32(p + 4) << 32;
 }
 
-static inline tape_status read_exact(tape_read_fn read, void *context,
+static inline tape_status read_exact(tape_stream_read_fn read, void *context,
                                      uint8_t *dst, size_t size, bool *eof) {
   size_t offset = 0;
   while (offset < size) {

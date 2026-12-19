@@ -216,7 +216,7 @@ tape_status tape_meta_read_buffer_prefix(tape_bytes_view buffer,
 
 // Grow with bytes received instead of allocating a full untrusted record up
 // front.
-static tape_status read_payload(decoded_meta *result, tape_read_fn read,
+static tape_status read_payload(decoded_meta *result, tape_stream_read_fn read,
                                 void *context, uint8_t kind, size_t size) {
   if (!size || kind < META_TYPE || kind > META_INDEX_SEGMENT) {
     return TAPE_INVALID;
@@ -261,7 +261,7 @@ static tape_status read_payload(decoded_meta *result, tape_read_fn read,
   return parse_record(result, kind, (tape_bytes_view){payload->bytes, size});
 }
 
-static tape_status read_stream(tape_read_fn read, void *context,
+static tape_status read_stream(tape_stream_read_fn read, void *context,
                                bool allow_partial_tail, const tape_meta **out) {
   if (!out) {
     return TAPE_INVALID;
@@ -300,12 +300,12 @@ static tape_status read_stream(tape_read_fn read, void *context,
   return finish(result, status, allow_partial_tail, out);
 }
 
-tape_status tape_meta_read_stream(tape_read_fn read, void *context,
+tape_status tape_meta_read_stream(tape_stream_read_fn read, void *context,
                                   const tape_meta **out) {
   return read_stream(read, context, false, out);
 }
 
-tape_status tape_meta_read_stream_prefix(tape_read_fn read, void *context,
-                                         const tape_meta **out) {
+tape_status tape_meta_read_stream_prefix(tape_stream_read_fn read,
+                                         void *context, const tape_meta **out) {
   return read_stream(read, context, true, out);
 }

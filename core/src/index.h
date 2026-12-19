@@ -23,7 +23,7 @@ typedef struct {
 // Caller-owned cursor. Only uuid is intended for inspection.
 typedef struct {
   tape_uuid uuid;
-  tape_read_fn read;
+  tape_stream_read_fn read;
   void *context;
   tape_bytes_view remaining;
   uint64_t data_end;
@@ -50,7 +50,7 @@ tape_index_encode_entry(const tape_chunk_descriptor *entry, uint8_t *data,
 // Read the header only. Keep the buffer or stream alive during iteration.
 [[nodiscard]] tape_status tape_index_read_buffer(tape_bytes_view buffer,
                                                  tape_index_reader *reader);
-[[nodiscard]] tape_status tape_index_read_stream(tape_read_fn read,
+[[nodiscard]] tape_status tape_index_read_stream(tape_stream_read_fn read,
                                                  void *context,
                                                  tape_index_reader *reader);
 // TAPE_STOP signals a clean close. TAPE_EOF means no more available bytes.

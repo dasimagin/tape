@@ -37,12 +37,13 @@ extern "C" {
 // The buffer must remain alive and unchanged until the result is released.
 [[nodiscard]] tape_status tape_meta_read_buffer(tape_bytes_view buffer,
                                                 const tape_meta **out);
-[[nodiscard]] tape_status
-tape_meta_read_stream(tape_read_fn read, void *context, const tape_meta **out);
+[[nodiscard]] tape_status tape_meta_read_stream(tape_stream_read_fn read,
+                                                void *context,
+                                                const tape_meta **out);
 // Allow EOF inside the last record after a complete file header.
 [[nodiscard]] tape_status tape_meta_read_buffer_prefix(tape_bytes_view buffer,
                                                        const tape_meta **out);
-[[nodiscard]] tape_status tape_meta_read_stream_prefix(tape_read_fn read,
+[[nodiscard]] tape_status tape_meta_read_stream_prefix(tape_stream_read_fn read,
                                                        void *context,
                                                        const tape_meta **out);
 void tape_meta_free(const tape_meta *meta);

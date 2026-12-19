@@ -32,7 +32,7 @@ typedef struct {
 
 typedef struct {
   const tape_meta *meta;
-  tape_read_fn read;
+  tape_stream_read_fn read;
   void *context;
   tape_bytes_view buffer;
   size_t max_body_size;
@@ -69,9 +69,11 @@ void tape_data_writer_close(tape_data_writer *writer);
                                                 tape_bytes_view buffer,
                                                 size_t max_body_size,
                                                 tape_data_reader *reader);
-[[nodiscard]] tape_status
-tape_data_read_stream(const tape_meta *meta, tape_read_fn read, void *context,
-                      size_t max_body_size, tape_data_reader *reader);
+[[nodiscard]] tape_status tape_data_read_stream(const tape_meta *meta,
+                                                tape_stream_read_fn read,
+                                                void *context,
+                                                size_t max_body_size,
+                                                tape_data_reader *reader);
 // Physical iteration includes complete chunks even if not committed. Use
 // read_indexed for committed reads. Views expire on the next read or close.
 [[nodiscard]] tape_status tape_data_next(tape_data_reader *reader,

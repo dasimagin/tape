@@ -25,7 +25,7 @@ tape_status tape_index_read_buffer(tape_bytes_view buffer,
   return TAPE_OK;
 }
 
-tape_status tape_index_read_stream(tape_read_fn read, void *context,
+tape_status tape_index_read_stream(tape_stream_read_fn read, void *context,
                                    tape_index_reader *reader) {
   if (!reader || !read) {
     return TAPE_INVALID;
