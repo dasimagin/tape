@@ -1,8 +1,8 @@
 #pragma once
 
-#include <tape/io.h>
-#include <tape/meta.h>
-#include <tape/uuid.h>
+#include <tape/core/io.h>
+#include <tape/core/meta.h>
+#include <tape/core/uuid.h>
 
 #ifdef __cplusplus
 extern "C" {

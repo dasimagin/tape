@@ -1,6 +1,6 @@
 #pragma once
 
-#include <tape/common.h>
+#include <tape/core/common.h>
 
 #ifdef __cplusplus
 extern "C" {

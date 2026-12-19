@@ -1,4 +1,4 @@
-// Private declarations matching core/include/tape. Keep C enum values as integers.
+// Private declarations matching tape/core.h. Keep C enum values as integers.
 use std::ffi::{c_int, c_void};
 
 pub type Handle = *mut c_void;

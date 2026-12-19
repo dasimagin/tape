@@ -35,7 +35,7 @@ static inline bool reserve_bytes(tape_workspace *workspace, size_t size) {
   return true;
 }
 
-static inline void include_time(tape_time_range *range, uint64_t value) {
+static inline void include_time(tape_time_range *range, tape_timestamp value) {
   if (value < range->min) {
     range->min = value;
   }

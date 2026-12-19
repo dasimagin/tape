@@ -2,7 +2,7 @@
 #define _DEFAULT_SOURCE
 #endif
 
-#include <tape/uuid.h>
+#include <tape/core/uuid.h>
 
 #include <time.h>
 

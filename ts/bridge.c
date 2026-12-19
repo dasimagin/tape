@@ -2,7 +2,7 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <tape/tape.h>
+#include <tape/core.h>
 
 #define API EMSCRIPTEN_KEEPALIVE
 

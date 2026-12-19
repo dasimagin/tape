@@ -3,7 +3,7 @@ load("@rules_cc//cc:cc_test.bzl", "cc_test")
 
 cc_library(
     name = "tape",
-    hdrs = ["include/tape/cpp.h"] + glob(["include/tape/cpp/*.h"]),
+    hdrs = glob(["include/tape/*.h"]),
     includes = ["include"],
     visibility = ["//visibility:public"],
     deps = ["//core:tape"],

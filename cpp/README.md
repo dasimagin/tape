@@ -1,7 +1,7 @@
 # Tape for C++
 
 The header-only C++23 SDK wraps the C core. Operations return
-`std::expected<T, tape_status>` and work with exceptions disabled.
+`std::expected<T, tape::Status>` and work with exceptions disabled.
 
 ## How to
 
@@ -15,12 +15,15 @@ bazel run //cpp/examples:imu -- "$(mktemp -d)/recording"
 
 [Add Tape to your project](../README.md#use-tape-from-another-bazel-project).
 Add `"@tape//cpp:tape"` to your target's `deps` and compile with
-`-std=c++23`. Include `<tape/cpp.h>` for the full SDK or individual headers
-such as `<tape/cpp/reader.h>` and `<tape/cpp/writer.h>`.
+`-std=c++23`. Include `<tape/tape.h>` for the full SDK or individual headers
+such as `<tape/reader.h>` and `<tape/writer.h>`.
 
 ## API
 
-- `Writer::create` creates a new recording directory. Register a type once
+- Use `tape::Compression::Zstd` or `tape::Compression::Lz4` when registering
+  a topic. Queries default to `tape::Timeline::Publish`. Select
+  `tape::Timeline::Source` to filter by source time.
+- `Writer::create(path)` creates a new recording directory. Register a type once
   and reuse its ID across topics. Call `close()` to observe write errors.
   The destructor closes an open writer on a best-effort basis.
 - `Reader::open` maps a fixed snapshot on Linux and macOS. Reopen to see

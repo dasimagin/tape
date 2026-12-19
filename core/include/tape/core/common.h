@@ -5,7 +5,7 @@
 
 typedef struct {
   const char *data;
-  size_t size; // byte count in UTF-8, no NUL terminator required
+  size_t size; // byte count in UTF-8, no null terminator required
 } tape_string_view;
 
 typedef struct {
@@ -14,11 +14,12 @@ typedef struct {
 } tape_bytes_view;
 
 typedef uint32_t tape_topic_id;
+typedef uint64_t tape_timestamp; // nanoseconds
 
 // Both bounds are inclusive.
 typedef struct {
-  uint64_t min;
-  uint64_t max;
+  tape_timestamp min;
+  tape_timestamp max;
 } tape_time_range;
 
 typedef enum {
@@ -40,7 +41,7 @@ typedef enum {
 } tape_status;
 
 typedef struct {
-  uint64_t publish_ts; // nanoseconds
-  uint64_t source_ts;  // nanoseconds
+  tape_timestamp publish_ts;
+  tape_timestamp source_ts;
   tape_bytes_view payload;
 } tape_message;

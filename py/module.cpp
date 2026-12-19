@@ -6,7 +6,7 @@
 #include <memory>
 #include <utility>
 
-#include <tape/tape.h>
+#include <tape/core.h>
 
 namespace nb = nanobind;
 

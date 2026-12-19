@@ -1,6 +1,6 @@
 #include "core/src/data.h"
 #include "core/src/meta_internal.h"
-#include <tape/tape.h>
+#include <tape/core.h>
 
 #include <stdlib.h>
 #include <string.h>
@@ -286,7 +286,7 @@ tape_status tape_query_message(tape_query *q, tape_topic_id *out_topic, tape_mes
     if (q->status != TAPE_OK) {
       return q->status;
     }
-    uint64_t ts = q->timeline == TAPE_PUBLISH_TIME ? m.publish_ts : m.source_ts;
+    tape_timestamp ts = q->timeline == TAPE_PUBLISH_TIME ? m.publish_ts : m.source_ts;
     if (ts >= q->time.min && ts <= q->time.max) {
       *out_topic = q->entry.topic_id;
       *out_message = m;

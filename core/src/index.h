@@ -1,7 +1,7 @@
 #pragma once
 
 #include "core/src/common.h"
-#include <tape/uuid.h>
+#include <tape/core/uuid.h>
 
 // One chunk in data. Offsets are absolute and time bounds are inclusive.
 typedef struct {

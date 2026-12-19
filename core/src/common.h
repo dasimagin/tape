@@ -1,6 +1,6 @@
 #pragma once
 
-#include <tape/io.h>
+#include <tape/core/io.h>
 
 // Read up to size bytes. Short reads are allowed.
 // Return SIZE_MAX on error and zero at EOF.

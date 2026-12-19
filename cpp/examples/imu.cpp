@@ -1,4 +1,4 @@
-#include <tape/cpp.h>
+#include <tape/tape.h>
 
 int main(int argc, char **argv) {
   if (argc != 2) {
@@ -12,7 +12,7 @@ int main(int argc, char **argv) {
   if (!type) {
     return 1;
   }
-  auto imu = writer->addTopic("/imu", *type, TAPE_COMPRESSION_LZ4);
+  auto imu = writer->addTopic("/imu", *type, tape::Compression::Lz4);
   const uint8_t payload[] = {1, 2, 3};
   if (!imu || !writer->write(*imu, payload, 100, 95) || !writer->close()) {
     return 1;

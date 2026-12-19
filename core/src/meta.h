@@ -1,8 +1,8 @@
 #pragma once
 
 #include "core/src/common.h"
-#include <tape/meta.h>
-#include <tape/uuid.h>
+#include <tape/core/meta.h>
+#include <tape/core/uuid.h>
 
 // A run of complete index entries for one topic. Time bounds are inclusive.
 // For each topic, segments cover a contiguous prefix of its index entries

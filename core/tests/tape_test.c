@@ -1,6 +1,6 @@
 #include "core/src/index.h"
 #include "core/src/meta.h"
-#include <tape/tape.h>
+#include <tape/core.h>
 
 #include "core/tests/test_helpers.h"
 

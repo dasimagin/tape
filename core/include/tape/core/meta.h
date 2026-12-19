@@ -1,6 +1,6 @@
 #pragma once
 
-#include <tape/common.h>
+#include <tape/core/common.h>
 
 typedef uint32_t tape_type_id;
 

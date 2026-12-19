@@ -4,7 +4,7 @@ package tape
 /*
 #include <stdlib.h>
 #include <stdio.h>
-#include <tape/tape.h>
+#include <tape/core.h>
 
 static size_t sink_write(void *f, const uint8_t *data, size_t n) {
     return fwrite(data, 1, n, f);
