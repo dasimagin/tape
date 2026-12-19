@@ -362,7 +362,7 @@
     "@@rules_hugo+//hugo:extensions.bzl%hugo": {
       "general": {
         "bzlTransitiveDigest": "yhrsKgsGKoqARCudlJ2ktygg6JrCzBZOWz3b5UrSeR8=",
-        "usagesDigest": "4cd/dZLK6KukgX1Bh2kkGFB6XCFhpTRfHUxlrk2rneE=",
+        "usagesDigest": "pRiUjHVShrC9BsZx+evHUid/i7w6onqRtEN1yZ7EtQk=",
         "recordedInputs": [
           "REPO_MAPPING:rules_hugo+,bazel_tools bazel_tools"
         ],

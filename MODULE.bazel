@@ -2,13 +2,13 @@ module(name = "tape")
 
 bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "emsdk", version = "6.0.11")
-bazel_dep(name = "llvm_lite")
+bazel_dep(name = "llvm_lite", dev_dependency = True)
 bazel_dep(name = "lz4", version = "1.10.0.bcr.2")
 bazel_dep(name = "nanobind", version = "3.1.0")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.29")
 bazel_dep(name = "rules_go", version = "0.66.0")
-bazel_dep(name = "rules_hugo", version = "0.2.0")
+bazel_dep(name = "rules_hugo", version = "0.2.0", dev_dependency = True)
 bazel_dep(name = "rules_python", version = "2.5.2")
 bazel_dep(name = "rules_rust", version = "0.75.0")
 bazel_dep(name = "zstd", version = "1.5.7.bcr.3")
@@ -32,11 +32,11 @@ git_override(
     strip_prefix = "llvm_lite",
 )
 
-llvm = use_extension("@llvm_lite//:extension.bzl", "llvm")
+llvm = use_extension("@llvm_lite//:extension.bzl", "llvm", dev_dependency = True)
 use_repo(llvm, "llvm_toolchain")
-register_toolchains("@llvm_toolchain//:all")
+register_toolchains("@llvm_toolchain//:all", dev_dependency = True)
 
-hugo = use_extension("@rules_hugo//hugo:extensions.bzl", "hugo")
+hugo = use_extension("@rules_hugo//hugo:extensions.bzl", "hugo", dev_dependency = True)
 hugo.download(
     version = "0.171.2",
     sha256_values = {
@@ -59,6 +59,7 @@ use_repo(hugo, "dart_sass", "hugo")
 
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 http_archive(
+    dev_dependency = True,
     name = "hextra",
     url = "https://github.com/imfing/hextra/archive/refs/tags/v0.13.0.tar.gz",
     strip_prefix = "hextra-0.13.0",

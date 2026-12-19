@@ -10,14 +10,12 @@
 
 **Tape** is a high-performance time-based message container.
 It combines binary and text logs in a single append-only recording.
-See [documentation](https://dasimagin.github.io/tape/) for details.
+See [docs](https://dasimagin.github.io/tape/) for details.
 
 ## How to
 
-Install [Bazelisk](https://github.com/bazelbuild/bazelisk) to run
-[Bazel](https://bazel.build/). On macOS ARM64 and Linux x86_64 or ARM64,
-Bazel uses [LLVM Lite](https://github.com/dasimagin/bazel-common#llvm-lite)
-for Clang and clang-format.
+Install [bazelisk](https://github.com/bazelbuild/bazelisk) to build or run any target with
+[bazel](https://bazel.build/).
 
 ### Build the C core
 
@@ -29,18 +27,11 @@ bazel test //core/...
 ### Use Tape from another Bazel project
 
 Clone Tape next to your project and add the following to your root
-`MODULE.bazel`. Bazel only applies overrides from the root module.
+`MODULE.bazel`. Your C compiler must support C23.
 
 ```starlark
 bazel_dep(name = "tape")
 local_path_override(module_name = "tape", path = "../tape")
-
-git_override(
-    module_name = "llvm_lite",
-    remote = "https://github.com/dasimagin/bazel-common.git",
-    tag = "llvm-lite-bazel-v0.1.0",
-    strip_prefix = "llvm_lite",
-)
 ```
 
 See the SDK examples for [Python](py/README.md), [Go](go/README.md),
