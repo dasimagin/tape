@@ -52,10 +52,10 @@ File open_file(nb::bytes path) {
 
 tape_sink sink(FILE *file) {
     return {
+        file,
         [](void *ctx, const uint8_t *p, size_t n) {
             return std::fwrite(p, 1, n, static_cast<FILE *>(ctx));
         },
-        file,
         [](void *ctx) { return std::fflush(static_cast<FILE *>(ctx)) == 0; },
     };
 }

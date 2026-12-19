@@ -35,8 +35,8 @@ pub struct Uuid(pub [u8; 16]);
 
 #[repr(C)]
 pub struct Sink {
-    pub write: unsafe extern "C" fn(Handle, *const u8, usize) -> usize,
     pub context: Handle,
+    pub write: unsafe extern "C" fn(Handle, *const u8, usize) -> usize,
     pub flush: unsafe extern "C" fn(Handle) -> bool,
 }
 

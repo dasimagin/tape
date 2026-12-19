@@ -6,17 +6,18 @@
 extern "C" {
 #endif
 
-// Transfer up to size bytes. Short transfers are allowed. Return SIZE_MAX
-// on error. Zero means EOF on read and failure on write.
-typedef size_t (*tape_read_fn)(void *context, uint8_t *data, size_t size);
+// Write up to size bytes. Short writes are allowed.
+// Return SIZE_MAX on error. Zero also signals failure.
 typedef size_t (*tape_write_fn)(void *context, const uint8_t *data,
                                 size_t size);
 
+// Return false on failure.
+typedef bool (*tape_flush_fn)(void *context);
+
 typedef struct {
-  tape_write_fn write;
   void *context;
-  // Optional. Return false on failure.
-  bool (*flush)(void *context);
+  tape_write_fn write;
+  tape_flush_fn flush; // optional
 } tape_sink;
 
 #ifdef __cplusplus

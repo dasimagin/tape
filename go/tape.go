@@ -15,7 +15,7 @@ static bool sink_flush(void *f) {
 }
 
 static tape_sink file_sink(FILE *f) {
-    return (tape_sink){sink_write, f, sink_flush};
+    return (tape_sink){f, sink_write, sink_flush};
 }
 
 static FILE *create_file(const char *path) {

@@ -110,8 +110,8 @@ impl Output {
                 .is_ok()
         }
         ffi::Sink {
-            write,
             context: self.0.cast(),
+            write,
             flush,
         }
     }

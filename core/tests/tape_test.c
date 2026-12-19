@@ -4,7 +4,7 @@
 
 #include "core/tests/test_helpers.h"
 
-static tape_sink sink(stream *s) { return (tape_sink){write_two, s, nullptr}; }
+static tape_sink sink(stream *s) { return (tape_sink){s, write_two, nullptr}; }
 
 static tape_bytes view(stream s) { return (tape_bytes){s.data, s.pos}; }
 
