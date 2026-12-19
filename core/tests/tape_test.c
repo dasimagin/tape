@@ -56,7 +56,8 @@ static void uuid_header(void) {
   stream output = {};
   tape_writer *w;
   CHECK(tape_writer_open(legacy, sink(&output), sink(&output), sink(&output),
-                         (tape_writer_options){1024}, &w) == TAPE_INVALID);
+                         (tape_writer_options){1024, 0, 0},
+                         &w) == TAPE_INVALID);
 
   tape_uuid a, b;
   CHECK(tape_uuid_generate(nullptr) == TAPE_INVALID);

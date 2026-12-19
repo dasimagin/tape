@@ -1,4 +1,5 @@
 build --incompatible_default_to_explicit_init_py
+build --per_file_copt=^//@-Wall,-Wextra,-Werror
 test --build_tests_only
 test --test_output=errors
 

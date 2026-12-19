@@ -21,8 +21,9 @@ API tape_writer *create(size_t bytes, size_t messages, size_t segments) {
     return nullptr;
   }
   tape_writer *w;
-  tape_sink meta = {append, (void *)0}, index = {append, (void *)1},
-            data = {append, (void *)2};
+  tape_sink meta = {append, (void *)0, nullptr},
+            index = {append, (void *)1, nullptr},
+            data = {append, (void *)2, nullptr};
   tape_writer_options opts = {bytes, messages, segments};
   return tape_writer_open(id, meta, index, data, opts, &w) == TAPE_OK ? w
                                                                       : nullptr;
