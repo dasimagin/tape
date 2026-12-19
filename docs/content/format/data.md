@@ -34,8 +34,8 @@ referenced by complete, valid index entries are committed.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `publish_ts` | `u64` | Publication time |
-| `source_ts` | `u64` | Source time |
+| `publish_ts` | `u64` | Publication time in nanoseconds |
+| `source_ts` | `u64` | Source time in nanoseconds |
 | `size` | `u64` | Payload size in bytes |
 | `payload` | `byte[size]` | Serialized message |
 

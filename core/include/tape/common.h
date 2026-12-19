@@ -39,7 +39,7 @@ typedef enum {
 } tape_status;
 
 typedef struct {
-  uint64_t publish_ts;
-  uint64_t source_ts;
+  uint64_t publish_ts; // nanoseconds
+  uint64_t source_ts;  // nanoseconds
   tape_bytes payload;
 } tape_message;
