@@ -5,7 +5,7 @@ The header-only C++23 SDK wraps the C core. Operations return
 
 ## How to
 
-The [example](examples/imu.cc) writes one message and reads it back.
+The [example](examples/imu.cpp) writes one message and reads it back.
 Run these commands from the Tape repository root.
 
 ```sh
@@ -15,7 +15,8 @@ bazel run //cpp/examples:imu -- "$(mktemp -d)/recording"
 
 [Add Tape to your project](../README.md#use-tape-from-another-bazel-project).
 Add `"@tape//cpp:tape"` to your target's `deps` and compile with
-`-std=c++23`. Include `<tape/cpp.h>`.
+`-std=c++23`. Include `<tape/cpp.h>` for the full SDK or individual headers
+such as `<tape/cpp/reader.h>` and `<tape/cpp/writer.h>`.
 
 ## API
 

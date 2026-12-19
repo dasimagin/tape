@@ -3,7 +3,7 @@ load("@rules_cc//cc:cc_test.bzl", "cc_test")
 
 cc_library(
     name = "tape",
-    hdrs = ["include/tape/cpp.h"],
+    hdrs = ["include/tape/cpp.h"] + glob(["include/tape/cpp/*.h"]),
     includes = ["include"],
     visibility = ["//visibility:public"],
     deps = ["//core:tape"],
@@ -12,7 +12,7 @@ cc_library(
 cc_test(
     name = "tape_test",
     size = "small",
-    srcs = ["tests/tape_test.cc"],
+    srcs = ["tests/tape_test.cpp"],
     copts = ["-std=c++23", "-fno-exceptions"],
     deps = [":tape"],
 )
