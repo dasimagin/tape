@@ -6,12 +6,12 @@
 typedef struct {
   const char *data;
   size_t size; // byte count in UTF-8, no NUL terminator required
-} tape_string;
+} tape_string_view;
 
 typedef struct {
   const uint8_t *data;
   size_t size;
-} tape_bytes;
+} tape_bytes_view;
 
 typedef uint32_t tape_topic_id;
 
@@ -41,5 +41,5 @@ typedef enum {
 typedef struct {
   uint64_t publish_ts; // nanoseconds
   uint64_t source_ts;  // nanoseconds
-  tape_bytes payload;
+  tape_bytes_view payload;
 } tape_message;

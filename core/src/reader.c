@@ -8,7 +8,7 @@
 struct tape_reader {
   const tape_meta *meta;
   tape_index_reader index;
-  tape_bytes data;
+  tape_bytes_view data;
   size_t limit;
 };
 
@@ -20,7 +20,7 @@ struct tape_query {
   tape_data_reader data;
   tape_timeline timeline;
   tape_time_range time;
-  tape_bytes messages;
+  tape_bytes_view messages;
   tape_chunk_descriptor entry;
   tape_status status;
   bool all;
@@ -28,8 +28,9 @@ struct tape_query {
   tape_topic_id topics[];
 };
 
-tape_status tape_reader_open(tape_bytes meta, tape_bytes index, tape_bytes data,
-                             size_t limit, tape_reader **out) {
+tape_status tape_reader_open(tape_bytes_view meta, tape_bytes_view index,
+                             tape_bytes_view data, size_t limit,
+                             tape_reader **out) {
   if (!out) {
     return TAPE_INVALID;
   }
@@ -85,12 +86,12 @@ bool tape_reader_finished(const tape_reader *r) {
   if (!r) {
     return false;
   }
-  tape_bytes entries = r->index.remaining;
+  tape_bytes_view entries = r->index.remaining;
   if (!entries.size || entries.size % TAPE_INDEX_ENTRY_SIZE) {
     return false;
   }
-  tape_bytes last = {entries.data + entries.size - TAPE_INDEX_ENTRY_SIZE,
-                     TAPE_INDEX_ENTRY_SIZE};
+  tape_bytes_view last = {entries.data + entries.size - TAPE_INDEX_ENTRY_SIZE,
+                          TAPE_INDEX_ENTRY_SIZE};
   tape_chunk_descriptor unused;
   return tape_index_decode_entry(last, &unused) == TAPE_STOP;
 }
@@ -208,7 +209,7 @@ static bool overlaps(const tape_query *q, tape_time_range publish,
 // Never skip the unsegmented tail, even for a query on an earlier time.
 static void skip_segments(tape_query *q) {
   const tape_meta *meta = q->data.meta;
-  tape_bytes *remaining = &q->index.remaining;
+  tape_bytes_view *remaining = &q->index.remaining;
   while (q->segment < meta->index_segment_count) {
     const tape_index_segment *s = &meta->index_segments[q->segment];
     size_t offset = q->index_size - remaining->size;
@@ -244,7 +245,7 @@ static tape_status next_entry(tape_query *q) {
   while (true) {
     skip_segments(q);
     tape_chunk_descriptor entry;
-    tape_bytes before = q->index.remaining;
+    tape_bytes_view before = q->index.remaining;
     tape_status status = tape_index_next_prefix(&q->index, &entry);
     // Retry a torn final entry on the next snapshot.
     if (status == TAPE_EOF) {
@@ -288,7 +289,7 @@ tape_status tape_query_range(tape_query *q, uint64_t *offset, size_t *length) {
   return TAPE_OK;
 }
 
-tape_status tape_query_supply(tape_query *q, tape_bytes bytes) {
+tape_status tape_query_supply(tape_query *q, tape_bytes_view bytes) {
   if (!q || !q->entry.length || q->messages.size) {
     return TAPE_INVALID;
   }

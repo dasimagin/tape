@@ -8,7 +8,7 @@ enum { TAPE_CHUNK_HEADER_SIZE = 28, TAPE_MESSAGE_HEADER_SIZE = 24 };
 // A validated view. Message payloads borrow the decoded body.
 typedef struct {
   tape_chunk_descriptor descriptor;
-  tape_bytes body;
+  tape_bytes_view body;
 } tape_chunk;
 
 typedef struct {
@@ -34,7 +34,7 @@ typedef struct {
   const tape_meta *meta;
   tape_read_fn read;
   void *context;
-  tape_bytes buffer;
+  tape_bytes_view buffer;
   size_t max_body_size;
   uint64_t offset;
   tape_workspace raw;
@@ -66,7 +66,7 @@ void tape_data_writer_close(tape_data_writer *writer);
 // Verify the UUID against meta. max_body_size limits both stored and decoded
 // bytes per chunk. The input buffer must remain alive and unchanged.
 [[nodiscard]] tape_status tape_data_read_buffer(const tape_meta *meta,
-                                                tape_bytes buffer,
+                                                tape_bytes_view buffer,
                                                 size_t max_body_size,
                                                 tape_data_reader *reader);
 [[nodiscard]] tape_status
@@ -85,12 +85,12 @@ tape_data_read_indexed(tape_data_reader *reader,
 // view.
 [[nodiscard]] tape_status
 tape_data_read_range(tape_data_reader *reader,
-                     const tape_chunk_descriptor *entry, tape_bytes bytes,
+                     const tape_chunk_descriptor *entry, tape_bytes_view bytes,
                      tape_chunk *out);
 void tape_data_reader_close(tape_data_reader *reader);
 
 // Start with a copy of chunk.body. The cursor advances on success only.
-[[nodiscard]] tape_status tape_message_next(tape_bytes *cursor,
+[[nodiscard]] tape_status tape_message_next(tape_bytes_view *cursor,
                                             tape_message *out);
 
 #ifdef __cplusplus

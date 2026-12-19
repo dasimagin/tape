@@ -34,7 +34,7 @@ struct Buffer {
     }
     Buffer(const Buffer &) = delete;
     ~Buffer() { PyBuffer_Release(&view); }
-    tape_bytes bytes() const {
+    tape_bytes_view bytes() const {
         return {static_cast<const uint8_t *>(view.buf), static_cast<size_t>(view.len)};
     }
 };

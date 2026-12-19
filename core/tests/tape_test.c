@@ -6,7 +6,9 @@
 
 static tape_sink sink(stream *s) { return (tape_sink){s, write_two, nullptr}; }
 
-static tape_bytes view(stream s) { return (tape_bytes){s.data, s.pos}; }
+static tape_bytes_view view(stream s) {
+  return (tape_bytes_view){s.data, s.pos};
+}
 
 static void uuid_header(void) {
   // RFC 9562, Appendix A.6.
@@ -45,18 +47,18 @@ static void uuid_header(void) {
   CHECK(!tape_uuid_is_valid(v4));
   CHECK(tape_uuid_timestamp_ms(v4, &ms) == TAPE_INVALID &&
         ms == 1645557742000ULL);
-  tape_bytes header = {v4.bytes, sizeof v4.bytes};
+  tape_bytes_view header = {v4.bytes, sizeof v4.bytes};
   tape_reader *r;
   CHECK(tape_reader_open(header, header, header, 1024, &r) == TAPE_INVALID);
   tape_uuid other = uuid;
   other.bytes[15] ^= 1;
-  header = (tape_bytes){other.bytes, sizeof other.bytes};
+  header = (tape_bytes_view){other.bytes, sizeof other.bytes};
   CHECK(tape_reader_open(header, header, header, 1024, &r) == TAPE_OK);
   CHECK(tape_reader_topics(r).size == 0);
   CHECK(tape_reader_types(r).size == 0);
   tape_reader_close(r);
-  CHECK(tape_reader_open(header, header, (tape_bytes){uuid.bytes, 16}, 1024,
-                         &r) == TAPE_INVALID);
+  CHECK(tape_reader_open(header, header, (tape_bytes_view){uuid.bytes, 16},
+                         1024, &r) == TAPE_INVALID);
   stream output = {};
   tape_writer *w;
   CHECK(tape_writer_open(v4, sink(&output), sink(&output), sink(&output),
@@ -80,9 +82,9 @@ static void recording(void) {
                          &w) == TAPE_OK);
   tape_topic_id a, b;
   tape_type_descriptor type = {.name = {"T", 1}};
-  CHECK(tape_writer_add_topic(w, (tape_string){"a", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string_view){"a", 1}, &type,
                               TAPE_COMPRESSION_LZ4, &a) == TAPE_OK);
-  CHECK(tape_writer_add_topic(w, (tape_string){"b", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string_view){"b", 1}, &type,
                               TAPE_COMPRESSION_NONE, &b) == TAPE_OK);
   uint8_t byte = 42;
   for (uint64_t t = 4; t; --t) {
@@ -142,14 +144,14 @@ static void recording(void) {
   // Move the last descriptor past 4 GiB without allocating the gap.
   uint8_t *last = i + 16 + 2 * TAPE_INDEX_ENTRY_SIZE;
   tape_chunk_descriptor entry;
-  CHECK(tape_index_decode_entry((tape_bytes){last, TAPE_INDEX_ENTRY_SIZE},
+  CHECK(tape_index_decode_entry((tape_bytes_view){last, TAPE_INDEX_ENTRY_SIZE},
                                 &entry) == TAPE_OK);
-  tape_bytes bytes = {d + entry.offset, (size_t)entry.length};
+  tape_bytes_view bytes = {d + entry.offset, (size_t)entry.length};
   entry.offset = (UINT64_C(1) << 33) + 17;
   CHECK(tape_index_encode_entry(&entry, last, TAPE_INDEX_ENTRY_SIZE) ==
         TAPE_OK);
-  CHECK(tape_reader_open(view(meta), view(index), (tape_bytes){d, 16}, 1024,
-                         &r) == TAPE_OK);
+  CHECK(tape_reader_open(view(meta), view(index), (tape_bytes_view){d, 16},
+                         1024, &r) == TAPE_OK);
   CHECK(tape_reader_query(r, &b, 1, TAPE_PUBLISH_TIME, (tape_time_range){0, 0},
                           &q) == TAPE_OK);
   uint64_t offset;
@@ -177,9 +179,9 @@ static void segment_coverage(void) {
                          (tape_writer_options){1024, 1, 2}, &w) == TAPE_OK);
   tape_type_descriptor type = {.name = {"T", 1}};
   tape_topic_id a, b;
-  CHECK(tape_writer_add_topic(w, (tape_string){"a", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string_view){"a", 1}, &type,
                               TAPE_COMPRESSION_NONE, &a) == TAPE_OK);
-  CHECK(tape_writer_add_topic(w, (tape_string){"b", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string_view){"b", 1}, &type,
                               TAPE_COMPRESSION_NONE, &b) == TAPE_OK);
   size_t descriptors = meta.pos;
   // Two interrupted runs, a full segment and a tail with an earlier timestamp.
@@ -248,7 +250,7 @@ static void interrupted(void) {
                          (tape_writer_options){1024, 0, 1}, &w) == TAPE_OK);
   tape_type_descriptor type = {.name = {"T", 1}};
   tape_topic_id id;
-  CHECK(tape_writer_add_topic(w, (tape_string){"t", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string_view){"t", 1}, &type,
                               TAPE_COMPRESSION_NONE, &id) == TAPE_OK);
   CHECK(tape_writer_write(w, id, (tape_message){}) == TAPE_OK);
   CHECK(tape_writer_close(w) == TAPE_IO_ERROR);
@@ -271,14 +273,17 @@ static void stop_token(void) {
   CHECK(tape_index_read_stream(read_one, &s, &reader) == TAPE_OK);
   CHECK(tape_index_next(&reader, &entry) == TAPE_STOP);
   CHECK(tape_index_next(&reader, &entry) == TAPE_STOP && s.pos == 76);
-  CHECK(tape_index_read_buffer((tape_bytes){bytes, 77}, &reader) == TAPE_OK);
+  CHECK(tape_index_read_buffer((tape_bytes_view){bytes, 77}, &reader) ==
+        TAPE_OK);
   CHECK(tape_index_next(&reader, &entry) == TAPE_INVALID);
   for (size_t n = 17; n < 76; ++n) {
-    CHECK(tape_index_read_buffer((tape_bytes){bytes, n}, &reader) == TAPE_OK);
+    CHECK(tape_index_read_buffer((tape_bytes_view){bytes, n}, &reader) ==
+          TAPE_OK);
     CHECK(tape_index_next_prefix(&reader, &entry) == TAPE_EOF);
   }
   bytes[75] ^= 1;
-  CHECK(tape_index_read_buffer((tape_bytes){bytes, 76}, &reader) == TAPE_OK);
+  CHECK(tape_index_read_buffer((tape_bytes_view){bytes, 76}, &reader) ==
+        TAPE_OK);
   CHECK(tape_index_next(&reader, &entry) == TAPE_INVALID);
   CHECK(tape_index_read_stream(fail_read, nullptr, &reader) == TAPE_IO_ERROR);
 }

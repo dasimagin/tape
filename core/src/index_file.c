@@ -17,7 +17,7 @@ tape_status tape_index_read_entry_file(FILE *file, tape_chunk_descriptor *out) {
   if (!n) {
     return TAPE_EOF;
   }
-  return tape_index_decode_entry((tape_bytes){record, n}, out);
+  return tape_index_decode_entry((tape_bytes_view){record, n}, out);
 }
 
 tape_status tape_index_write_file(const tape_index *index, FILE *file) {

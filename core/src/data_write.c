@@ -53,7 +53,7 @@ static void message_header(uint8_t *p, const tape_message *message) {
 static void pack_messages(uint8_t *p, const tape_message *messages,
                           size_t count) {
   for (size_t i = 0; i < count; ++i) {
-    tape_bytes bytes = messages[i].payload;
+    tape_bytes_view bytes = messages[i].payload;
     message_header(p, &messages[i]);
     p += TAPE_MESSAGE_HEADER_SIZE;
     if (bytes.size) {
@@ -111,7 +111,7 @@ static bool send_body(tape_data_writer *w, const tape_message *messages,
   for (size_t i = 0; i < count; ++i) {
     uint8_t header[TAPE_MESSAGE_HEADER_SIZE];
     message_header(header, &messages[i]);
-    tape_bytes bytes = messages[i].payload;
+    tape_bytes_view bytes = messages[i].payload;
     if (!send_all(w->write, w->context, header, sizeof header) ||
         !send_all(w->write, w->context, bytes.data, bytes.size)) {
       return false;

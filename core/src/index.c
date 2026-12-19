@@ -9,7 +9,7 @@ static bool valid_entry(const tape_chunk_descriptor *e) {
          e->publish.min <= e->publish.max && e->source.min <= e->source.max;
 }
 
-tape_status tape_index_decode_entry(tape_bytes bytes,
+tape_status tape_index_decode_entry(tape_bytes_view bytes,
                                     tape_chunk_descriptor *out) {
   if (!out || (!bytes.data && bytes.size)) {
     return TAPE_INVALID;

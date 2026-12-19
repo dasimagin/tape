@@ -30,17 +30,17 @@ static void wire_format(void) {
   CHECK(tape_index_encode_entry(chunks, bytes, 60) == TAPE_OK);
   CHECK(memcmp(bytes, expected, sizeof expected) == 0);
   tape_chunk_descriptor out;
-  CHECK(tape_index_decode_entry((tape_bytes){bytes, 60}, &out) == TAPE_OK);
+  CHECK(tape_index_decode_entry((tape_bytes_view){bytes, 60}, &out) == TAPE_OK);
   same_chunk(out, chunks[0]);
   for (size_t i = 0; i < sizeof bytes; ++i) {
-    CHECK(tape_index_decode_entry((tape_bytes){bytes, i}, &out) ==
+    CHECK(tape_index_decode_entry((tape_bytes_view){bytes, i}, &out) ==
           TAPE_TRUNCATED);
   }
   tape_chunk_descriptor large = {
       UINT32_MAX, 1ULL << 40, 1ULL << 32, {10, UINT64_MAX}, {0, 0}, 1ULL << 35,
   };
   CHECK(tape_index_encode_entry(&large, bytes, 60) == TAPE_OK);
-  CHECK(tape_index_decode_entry((tape_bytes){bytes, 60}, &out) == TAPE_OK);
+  CHECK(tape_index_decode_entry((tape_bytes_view){bytes, 60}, &out) == TAPE_OK);
   same_chunk(out, large);
 }
 
@@ -77,10 +77,11 @@ static void round_trip(void) {
   CHECK(tape_index_write_buffer(&index, bytes, size, &written) == TAPE_OK &&
         written == size);
   tape_index_reader reader;
-  CHECK(tape_index_read_buffer((tape_bytes){bytes, size}, &reader) == TAPE_OK);
+  CHECK(tape_index_read_buffer((tape_bytes_view){bytes, size}, &reader) ==
+        TAPE_OK);
   check_reader(&reader, nullptr);
   tape_chunk_descriptor out;
-  CHECK(tape_index_decode_entry((tape_bytes){bytes + 136, 60}, &out) ==
+  CHECK(tape_index_decode_entry((tape_bytes_view){bytes + 136, 60}, &out) ==
         TAPE_OK);
   same_chunk(out, chunks[2]);
 
@@ -129,8 +130,9 @@ static void check_tail(uint8_t *bytes, size_t size, size_t count,
     tape_index_reader reader;
     stream s = {bytes, size, 0};
     tape_status status =
-        mode & 1 ? tape_index_read_stream(read_one, &s, &reader)
-                 : tape_index_read_buffer((tape_bytes){bytes, size}, &reader);
+        mode & 1
+            ? tape_index_read_stream(read_one, &s, &reader)
+            : tape_index_read_buffer((tape_bytes_view){bytes, size}, &reader);
     if (size < 16) {
       CHECK(status == TAPE_TRUNCATED);
       continue;
@@ -171,8 +173,8 @@ static void invalid_input(void) {
   CHECK(tape_index_read_stream(fail_read, nullptr, &reader) == TAPE_IO_ERROR);
   CHECK(tape_index_read_file(nullptr, &reader) == TAPE_INVALID);
   uint8_t bytes[196] = {};
-  CHECK(tape_index_read_buffer((tape_bytes){bytes, sizeof bytes}, &reader) ==
-        TAPE_INVALID);
+  CHECK(tape_index_read_buffer((tape_bytes_view){bytes, sizeof bytes},
+                               &reader) == TAPE_INVALID);
   tape_chunk_descriptor bad[] = {chunks[0], chunks[0]};
   tape_index index = {uuid, bad, 2};
   stream s = {bytes, sizeof bytes, 0};

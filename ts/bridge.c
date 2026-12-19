@@ -36,7 +36,7 @@ API int64_t add(tape_writer *w, const char *name, const char *type,
       0, {type, strlen(type)}, {encoding, strlen(encoding)}, {schema, size}};
   tape_topic_id id;
   tape_status status = tape_writer_add_topic(
-      w, (tape_string){name, strlen(name)}, &desc, compression, &id);
+      w, (tape_string_view){name, strlen(name)}, &desc, compression, &id);
   return status == TAPE_OK ? (int64_t)id : -(int64_t)status;
 }
 
@@ -59,8 +59,8 @@ API tape_reader *open_reader(const uint8_t *meta, size_t m,
                              const uint8_t *index, size_t i,
                              const uint8_t *data, size_t limit) {
   tape_reader *r;
-  if (tape_reader_open((tape_bytes){meta, m}, (tape_bytes){index, i},
-                       (tape_bytes){data, 16}, limit, &r) != TAPE_OK) {
+  if (tape_reader_open((tape_bytes_view){meta, m}, (tape_bytes_view){index, i},
+                       (tape_bytes_view){data, 16}, limit, &r) != TAPE_OK) {
     return nullptr;
   }
   tape_topic_view topics = tape_reader_topics(r);
@@ -106,7 +106,7 @@ API int next_range(tape_query *q) {
 }
 
 API int supply(tape_query *q, const uint8_t *bytes, size_t size) {
-  return tape_query_supply(q, (tape_bytes){bytes, size});
+  return tape_query_supply(q, (tape_bytes_view){bytes, size});
 }
 
 EM_JS(void, message,

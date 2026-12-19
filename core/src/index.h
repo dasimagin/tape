@@ -25,7 +25,7 @@ typedef struct {
   tape_uuid uuid;
   tape_read_fn read;
   void *context;
-  tape_bytes remaining;
+  tape_bytes_view remaining;
   uint64_t data_end;
   tape_status status;
 } tape_index_reader;
@@ -36,7 +36,7 @@ extern "C" {
 
 // Decode or encode one entry without a file header. Only the first 60 bytes
 // are accessed. The caller checks cross-entry order for random access.
-[[nodiscard]] tape_status tape_index_decode_entry(tape_bytes bytes,
+[[nodiscard]] tape_status tape_index_decode_entry(tape_bytes_view bytes,
                                                   tape_chunk_descriptor *out);
 [[nodiscard]] tape_status
 tape_index_encode_entry(const tape_chunk_descriptor *entry, uint8_t *data,
@@ -48,7 +48,7 @@ tape_index_encode_entry(const tape_chunk_descriptor *entry, uint8_t *data,
                                       tape_time_range time);
 
 // Read the header only. Keep the buffer or stream alive during iteration.
-[[nodiscard]] tape_status tape_index_read_buffer(tape_bytes buffer,
+[[nodiscard]] tape_status tape_index_read_buffer(tape_bytes_view buffer,
                                                  tape_index_reader *reader);
 [[nodiscard]] tape_status tape_index_read_stream(tape_read_fn read,
                                                  void *context,

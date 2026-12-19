@@ -50,7 +50,7 @@ static void *grow(void *data, size_t *capacity, size_t width) {
 }
 
 static tape_status parse_record(decoded_meta *result, uint8_t kind,
-                                tape_bytes payload) {
+                                tape_bytes_view payload) {
   tape_meta *meta = &result->view;
   const uint8_t *p = payload.data;
   if (kind == META_TYPE) {
@@ -158,7 +158,7 @@ static tape_status finish(decoded_meta *result, tape_status status,
   return status;
 }
 
-static tape_status read_buffer(tape_bytes buffer, bool allow_partial_tail,
+static tape_status read_buffer(tape_bytes_view buffer, bool allow_partial_tail,
                                const tape_meta **out) {
   if (!out) {
     return TAPE_INVALID;
@@ -193,7 +193,7 @@ static tape_status read_buffer(tape_bytes buffer, bool allow_partial_tail,
       status = TAPE_TRUNCATED;
       break;
     }
-    tape_bytes payload = {buffer.data + META_RECORD_HEADER_SIZE, size};
+    tape_bytes_view payload = {buffer.data + META_RECORD_HEADER_SIZE, size};
     status = parse_record(result, buffer.data[0], payload);
     if (status != TAPE_OK) {
       break;
@@ -204,11 +204,12 @@ static tape_status read_buffer(tape_bytes buffer, bool allow_partial_tail,
   return finish(result, status, allow_partial_tail, out);
 }
 
-tape_status tape_meta_read_buffer(tape_bytes buffer, const tape_meta **out) {
+tape_status tape_meta_read_buffer(tape_bytes_view buffer,
+                                  const tape_meta **out) {
   return read_buffer(buffer, false, out);
 }
 
-tape_status tape_meta_read_buffer_prefix(tape_bytes buffer,
+tape_status tape_meta_read_buffer_prefix(tape_bytes_view buffer,
                                          const tape_meta **out) {
   return read_buffer(buffer, true, out);
 }
@@ -229,7 +230,7 @@ static tape_status read_payload(decoded_meta *result, tape_read_fn read,
     if (status != TAPE_OK) {
       return status;
     }
-    return parse_record(result, kind, (tape_bytes){bytes, size});
+    return parse_record(result, kind, (tape_bytes_view){bytes, size});
   }
   if (size > SIZE_MAX - sizeof(block)) {
     return TAPE_OVERFLOW;
@@ -257,7 +258,7 @@ static tape_status read_payload(decoded_meta *result, tape_read_fn read,
   }
   payload->next = result->blocks;
   result->blocks = payload;
-  return parse_record(result, kind, (tape_bytes){payload->bytes, size});
+  return parse_record(result, kind, (tape_bytes_view){payload->bytes, size});
 }
 
 static tape_status read_stream(tape_read_fn read, void *context,

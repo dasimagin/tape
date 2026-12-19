@@ -28,7 +28,7 @@ tape_query_next(tape_query *query, tape_topic_id *topic, tape_message *message);
 [[nodiscard]] tape_status tape_query_range(tape_query *query, uint64_t *offset,
                                            size_t *length);
 [[nodiscard]] tape_status tape_query_supply(tape_query *query,
-                                            tape_bytes bytes);
+                                            tape_bytes_view bytes);
 [[nodiscard]] tape_status tape_query_message(tape_query *query,
                                              tape_topic_id *topic,
                                              tape_message *message);

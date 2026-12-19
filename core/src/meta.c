@@ -10,8 +10,8 @@ static int compare_id(const void *a, const void *b) {
 }
 
 static int compare_name(const void *a, const void *b) {
-  const tape_string *x = a;
-  const tape_string *y = b;
+  const tape_string_view *x = a;
+  const tape_string_view *y = b;
   if (x->size != y->size) {
     return x->size < y->size ? -1 : 1;
   }
@@ -67,7 +67,7 @@ static tape_status check_keys(const tape_meta *meta) {
     return TAPE_OK;
   }
 
-  tape_string *names = calloc(meta->topic_count, sizeof *names);
+  tape_string_view *names = calloc(meta->topic_count, sizeof *names);
   if (!names) {
     return TAPE_NO_MEMORY;
   }

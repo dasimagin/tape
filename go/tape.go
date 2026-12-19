@@ -22,8 +22,8 @@ static FILE *create_file(const char *path) {
     return fopen(path, "wbx");
 }
 
-static tape_status add_topic(tape_writer *w, tape_string name, tape_string type,
-                             tape_string encoding, uint16_t compression, tape_bytes schema,
+static tape_status add_topic(tape_writer *w, tape_string_view name, tape_string_view type,
+                             tape_string_view encoding, uint16_t compression, tape_bytes_view schema,
                              tape_topic_id *id) {
     tape_type_descriptor desc = {.name = type, .encoding = encoding, .schema = schema};
     return tape_writer_add_topic(w, name, &desc, compression, id);
@@ -105,19 +105,19 @@ func check(status C.tape_status) error {
 	return fmt.Errorf("tape: unexpected status %d", status)
 }
 
-func view(data []byte) C.tape_bytes {
-	return C.tape_bytes{data: (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(data))), size: C.size_t(len(data))}
+func view(data []byte) C.tape_bytes_view {
+	return C.tape_bytes_view{data: (*C.uint8_t)(unsafe.Pointer(unsafe.SliceData(data))), size: C.size_t(len(data))}
 }
 
-func copyBytes(b C.tape_bytes) []byte {
+func copyBytes(b C.tape_bytes_view) []byte {
 	return slices.Clone(unsafe.Slice((*byte)(unsafe.Pointer(b.data)), int(b.size)))
 }
 
-func nameView(name string) C.tape_string {
-	return C.tape_string{data: (*C.char)(unsafe.Pointer(unsafe.StringData(name))), size: C.size_t(len(name))}
+func nameView(name string) C.tape_string_view {
+	return C.tape_string_view{data: (*C.char)(unsafe.Pointer(unsafe.StringData(name))), size: C.size_t(len(name))}
 }
 
-func nameString(s C.tape_string) string {
+func nameString(s C.tape_string_view) string {
 	return string(unsafe.Slice((*byte)(unsafe.Pointer(s.data)), int(s.size)))
 }
 

@@ -6,9 +6,9 @@ typedef uint32_t tape_type_id;
 
 typedef struct {
   tape_type_id id;
-  tape_string name;
-  tape_string encoding; // defaults to "raw" on write
-  tape_bytes schema;    // empty if omitted
+  tape_string_view name;
+  tape_string_view encoding; // defaults to "raw" on write
+  tape_bytes_view schema;    // empty if omitted
 } tape_type_descriptor;
 
 typedef enum : uint16_t {
@@ -19,7 +19,7 @@ typedef enum : uint16_t {
 
 typedef struct {
   tape_topic_id id;
-  tape_string name;
+  tape_string_view name;
   tape_type_id type_id;
   tape_compression compression;
 } tape_topic_descriptor;

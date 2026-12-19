@@ -83,7 +83,7 @@ tape_status tape_writer_open(tape_uuid uuid, tape_sink meta, tape_sink index,
   return status;
 }
 
-static bool same_string(tape_string a, tape_string b) {
+static bool same_string(tape_string_view a, tape_string_view b) {
   return a.size == b.size && !memcmp(a.data, b.data, a.size);
 }
 
@@ -133,7 +133,7 @@ static tape_status register_type(tape_writer *w,
                                w->meta_sink.context);
 }
 
-tape_status tape_writer_add_topic(tape_writer *w, tape_string name,
+tape_status tape_writer_add_topic(tape_writer *w, tape_string_view name,
                                   const tape_type_descriptor *type,
                                   tape_compression compression,
                                   tape_topic_id *id) {
@@ -145,7 +145,7 @@ tape_status tape_writer_add_topic(tape_writer *w, tape_string name,
   }
   tape_type_descriptor normalized = *type;
   if (!normalized.encoding.size) {
-    normalized.encoding = (tape_string){"raw", 3};
+    normalized.encoding = (tape_string_view){"raw", 3};
   }
   type = &normalized;
   size_t n = w->meta.topic_count;
@@ -274,7 +274,7 @@ static tape_status drain(tape_writer *w) {
   // Resolve pointers only after the payload buffer has stopped growing.
   size_t offset = 0;
   for (size_t i = 0; i < w->count; ++i) {
-    tape_bytes *p = &w->messages[i].payload;
+    tape_bytes_view *p = &w->messages[i].payload;
     p->data = p->size ? w->payload + offset : nullptr;
     offset += p->size;
   }

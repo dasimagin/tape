@@ -30,7 +30,7 @@ static void check_chunk(tape_chunk chunk, tape_chunk_descriptor entry) {
         chunk.descriptor.source.max == 110);
   CHECK(chunk.descriptor.message_count == 3);
   CHECK(chunk.body.size == 3 * 24 + sizeof payload + 3);
-  tape_bytes cursor = chunk.body;
+  tape_bytes_view cursor = chunk.body;
   tape_message message;
   for (size_t i = 0; i < 3; ++i) {
     CHECK(tape_message_next(&cursor, &message) == TAPE_OK);
@@ -63,7 +63,7 @@ static void wire_format(void) {
   CHECK(!memcmp(bytes + 16, expected, sizeof expected));
   tape_data_writer_close(&w);
   tape_data_reader r;
-  CHECK(tape_data_read_buffer(&meta, (tape_bytes){bytes, sizeof bytes}, 27,
+  CHECK(tape_data_read_buffer(&meta, (tape_bytes_view){bytes, sizeof bytes}, 27,
                               &r) == TAPE_OK);
   tape_chunk chunk;
   CHECK(tape_data_next(&r, &chunk) == TAPE_OK);
@@ -93,8 +93,8 @@ static void round_trip(tape_topic_id topic) {
 
   tape_data_reader r;
   tape_chunk chunk;
-  CHECK(tape_data_read_buffer(&meta, (tape_bytes){buffer, size}, sizeof buffer,
-                              &r) == TAPE_OK);
+  CHECK(tape_data_read_buffer(&meta, (tape_bytes_view){buffer, size},
+                              sizeof buffer, &r) == TAPE_OK);
   CHECK(tape_data_next(&r, &chunk) == TAPE_OK);
   check_chunk(chunk, entry);
   CHECK(tape_data_next(&r, &chunk) == TAPE_EOF);
@@ -141,8 +141,8 @@ static void round_trip(tape_topic_id topic) {
   tape_data_writer_close(&w);
 
   for (size_t n = 0; n < size; ++n) {
-    tape_status status = tape_data_read_buffer(&meta, (tape_bytes){buffer, n},
-                                               sizeof buffer, &r);
+    tape_status status = tape_data_read_buffer(
+        &meta, (tape_bytes_view){buffer, n}, sizeof buffer, &r);
     if (n < 16) {
       CHECK(status == TAPE_TRUNCATED);
       continue;
@@ -160,7 +160,7 @@ static void round_trip(tape_topic_id topic) {
   tape_data_reader_close(&r);
   if (topic != 7) {
     memset(buffer + 44, 0, size - 44);
-    CHECK(tape_data_read_buffer(&meta, (tape_bytes){buffer, size},
+    CHECK(tape_data_read_buffer(&meta, (tape_bytes_view){buffer, size},
                                 sizeof buffer, &r) == TAPE_OK);
     CHECK(tape_data_next(&r, &chunk) == TAPE_INVALID);
     tape_data_reader_close(&r);
@@ -172,7 +172,7 @@ static void round_trip(tape_topic_id topic) {
 static void compressed_fixtures(void) {
   const uint8_t lz4[] = {0xf0, 12};
   const uint8_t zstd[] = {0x28, 0xb5, 0x2f, 0xfd, 0x20, 27, 0xd9, 0, 0};
-  const tape_bytes prefixes[] = {{lz4, sizeof lz4}, {zstd, sizeof zstd}};
+  const tape_bytes_view prefixes[] = {{lz4, sizeof lz4}, {zstd, sizeof zstd}};
   const uint8_t body[] = {
       105, 0, 0, 0, 0, 0, 0, 0, 90, 0, 0, 0, 0, 0,
       0,   0, 3, 0, 0, 0, 0, 0, 0,  0, 1, 0, 2,
@@ -187,7 +187,7 @@ static void compressed_fixtures(void) {
     bytes[36] = sizeof body;
     memcpy(bytes + 44, prefixes[i].data, prefixes[i].size);
     memcpy(bytes + 44 + prefixes[i].size, body, sizeof body);
-    tape_bytes buffer = {bytes, 44 + bytes[28]};
+    tape_bytes_view buffer = {bytes, 44 + bytes[28]};
     tape_data_reader r;
     tape_chunk chunk;
     CHECK(tape_data_read_buffer(&meta, buffer, sizeof bytes, &r) == TAPE_OK);
@@ -206,8 +206,8 @@ static void mixed_recording(void) {
   CHECK(tape_meta_write_buffer(&original, metadata_bytes, sizeof metadata_bytes,
                                &written) == TAPE_OK);
   const tape_meta *meta;
-  CHECK(tape_meta_read_buffer((tape_bytes){metadata_bytes, written}, &meta) ==
-        TAPE_OK);
+  CHECK(tape_meta_read_buffer((tape_bytes_view){metadata_bytes, written},
+                              &meta) == TAPE_OK);
   tape_data_writer w;
   CHECK(tape_data_write_buffer(meta, bytes, sizeof bytes, &w) == TAPE_OK);
   tape_chunk_descriptor entries[4];
@@ -216,13 +216,13 @@ static void mixed_recording(void) {
     CHECK(tape_data_append_chunk(&w, ids[i], messages, 3, &entries[i]) ==
           TAPE_OK);
   }
-  tape_bytes data = {bytes, w.offset};
+  tape_bytes_view data = {bytes, w.offset};
   tape_data_writer_close(&w);
   tape_index index = {meta->uuid, entries, 4};
   CHECK(tape_index_write_buffer(&index, index_bytes, sizeof index_bytes,
                                 &written) == TAPE_OK);
   tape_index_reader ir;
-  CHECK(tape_index_read_buffer((tape_bytes){index_bytes, written}, &ir) ==
+  CHECK(tape_index_read_buffer((tape_bytes_view){index_bytes, written}, &ir) ==
         TAPE_OK);
   tape_data_reader r;
   CHECK(tape_data_read_buffer(meta, data, sizeof bytes, &r) == TAPE_OK);
@@ -263,7 +263,7 @@ static void invalid_data(void) {
   CHECK(tape_data_append_chunk(&w, 7, &invalid, 1, &entry) == TAPE_OVERFLOW);
   CHECK(w.offset == 16);
   CHECK(tape_data_append_chunk(&w, 7, messages + 2, 1, &entry) == TAPE_OK);
-  tape_bytes data = {bytes, w.offset};
+  tape_bytes_view data = {bytes, w.offset};
   tape_data_writer_close(&w);
 
   tape_data_reader r;

@@ -3,7 +3,7 @@
 
 #include <string.h>
 
-tape_status tape_index_read_buffer(tape_bytes buffer,
+tape_status tape_index_read_buffer(tape_bytes_view buffer,
                                    tape_index_reader *reader) {
   if (!reader || (!buffer.data && buffer.size)) {
     return TAPE_INVALID;
@@ -61,9 +61,10 @@ static tape_status read_entry(tape_index_reader *reader,
     if (eof) {
       return TAPE_EOF;
     }
-    return tape_index_decode_entry((tape_bytes){record, sizeof record}, entry);
+    return tape_index_decode_entry((tape_bytes_view){record, sizeof record},
+                                   entry);
   }
-  tape_bytes *bytes = &reader->remaining;
+  tape_bytes_view *bytes = &reader->remaining;
   if (!bytes->size) {
     return TAPE_EOF;
   }
