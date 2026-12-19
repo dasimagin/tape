@@ -35,6 +35,5 @@ and queries. It requires no Cargo dependencies.
   Copy it with `to_vec()` to retain it.
 
 Use `None` to select all topics. The default body limit is 256 MiB per chunk.
-Use `Reader::open_with_limit` to change it. After a query returns `None`,
-open a new snapshot and call `new_reader.resume(&query)` to read later
-commits. Check `new_reader.finished()` for a clean end of recording.
+Use `Reader::open_with_limit` to change it. Reopen the reader to see later
+commits. Check `reader.finished()` for a clean end of recording.

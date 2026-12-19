@@ -1,12 +1,10 @@
 package tape
 
 import (
-	"context"
 	"errors"
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
 func must(t *testing.T, err error) {
@@ -72,7 +70,7 @@ func TestRoundTrip(t *testing.T) {
 	}
 }
 
-func TestStream(t *testing.T) {
+func TestSnapshot(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "recording")
 	w, err := Create(path, nil)
 	must(t, err)
@@ -81,42 +79,20 @@ func TestStream(t *testing.T) {
 	must(t, err)
 	must(t, w.Write(a, nil, 7))
 	must(t, w.Flush())
-	r, err := Open(path, &ReaderOptions{PollInterval: time.Millisecond})
+	r, err := Open(path, nil)
 	must(t, err)
 	defer r.Close()
 	if r.Finished() {
 		t.Fatal("flush wrote stop")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
-	defer cancel()
+	must(t, w.Write(a, nil, 7))
+	must(t, w.Close())
 	n := 0
-	for m, err := range r.Stream(ctx, Query{}) {
-		must(t, err)
-		n++
-		switch n {
-		case 1:
-			must(t, w.Write(a, nil, 7))
-			must(t, w.Flush())
-		case 2:
-			b, err := w.AddTopic(Topic{Name: "b", MessageType: "bytes"})
-			must(t, err)
-			must(t, w.Write(b, nil, 2))
-			must(t, w.Close())
-		case 3:
-			if m.Topic.Name != "b" || m.PublishTS != 2 {
-				t.Fatal("wrong last message")
-			}
-		}
-	}
-	if n != 3 || r.Finished() {
-		t.Fatal("stream changed snapshot or lost messages")
-	}
-	n = 0
 	for _, err := range r.Read(Query{}) {
 		must(t, err)
 		n++
 	}
-	if n != 1 {
+	if n != 1 || r.Finished() {
 		t.Fatal("snapshot changed")
 	}
 }
@@ -133,13 +109,8 @@ func TestInterrupted(t *testing.T) {
 	if r.Finished() {
 		t.Fatal("partial stop")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Millisecond)
-	defer cancel()
-	for _, err := range r.Stream(ctx, Query{}) {
-		if !errors.Is(err, context.DeadlineExceeded) {
-			t.Fatal(err)
-		}
-		return
+	for _, err := range r.Read(Query{}) {
+		must(t, err)
+		t.Fatal("unexpected message")
 	}
-	t.Fatal("premature stream end")
 }

@@ -353,13 +353,6 @@ impl Reader {
         })?;
         Ok(Query::new(raw, self))
     }
-
-    /// Continue an exhausted query on a newer snapshot of the same tape.
-    pub fn resume(&self, previous: &Query<'_>) -> io::Result<Query<'_>> {
-        let mut raw = ptr::null_mut();
-        check(unsafe { ffi::tape_reader_resume(self.raw, previous.raw, &mut raw) })?;
-        Ok(Query::new(raw, self))
-    }
 }
 
 impl Drop for Reader {

@@ -161,33 +161,6 @@ tape_status tape_reader_query(const tape_reader *r, const tape_topic_id *topics,
   return TAPE_OK;
 }
 
-tape_status tape_reader_resume(const tape_reader *r, const tape_query *prev,
-                               tape_query **out) {
-  if (!out) {
-    return TAPE_INVALID;
-  }
-  *out = nullptr;
-  if (!r || !prev || prev->status != TAPE_EOF ||
-      memcmp(r->index.uuid.bytes, prev->index.uuid.bytes, sizeof(tape_uuid)) ||
-      r->index.remaining.size < prev->index_size - sizeof(tape_uuid)) {
-    return TAPE_INVALID;
-  }
-  size_t offset =
-      prev->index_size - prev->index.remaining.size - sizeof(tape_uuid);
-  tape_status status =
-      tape_reader_query(r, prev->all ? nullptr : prev->topics, prev->count,
-                        prev->timeline, prev->time, out);
-  if (status != TAPE_OK) {
-    return status;
-  }
-  tape_query *q = *out;
-  q->index.remaining.data += offset;
-  q->index.remaining.size -= offset;
-  q->index.data_end = prev->index.data_end;
-  q->segment = prev->segment;
-  return TAPE_OK;
-}
-
 static bool selected(const tape_query *q, tape_topic_id topic) {
   if (q->all) {
     return true;
@@ -245,12 +218,7 @@ static tape_status next_entry(tape_query *q) {
   while (true) {
     skip_segments(q);
     tape_chunk_descriptor entry;
-    tape_bytes_view before = q->index.remaining;
     tape_status status = tape_index_next_prefix(&q->index, &entry);
-    // Retry a torn final entry on the next snapshot.
-    if (status == TAPE_EOF) {
-      q->index.remaining = before;
-    }
     if (status == TAPE_STOP) {
       return TAPE_EOF;
     }
@@ -304,9 +272,9 @@ tape_status tape_query_supply(tape_query *q, tape_bytes_view bytes) {
   return q->status;
 }
 
-tape_status tape_query_message(tape_query *q, tape_topic_id *topic,
-                               tape_message *message) {
-  if (!q || !topic || !message) {
+tape_status tape_query_message(tape_query *q, tape_topic_id *out_topic,
+                               tape_message *out_message) {
+  if (!q || !out_topic || !out_message) {
     return TAPE_INVALID;
   }
   if (q->status != TAPE_OK) {
@@ -320,8 +288,8 @@ tape_status tape_query_message(tape_query *q, tape_topic_id *topic,
     }
     uint64_t ts = q->timeline == TAPE_PUBLISH_TIME ? m.publish_ts : m.source_ts;
     if (ts >= q->time.min && ts <= q->time.max) {
-      *topic = q->entry.topic_id;
-      *message = m;
+      *out_topic = q->entry.topic_id;
+      *out_message = m;
       return TAPE_OK;
     }
   }
@@ -329,9 +297,9 @@ tape_status tape_query_message(tape_query *q, tape_topic_id *topic,
   return TAPE_EOF;
 }
 
-tape_status tape_query_next(tape_query *q, tape_topic_id *topic,
-                            tape_message *message) {
-  if (!q || !topic || !message) {
+tape_status tape_query_next(tape_query *q, tape_topic_id *out_topic,
+                            tape_message *out_message) {
+  if (!q || !out_topic || !out_message) {
     return TAPE_INVALID;
   }
   while (true) {
@@ -350,7 +318,7 @@ tape_status tape_query_next(tape_query *q, tape_topic_id *topic,
       }
       q->messages = chunk.body;
     }
-    tape_status status = tape_query_message(q, topic, message);
+    tape_status status = tape_query_message(q, out_topic, out_message);
     if (status != TAPE_EOF) {
       return status;
     }

@@ -139,12 +139,6 @@ struct Reader {
     }
     ~Reader() { tape_reader_close(reader); }
 
-    Query *resume(const Query &previous) const {
-        auto q = std::make_unique<Query>();
-        check(tape_reader_resume(reader, previous.query, &q->query));
-        return q.release();
-    }
-
     nb::list topics() const {
         nb::list result;
         const auto topics = tape_reader_topics(reader);
@@ -188,6 +182,5 @@ NB_MODULE(_native, m) {
         .def(nb::init<nb::handle, nb::handle, nb::handle, size_t>())
         .def_prop_ro("finished", [](const Reader &r) { return tape_reader_finished(r.reader); })
         .def("topics", &Reader::topics)
-        .def("resume", &Reader::resume, nb::rv_policy::take_ownership, nb::keep_alive<0, 1>())
         .def("read", &Reader::read, nb::rv_policy::take_ownership, nb::keep_alive<0, 1>());
 }

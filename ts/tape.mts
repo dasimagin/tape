@@ -165,7 +165,7 @@ async function snapshot(m: Native, files: Files, limit: number, signal?: AbortSi
         for (const b of [meta, index, header]) owned.push(copy(m, b));
         handle = m._open_reader(owned[0], meta.length, owned[1], index.length, owned[2], limit);
         if (!handle) throw new Error("Invalid tape header or metadata");
-        return { handle, topics, indexSize: index.length, finished: !!m._tape_reader_finished(handle),
+        return { handle, topics, finished: !!m._tape_reader_finished(handle),
             data: files.data, release };
     } catch (err) {
         release();
@@ -175,38 +175,21 @@ async function snapshot(m: Native, files: Files, limit: number, signal?: AbortSi
 
 type Snapshot = Awaited<ReturnType<typeof snapshot>>;
 
-function delay(ms: number, signal?: AbortSignal) {
-    signal?.throwIfAborted();
-    return new Promise<void>((resolve, reject) => {
-        const timer = setTimeout(() => {
-            signal?.removeEventListener("abort", abort);
-            resolve();
-        }, ms);
-        function abort() {
-            clearTimeout(timer);
-            reject(signal?.reason);
-        }
-        signal?.addEventListener("abort", abort, { once: true });
-    });
-}
-
 export class Reader {
     #m: Native;
     #initial: Snapshot;
-    #limit: number;
     #closed = false;
     #active = 0;
 
-    private constructor(m: Native, initial: Snapshot, limit: number) {
+    private constructor(m: Native, initial: Snapshot) {
         this.#m = m;
         this.#initial = initial;
-        this.#limit = limit;
     }
 
     static async open(files: Files, options: { maxBodySize?: number; signal?: AbortSignal } = {}) {
         const m = await init();
         const limit = size(options.maxBodySize ?? 256 << 20, 1);
-        return new Reader(m, await snapshot(m, files, limit, options.signal), limit);
+        return new Reader(m, await snapshot(m, files, limit, options.signal));
     }
 
     get topics(): readonly Topic[] { return [...this.#initial.topics.values()]; }
@@ -216,12 +199,6 @@ export class Reader {
         if (this.#closed) return;
         this.#closed = true;
         if (!this.#active) this.#initial.release();
-    }
-
-    read(query: Query = {}) { return this.#iterate(query); }
-
-    stream(refresh: () => Files | Promise<Files>, query: Query & { pollIntervalMs?: number } = {}) {
-        return this.#iterate(query, refresh, size(query.pollIntervalMs ?? 50, 1));
     }
 
     #cursor(q: Query) {
@@ -234,19 +211,19 @@ export class Reader {
             return topic.id;
         });
         const create = (p: number) => this.#m._query(this.#initial.handle, p, ids?.length ?? 0,
-            size(q.timeline ?? Timeline.PUBLISH, 0, 1), start, end, 0);
+            size(q.timeline ?? Timeline.PUBLISH, 0, 1), start, end);
         return ids ? withBytes(this.#m, new Uint8Array(new Uint32Array(ids).buffer), create) : create(0);
     }
 
-    async *#iterate(q: Query, refresh?: () => Files | Promise<Files>, ms = 50): AsyncGenerator<Message, void, void> {
+    async *read(q: Query = {}): AsyncGenerator<Message, void, void> {
         const m = this.#m;
         const ensureOpen = () => {
             if (this.#closed) throw new Error("Reader closed");
             q.signal?.throwIfAborted();
         };
         ensureOpen();
-        let current = this.#initial;
-        let cursor = this.#cursor(q);
+        const current = this.#initial;
+        const cursor = this.#cursor(q);
         if (!cursor) throw new Error("Cannot open query");
         this.#active++;
         let offset!: bigint, length!: number, item!: Message;
@@ -256,27 +233,7 @@ export class Reader {
                 // Install the callback immediately before each synchronous WASM call.
                 m.request = (off, len) => { offset = BigInt.asUintN(64, off); length = len; };
                 const status = m._next_range(cursor);
-                if (status === -1) {
-                    if (current.finished || !refresh) return;
-                    const files = await refresh();
-                    ensureOpen();
-                    const n = files.index instanceof Blob ? files.index.size : files.index.length;
-                    if (n === current.indexSize) {
-                        await delay(ms, q.signal);
-                        continue;
-                    }
-                    const next = await snapshot(m, files, this.#limit, q.signal);
-                    const resumed = m._query(next.handle, 0, 0, 0, 0n, 0n, cursor);
-                    if (!resumed) {
-                        next.release();
-                        throw new Error("Recording replaced or truncated");
-                    }
-                    m._tape_query_close(cursor);
-                    if (current !== this.#initial) current.release();
-                    current = next;
-                    cursor = resumed;
-                    continue;
-                }
+                if (status === -1) return;
                 check(status);
                 const chunk = await range(current.data, offset, length, q.signal);
                 ensureOpen();
@@ -301,7 +258,6 @@ export class Reader {
             }
         } finally {
             m._tape_query_close(cursor);
-            if (current !== this.#initial) current.release();
             if (!--this.#active && this.#closed) this.#initial.release();
         }
     }

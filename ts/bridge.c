@@ -89,13 +89,10 @@ API tape_reader *open_reader(const uint8_t *meta, size_t m,
 }
 
 API tape_query *query(tape_reader *r, const uint32_t *ids, size_t count,
-                      int timeline, uint64_t start, uint64_t end,
-                      tape_query *prev) {
+                      int timeline, uint64_t start, uint64_t end) {
   tape_query *q;
-  tape_status status =
-      prev ? tape_reader_resume(r, prev, &q)
-           : tape_reader_query(r, ids, count, timeline,
-                               (tape_time_range){start, end}, &q);
+  tape_status status = tape_reader_query(r, ids, count, timeline,
+                                         (tape_time_range){start, end}, &q);
   return status == TAPE_OK ? q : nullptr;
 }
 

@@ -138,7 +138,7 @@ unsafe extern "C" {
         time: Range,
         out: *mut Handle,
     ) -> Status;
-    pub fn tape_reader_resume(reader: Handle, previous: Handle, out: *mut Handle) -> Status;
+
     pub fn tape_query_range(query: Handle, offset: *mut u64, length: *mut usize) -> Status;
     pub fn tape_query_supply(query: Handle, bytes: Bytes) -> Status;
     pub fn tape_query_message(query: Handle, topic: *mut u32, message: *mut Message) -> Status;

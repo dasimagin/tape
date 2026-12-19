@@ -1,4 +1,3 @@
-import asyncio
 import struct
 import tempfile
 import unittest
@@ -89,53 +88,19 @@ class TapeTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             next(it)
 
-
-class StreamTest(unittest.IsolatedAsyncioTestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.path = Path(tmp.name) / "tape"
-
-    async def test_live(self):
-        with tape.Writer(self.path, chunk_messages=1, segment_entries=2) as w:
-            a = w.topics.add("a", "bytes", compression=tape.Compression.ZSTD)
-            w.write(a, b"first", 4)
-            with tape.Reader(self.path) as r:
-                async with asyncio.timeout(5):
-                    stream = r.stream(poll_interval=0.001)
-                    self.assertEqual((await anext(stream)).payload, b"first")
-                    pending = asyncio.create_task(anext(stream))
-                    await asyncio.sleep(0.02)
-                    self.assertFalse(pending.done())
-                    w.write(a, b"second", 4)
-                    self.assertEqual((await pending).payload, b"second")
-                    b = w.topics.add("b", "bytes")
-                    w.write(b, b"third", 1)
-                    w.close()
-                    remaining = [m async for m in stream]
-                    self.assertEqual([m.topic.name for m in remaining], ["b"])
-                    self.assertEqual([m.payload for m in r.read()], [b"first"])
-                    self.assertFalse(r.finished)
-                    selected = r.stream("a", start=4, end=4)
-                    self.assertEqual([m.payload async for m in selected], [b"first", b"second"])
-
-    async def test_empty_and_cancel(self):
+    def test_empty_snapshot(self):
         with tape.Writer(self.path) as w, tape.Reader(self.path) as r:
             w.flush()
-            with self.assertRaises(TimeoutError):
-                await asyncio.wait_for(anext(r.stream()), 0.03)
             w.close()
             w.close()
-            async with asyncio.timeout(5):
-                self.assertEqual([m async for m in r.stream()], [])
+            self.assertFalse(r.finished)
+            self.assertEqual(list(r.read()), [])
         self.assertEqual((self.path / "meta").stat().st_size, 16)
         self.assertEqual((self.path / "index").stat().st_size, 76)
         with tape.Reader(self.path) as r:
             self.assertTrue(r.finished)
-            with self.assertRaises(ValueError):
-                await anext(r.stream(poll_interval=0))
 
-    async def test_partial_tail(self):
+    def test_partial_tail(self):
         with tape.Writer(self.path) as w:
             w.write(w.topics.add("a", "bytes"), b"ok", 0)
         index = self.path / "index"
@@ -145,8 +110,10 @@ class StreamTest(unittest.IsolatedAsyncioTestCase):
             self.assertFalse(r.finished)
             with index.open("ab") as f:
                 f.write(raw[29:])
-            async with asyncio.timeout(5):
-                self.assertEqual([m.payload async for m in r.stream()], [b"ok"])
+            self.assertEqual(list(r.read()), [])
+        with tape.Reader(self.path) as r:
+            self.assertTrue(r.finished)
+            self.assertEqual([m.payload for m in r.read()], [b"ok"])
 
 
 if __name__ == "__main__":

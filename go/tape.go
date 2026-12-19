@@ -36,7 +36,6 @@ static tape_status add_topic(tape_writer *w, tape_string_view name, tape_string_
 import "C"
 
 import (
-	"context"
 	"errors"
 	"fmt"
 	"iter"
@@ -46,7 +45,6 @@ import (
 	"slices"
 	"strings"
 	"syscall"
-	"time"
 	"unicode/utf8"
 	"unsafe"
 )
@@ -237,8 +235,7 @@ func (w *Writer) Write(topic *Topic, payload []byte, publish uint64, source ...u
 }
 
 type ReaderOptions struct {
-	MaxBodySize  int
-	PollInterval time.Duration
+	MaxBodySize int
 }
 
 type Query struct {
@@ -340,10 +337,7 @@ func Open(path string, options *ReaderOptions) (*Reader, error) {
 	if r.opts.MaxBodySize == 0 {
 		r.opts.MaxBodySize = 256 << 20
 	}
-	if r.opts.PollInterval == 0 {
-		r.opts.PollInterval = 50 * time.Millisecond
-	}
-	if r.opts.MaxBodySize < 0 || r.opts.PollInterval < 0 {
+	if r.opts.MaxBodySize < 0 {
 		return nil, os.ErrInvalid
 	}
 	r.snap, err = r.snapshot()
@@ -397,29 +391,7 @@ func (s *snapshot) query(q Query) (*C.tape_query, error) {
 	return cursor, err
 }
 
-func (r *Reader) Read(q Query) iter.Seq2[Message, error] { return r.iterate(nil, q) }
-func (r *Reader) Stream(ctx context.Context, q Query) iter.Seq2[Message, error] {
-	return r.iterate(ctx, q)
-}
-
-func (r *Reader) wait(ctx context.Context, size int) error {
-	for {
-		info, err := os.Stat(filepath.Join(r.path, "index"))
-		if err != nil {
-			return err
-		}
-		if info.Size() != int64(size) {
-			return nil
-		}
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case <-time.After(r.opts.PollInterval):
-		}
-	}
-}
-
-func (r *Reader) iterate(ctx context.Context, q Query) iter.Seq2[Message, error] {
+func (r *Reader) Read(q Query) iter.Seq2[Message, error] {
 	return func(yield func(Message, error) bool) {
 		s := r.snap
 		if s == nil {
@@ -441,34 +413,9 @@ func (r *Reader) iterate(ctx context.Context, q Query) iter.Seq2[Message, error]
 				yield(Message{}, os.ErrClosed)
 				return
 			}
-			if ctx != nil && ctx.Err() != nil {
-				yield(Message{}, ctx.Err())
-				return
-			}
 			status := C.tape_query_next(cursor, &id, &msg)
 			if status == C.TAPE_EOF {
-				if ctx == nil || bool(C.tape_reader_finished(s.ptr)) {
-					return
-				}
-				if err := r.wait(ctx, len(s.files[1])); err != nil {
-					yield(Message{}, err)
-					return
-				}
-				next, err := r.snapshot()
-				if err != nil {
-					yield(Message{}, err)
-					return
-				}
-				var resumed *C.tape_query
-				if err := check(C.tape_reader_resume(next.ptr, cursor, &resumed)); err != nil {
-					next.release()
-					yield(Message{}, err)
-					return
-				}
-				C.tape_query_close(cursor)
-				s.release()
-				s, cursor = next, resumed
-				continue
+				return
 			}
 			if err := check(status); err != nil {
 				yield(Message{}, err)

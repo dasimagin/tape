@@ -45,6 +45,5 @@ Only the UUID and selected chunks are requested from data. Meta and index
 must fit in WASM memory. Read uses inclusive bounds and preserves write order.
 
 Writer buffers output in memory. Flush commits chunks and snapshot returns
-the visible files as Blobs. Close adds the stop token. Stream takes a callback
-returning a fresh snapshot and follows index growth until stop or cancellation
-with AbortSignal. The initial reader stays fixed.
+the visible files as Blobs. Close adds the stop token. Reopen the reader to see
+new commits.

@@ -64,7 +64,7 @@ fn round_trip() -> io::Result<()> {
 }
 
 #[test]
-fn resume_snapshot() -> io::Result<()> {
+fn fixed_snapshot() -> io::Result<()> {
     let dir = path("live");
     let mut w = Writer::create(&dir, UUID, Default::default())?;
     let id = w.add_topic(Topic {
@@ -77,14 +77,14 @@ fn resume_snapshot() -> io::Result<()> {
     let first = Reader::open(&dir)?;
     assert!(!first.finished());
     let mut q = first.query(None, Timeline::Publish, 0..=u64::MAX)?;
-    assert!(first.resume(&q).is_err());
     assert_eq!(q.next_message()?.unwrap().payload, b"first");
     assert!(q.next_message()?.is_none());
     w.write(id, b"next", 2, 1)?;
     w.close()?;
     let last = Reader::open(&dir)?;
     assert!(last.finished());
-    let mut tail = last.resume(&q)?;
+    assert!(q.next_message()?.is_none());
+    let mut tail = last.query(None, Timeline::Publish, 2..=u64::MAX)?;
     assert_eq!(tail.next_message()?.unwrap().payload, b"next");
     assert!(tail.next_message()?.is_none());
     Ok(())

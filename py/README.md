@@ -48,28 +48,9 @@ directory for reading. The public API uses messages and topics.
 - Reads select all topics and publication time by default. Pass topic
   names or Topic objects from the same reader. An empty selection yields
   no messages. Returned payloads remain valid after the reader closes.
-- Readers use a snapshot of the three files and only follow committed
+- Readers use a snapshot of the three files and only read committed
   index entries. The default limit for each stored or decoded chunk body
   is 256 MiB. Override max_body_size for larger recordings.
 - Reader.read() is a finite lazy iterator. Reader.finished indicates whether
   the snapshot ends in a valid stop token. Only Writer.close() writes it.
   Reopen the reader to see newly committed chunks.
-
-## Async streaming
-
-```python
-with tape.Reader("recording") as reader:
-    async for message in reader.stream("/imu"):
-        print(message.publish_ts, message.payload)
-```
-
-Reader.stream() accepts the same filters as read(). Each stream starts at
-the beginning, then follows new commits in index order until a valid stop
-token. Time bounds filter messages even when timestamps decrease. Explicit
-topics must exist in the initial snapshot. With no topic filter, new topics
-are included. The original read() snapshot, topics and finished stay fixed.
-
-At the live edge, poll_interval controls the delay between checks in seconds
-(default 0.05). The cursor resumes at the first uncommitted index entry.
-A partial entry or a writer crash leaves the stream waiting. Use task
-cancellation or asyncio.timeout() to bound the wait.

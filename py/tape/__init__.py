@@ -1,10 +1,8 @@
 """Read and write Tape recording directories."""
 
-import asyncio
-from collections.abc import AsyncIterator, Iterable, Iterator
+from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from enum import IntEnum
-import math
 import mmap
 import os
 from pathlib import Path
@@ -140,42 +138,18 @@ def _map(path):
         return mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ)
 
 
-def _batch(cursor):
-    # Bound prefetch by both message count and payload size.
-    items = []
-    size = 0
-    while len(items) < 256 and size < 1 << 20:
-        item = next(cursor, None)
-        if item is None:
-            break
-        items.append(item)
-        size += len(item[3])
-    return items
-
-
 class Reader(_Handle):
     """Read the committed snapshot visible when the recording was opened."""
 
     def __init__(self, path: str | os.PathLike, *, max_body_size: int = 256 << 20):
-        self._root = Path(path).absolute()
-        self._limit = max_body_size
-        self._handle, self._index_size = self._snapshot()
-        self.topics = _Topics()
-        for topic in self._topics(self._handle):
-            self.topics._insert(topic)
-
-    def _snapshot(self):
-        root = self._root
+        root = Path(path).absolute()
         # Map the index first so newly appended entries cannot reference
         # metadata or data beyond the mappings acquired afterwards.
         index = _map(root / "index")
-        handle = _native.Reader(_map(root / "meta"), index, _map(root / "data"), self._limit)
-        return handle, len(index)
-
-    @staticmethod
-    def _topics(handle):
-        for key, name, typ, enc, codec, schema in handle.topics():
-            yield Topic(key, name, typ, enc, Compression(codec), schema)
+        self._handle = _native.Reader(_map(root / "meta"), index, _map(root / "data"), max_body_size)
+        self.topics = _Topics()
+        for key, name, typ, enc, codec, schema in self._handle.topics():
+            self.topics._insert(Topic(key, name, typ, enc, Compression(codec), schema))
 
     @property
     def finished(self) -> bool:
@@ -197,38 +171,6 @@ class Reader(_Handle):
             topics = [topics]
         ids = [] if topics is None else [self.topics._resolve(t) for t in topics]
         return self._handle.read(ids, topics is None, start, end, int(Timeline(timeline)))
-
-    def _refresh(self, size, cursor):
-        if (self._root / "index").stat().st_size == size:
-            return None
-        handle, size = self._snapshot()
-        return handle, size, handle.resume(cursor), list(self._topics(handle))
-
-    async def stream(self, topics: Iterable[str | Topic] | str | Topic | None = None, *,
-                     start: int = 0, end: int = _MAX_TS, timeline=Timeline.PUBLISH,
-                     poll_interval: float = 0.05) -> AsyncIterator[Message]:
-        """Yield existing and new commits in recording order until the writer closes."""
-        if not math.isfinite(poll_interval) or poll_interval <= 0:
-            raise ValueError("poll_interval must be finite and positive")
-        cursor = self._query(topics, start, end, timeline)
-        handle, size = self._handle, self._index_size
-        by_id = self.topics._ids.copy()
-        while True:
-            while batch := await asyncio.to_thread(_batch, cursor):
-                for key, publish, source, payload in batch:
-                    self._check_open()
-                    yield Message(by_id[key], publish, source, payload)
-            if handle.finished:
-                return
-            while True:
-                self._check_open()
-                update = await asyncio.to_thread(self._refresh, size, cursor)
-                if update is not None:
-                    handle, size, cursor, descriptors = update
-                    for topic in descriptors:
-                        by_id.setdefault(topic.id, topic)
-                    break
-                await asyncio.sleep(poll_interval)
 
     def _iterate(self, cursor):
         while True:

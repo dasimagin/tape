@@ -34,6 +34,5 @@ The C core owns the format, compression, indexing and query logic.
 - Open maps the recording and defaults to a 256 MiB chunk body limit.
   Read returns a finite snapshot. A nil topic list selects all topics.
   Bounds are inclusive. A nil End leaves the upper bound open.
-- Stream(ctx, query) follows commits from the beginning until stop or
-  cancellation. The original snapshot stays fixed. Messages own their payloads.
+- Reopen the reader to see later commits. Messages own their payloads.
   Use handles from one goroutine at a time. Close each handle after use.

@@ -14,7 +14,7 @@ export interface Native {
     _open_reader(meta: number, m: number, index: number, i: number, header: number, limit: number): number;
     _tape_reader_close(r: number): void;
     _tape_reader_finished(r: number): number;
-    _query(r: number, ids: number, count: number, timeline: number, start: bigint, end: bigint, prev: number): number;
+    _query(r: number, ids: number, count: number, timeline: number, start: bigint, end: bigint): number;
     _next_range(q: number): number;
     _supply(q: number, data: number, length: number): number;
     _next_message(q: number): number;
