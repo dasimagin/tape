@@ -1,8 +1,9 @@
 # Developing principals
 
-- Take initiative and suggest improvements. If a change or decision is
-  implicit or unclear, always ask the user and wait for confirmation before
-  acting on it.
+- Make the smallest change that fulfills the user's request. Preserve existing
+  wording, style, and formatting. Suggest improvements separately. If anything
+  is unclear or outside the request, always ask and wait for confirmation
+  before acting.
 - Discuss the design with the user, agree on it, and document it before
   starting implementation.
 - Keep commits small and self-contained. Each commit should make one coherent
