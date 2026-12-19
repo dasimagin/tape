@@ -48,7 +48,7 @@ tape_status tape_writer_open(tape_uuid uuid, tape_sink meta, tape_sink index,
     return TAPE_INVALID;
   }
   *out = nullptr;
-  if (!tape_uuid_is_v7(uuid) || !options.chunk_bytes || !meta.write ||
+  if (!tape_uuid_is_valid(uuid) || !options.chunk_bytes || !meta.write ||
       !index.write || !data.write) {
     return TAPE_INVALID;
   }

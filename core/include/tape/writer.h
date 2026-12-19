@@ -2,6 +2,7 @@
 
 #include <tape/io.h>
 #include <tape/metadata.h>
+#include <tape/uuid.h>
 
 #ifdef __cplusplus
 extern "C" {

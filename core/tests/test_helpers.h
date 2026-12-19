@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/src/common.h"
+#include <tape/uuid.h>
 
 #include <stdio.h>
 #include <stdlib.h>

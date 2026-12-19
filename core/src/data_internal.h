@@ -10,7 +10,7 @@
 #include <string.h>
 
 static inline bool data_valid_meta(const tape_meta *meta) {
-  return meta && tape_uuid_supported(meta->uuid) &&
+  return meta && tape_uuid_is_valid(meta->uuid) &&
          (!meta->topic_count || meta->topics);
 }
 

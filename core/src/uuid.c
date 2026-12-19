@@ -2,7 +2,7 @@
 #define _DEFAULT_SOURCE
 #endif
 
-#include <tape/common.h>
+#include <tape/uuid.h>
 
 #include <time.h>
 
@@ -16,21 +16,12 @@
 #include <unistd.h>
 #endif
 
-uint8_t tape_uuid_version(tape_uuid uuid) { return uuid.bytes[6] >> 4; }
-
-uint8_t tape_uuid_variant(tape_uuid uuid) {
-  uint8_t prefix = uuid.bytes[8] >> 5;
-  if (prefix < 4) {
-    return 0;
-  }
-  if (prefix < 6) {
-    return 2;
-  }
-  return prefix;
+bool tape_uuid_is_valid(tape_uuid uuid) {
+  return (uuid.bytes[6] & 0xf0) == 0x70 && (uuid.bytes[8] & 0xc0) == 0x80;
 }
 
 tape_status tape_uuid_timestamp_ms(tape_uuid uuid, uint64_t *out) {
-  if (!out || !tape_uuid_is_v7(uuid)) {
+  if (!out || !tape_uuid_is_valid(uuid)) {
     return TAPE_INVALID;
   }
   uint64_t ms = 0;

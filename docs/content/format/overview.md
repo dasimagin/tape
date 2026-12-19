@@ -24,7 +24,6 @@ reading or decompressing the `/camera` chunk between them.
 
 Generate one [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#section-5.7) per tape.
 All three files start with the same 16 bytes in RFC byte order.
-Readers also accept matching UUIDv4 headers from older recordings.
 
 | Field | Bits | Value |
 | --- | ---: | --- |
