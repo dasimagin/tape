@@ -63,8 +63,22 @@ tape_status tape_reader_open(tape_bytes meta, tape_bytes index, tape_bytes data,
   return TAPE_OK;
 }
 
-const tape_meta *tape_reader_meta(const tape_reader *r) {
-  return r ? r->meta : nullptr;
+tape_uuid tape_reader_uuid(const tape_reader *r) {
+  return r ? r->meta->uuid : (tape_uuid){};
+}
+
+tape_topic_view tape_reader_topics(const tape_reader *r) {
+  if (!r) {
+    return (tape_topic_view){};
+  }
+  return (tape_topic_view){r->meta->topics, r->meta->topic_count};
+}
+
+tape_type_view tape_reader_types(const tape_reader *r) {
+  if (!r) {
+    return (tape_type_view){};
+  }
+  return (tape_type_view){r->meta->types, r->meta->type_count};
 }
 
 bool tape_reader_finished(const tape_reader *r) {

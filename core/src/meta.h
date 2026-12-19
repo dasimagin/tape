@@ -1,7 +1,30 @@
 #pragma once
 
 #include "core/src/common.h"
-#include <tape/metadata.h>
+#include <tape/meta.h>
+#include <tape/uuid.h>
+
+// A run of complete index entries for one topic. Time bounds are inclusive.
+// For each topic, segments cover a contiguous prefix of its index entries
+// or are absent entirely.
+typedef struct {
+  tape_topic_id topic_id;
+  uint64_t offset;
+  uint64_t length;
+  tape_time_range publish;
+  tape_time_range source;
+} tape_index_segment;
+
+// All arrays and byte ranges are borrowed.
+typedef struct {
+  tape_uuid uuid; // shared recording identifier
+  const tape_type_descriptor *types;
+  size_t type_count;
+  const tape_topic_descriptor *topics;
+  size_t topic_count;
+  const tape_index_segment *index_segments;
+  size_t index_segment_count;
+} tape_meta;
 
 typedef tape_status (*tape_range_fn)(void *context, uint64_t offset,
                                      uint64_t length);

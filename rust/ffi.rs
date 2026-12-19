@@ -57,14 +57,9 @@ pub struct Topic {
 }
 
 #[repr(C)]
-pub struct Meta {
-    pub uuid: Uuid,
-    pub types: *const Type,
-    pub type_count: usize,
-    pub topics: *const Topic,
-    pub topic_count: usize,
-    segments: *const c_void,
-    segment_count: usize,
+pub struct View<T> {
+    pub data: *const T,
+    pub size: usize,
 }
 
 #[repr(C)]
@@ -108,7 +103,9 @@ unsafe extern "C" {
         limit: usize,
         out: *mut Handle,
     ) -> Status;
-    pub fn tape_reader_meta(reader: Handle) -> *const Meta;
+    pub fn tape_reader_uuid(reader: Handle) -> Uuid;
+    pub fn tape_reader_topics(reader: Handle) -> View<Topic>;
+    pub fn tape_reader_types(reader: Handle) -> View<Type>;
     pub fn tape_reader_finished(reader: Handle) -> bool;
     pub fn tape_reader_close(reader: Handle);
     pub fn tape_reader_query(

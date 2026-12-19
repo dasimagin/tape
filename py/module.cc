@@ -145,13 +145,14 @@ struct Reader {
 
     nb::list topics() const {
         nb::list result;
-        auto *m = tape_reader_meta(reader);
-        for (size_t i = 0; i < m->topic_count; ++i) {
-            const auto &topic = m->topics[i];
+        const auto topics = tape_reader_topics(reader);
+        const auto types = tape_reader_types(reader);
+        for (size_t i = 0; i < topics.size; ++i) {
+            const auto &topic = topics.data[i];
             size_t j = 0;
-            while (j < m->type_count && m->types[j].id != topic.type_id) ++j;
-            if (j == m->type_count) throw nb::value_error("Missing message type");
-            const auto &type = m->types[j];
+            while (j < types.size && types.data[j].id != topic.type_id) ++j;
+            if (j == types.size) throw nb::value_error("Missing message type");
+            const auto &type = types.data[j];
             result.append(nb::make_tuple(
                 topic.id, nb::str(topic.name.data, topic.name.size),
                 nb::str(type.name.data, type.name.size), nb::str(type.encoding.data, type.encoding.size),

@@ -302,12 +302,13 @@ func (r *Reader) snapshot() (*snapshot, error) {
 		s.release()
 		return nil, err
 	}
-	m := C.tape_reader_meta(s.ptr)
+	topicView := C.tape_reader_topics(s.ptr)
+	typeView := C.tape_reader_types(s.ptr)
 	types := make(map[C.tape_type_id]C.tape_type_descriptor)
-	for _, d := range unsafe.Slice(m.types, int(m.type_count)) {
+	for _, d := range unsafe.Slice(typeView.data, int(typeView.size)) {
 		types[d.id] = d
 	}
-	for _, t := range unsafe.Slice(m.topics, int(m.topic_count)) {
+	for _, t := range unsafe.Slice(topicView.data, int(topicView.size)) {
 		d, ok := types[t.type_id]
 		if !ok {
 			s.release()

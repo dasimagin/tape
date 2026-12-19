@@ -51,6 +51,10 @@ static void uuid_header(void) {
   tape_uuid other = uuid;
   other.bytes[15] ^= 1;
   header = (tape_bytes){other.bytes, sizeof other.bytes};
+  CHECK(tape_reader_open(header, header, header, 1024, &r) == TAPE_OK);
+  CHECK(tape_reader_topics(r).size == 0);
+  CHECK(tape_reader_types(r).size == 0);
+  tape_reader_close(r);
   CHECK(tape_reader_open(header, header, (tape_bytes){uuid.bytes, 16}, 1024,
                          &r) == TAPE_INVALID);
   stream output = {};
@@ -91,12 +95,23 @@ static void recording(void) {
   CHECK(tape_reader_open(view(meta), view(index), view(data), 1024, &r) ==
         TAPE_OK);
   CHECK(!tape_reader_finished(r));
-  const tape_meta *snapshot = tape_reader_meta(r);
-  CHECK(snapshot->type_count == 1 && snapshot->index_segment_count == 1);
+  const tape_meta *snapshot;
+  CHECK(tape_meta_read_buffer(view(meta), &snapshot) == TAPE_OK);
+  tape_uuid id = tape_reader_uuid(r);
+  CHECK(!memcmp(id.bytes, uuid.bytes, sizeof id.bytes));
+  tape_topic_view topics = tape_reader_topics(r);
+  tape_type_view types = tape_reader_types(r);
+  CHECK(topics.size == 2 && types.size == 1);
+  CHECK(topics.data[0].id == a && topics.data[1].id == b);
+  CHECK(topics.data[0].type_id == types.data[0].id);
+  CHECK(types.data[0].encoding.size == 3 &&
+        !memcmp(types.data[0].encoding.data, "raw", 3));
+  CHECK(snapshot->index_segment_count == 1);
   CHECK(snapshot->index_segments[0].offset == 16 &&
         snapshot->index_segments[0].length == 120);
   CHECK(snapshot->index_segments[0].publish.min == 1 &&
         snapshot->index_segments[0].publish.max == 4);
+  tape_meta_free(snapshot);
   tape_query *q;
   CHECK(tape_reader_query(r, &a, 1, TAPE_SOURCE_TIME, (tape_time_range){6, 7},
                           &q) == TAPE_OK);
@@ -107,6 +122,8 @@ static void recording(void) {
   CHECK(tape_query_next(q, &topic, &msg) == TAPE_OK && msg.publish_ts == 2);
   CHECK(tape_query_next(q, &topic, &msg) == TAPE_EOF);
   tape_query_close(q);
+  CHECK(tape_reader_topics(r).data == topics.data);
+  CHECK(tape_reader_types(r).data == types.data);
   tape_reader_close(r);
   CHECK(tape_writer_write(w, b, (tape_message){0, 0, {}}) == TAPE_OK);
   CHECK(tape_writer_close(w) == TAPE_OK);
@@ -174,7 +191,8 @@ static void segment_coverage(void) {
   tape_reader *r;
   CHECK(tape_reader_open(view(meta), view(index), view(data), 1024, &r) ==
         TAPE_OK);
-  const tape_meta *snapshot = tape_reader_meta(r);
+  const tape_meta *snapshot;
+  CHECK(tape_meta_read_buffer(view(meta), &snapshot) == TAPE_OK);
   CHECK(snapshot->index_segment_count == 3);
   const tape_index_segment *segments = snapshot->index_segments;
   CHECK(segments[0].topic_id == a && segments[0].length == 60);
@@ -187,6 +205,7 @@ static void segment_coverage(void) {
   memcpy(buf, m, descriptors);
   CHECK(tape_meta_append_segment(&segments[0], write_two, &partial) == TAPE_OK);
   CHECK(tape_meta_append_segment(&segments[2], write_two, &partial) == TAPE_OK);
+  tape_meta_free(snapshot);
   tape_reader_close(r);
   CHECK(tape_reader_open(view(partial), view(index), view(data), 1024, &r) ==
         TAPE_OK);

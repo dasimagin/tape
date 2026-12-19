@@ -63,11 +63,12 @@ API tape_reader *open_reader(const uint8_t *meta, size_t m,
                        (tape_bytes){data, 16}, limit, &r) != TAPE_OK) {
     return nullptr;
   }
-  const tape_meta *desc = tape_reader_meta(r);
-  for (size_t j = 0; j < desc->topic_count; ++j) {
-    const tape_topic_descriptor *s = &desc->topics[j];
-    for (size_t k = 0; k < desc->type_count; ++k) {
-      const tape_type_descriptor *t = &desc->types[k];
+  tape_topic_view topics = tape_reader_topics(r);
+  tape_type_view types = tape_reader_types(r);
+  for (size_t j = 0; j < topics.size; ++j) {
+    const tape_topic_descriptor *s = &topics.data[j];
+    for (size_t k = 0; k < types.size; ++k) {
+      const tape_type_descriptor *t = &types.data[k];
       if (s->type_id != t->id) {
         continue;
       }

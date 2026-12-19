@@ -269,12 +269,8 @@ impl Reader {
         })
     }
 
-    fn meta(&self) -> &ffi::Meta {
-        unsafe { &*ffi::tape_reader_meta(self.raw) }
-    }
-
     pub fn uuid(&self) -> [u8; 16] {
-        self.meta().uuid.0
+        unsafe { ffi::tape_reader_uuid(self.raw).0 }
     }
 
     pub fn finished(&self) -> bool {
@@ -282,14 +278,15 @@ impl Reader {
     }
 
     pub fn topics(&self) -> io::Result<Vec<(u32, Topic<'_>)>> {
-        let m = self.meta();
+        let topics = unsafe { ffi::tape_reader_topics(self.raw) };
+        let types = unsafe { ffi::tape_reader_types(self.raw) };
         let invalid = || io::Error::new(io::ErrorKind::InvalidData, "invalid topic descriptor");
-        let mut result = Vec::with_capacity(m.topic_count);
+        let mut result = Vec::with_capacity(topics.size);
         // Both descriptor arrays and their views are owned by this snapshot.
-        for i in 0..m.topic_count {
-            let topic = unsafe { &*m.topics.add(i) };
-            let ty = (0..m.type_count)
-                .map(|j| unsafe { &*m.types.add(j) })
+        for i in 0..topics.size {
+            let topic = unsafe { &*topics.data.add(i) };
+            let ty = (0..types.size)
+                .map(|j| unsafe { &*types.data.add(j) })
                 .find(|t| t.id == topic.type_id)
                 .ok_or_else(invalid)?;
             let name = std::str::from_utf8(unsafe { topic.name.slice() }).map_err(|_| invalid())?;

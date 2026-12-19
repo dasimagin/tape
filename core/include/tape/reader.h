@@ -1,6 +1,7 @@
 #pragma once
 
-#include <tape/metadata.h>
+#include <tape/meta.h>
+#include <tape/uuid.h>
 
 #ifdef __cplusplus
 extern "C" {
@@ -13,7 +14,12 @@ typedef struct tape_reader tape_reader;
                                            tape_bytes data,
                                            size_t max_body_size,
                                            tape_reader **out);
-const tape_meta *tape_reader_meta(const tape_reader *reader);
+tape_uuid tape_reader_uuid(const tape_reader *reader);
+
+// Both views and their contents remain valid until tape_reader_close.
+tape_topic_view tape_reader_topics(const tape_reader *reader);
+tape_type_view tape_reader_types(const tape_reader *reader);
+
 bool tape_reader_finished(const tape_reader *reader);
 void tape_reader_close(tape_reader *reader);
 
