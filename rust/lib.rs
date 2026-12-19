@@ -164,7 +164,17 @@ impl Writer {
                 outputs[0].sink(),
                 outputs[1].sink(),
                 outputs[2].sink(),
-                options,
+                ffi::WriterOptions {
+                    chunk: ffi::BlockLimits {
+                        bytes: options.chunk_bytes,
+                        count: options.chunk_messages,
+                        ..Default::default()
+                    },
+                    segment: ffi::BlockLimits {
+                        count: options.segment_entries,
+                        ..Default::default()
+                    },
+                },
                 &mut raw,
             )
         })?;
@@ -175,18 +185,25 @@ impl Writer {
     }
 
     pub fn add_topic(&mut self, topic: Topic<'_>) -> io::Result<u32> {
-        let ty = ffi::Type {
-            id: 0,
-            name: Bytes::new(topic.message_type.as_bytes()),
-            encoding: Bytes::new(topic.encoding.as_bytes()),
-            schema: Bytes::new(topic.schema),
+        let mut type_id = 0;
+        let status = unsafe {
+            ffi::tape_writer_add_type(
+                self.raw,
+                Bytes::new(topic.message_type.as_bytes()),
+                Bytes::new(topic.encoding.as_bytes()),
+                Bytes::new(topic.schema),
+                &mut type_id,
+            )
         };
+        if status != ffi::ALREADY_EXISTS {
+            check(status)?;
+        }
         let mut id = 0;
         check(unsafe {
             ffi::tape_writer_add_topic(
                 self.raw,
                 Bytes::new(topic.name.as_bytes()),
-                &ty,
+                type_id,
                 topic.compression as u16,
                 &mut id,
             )

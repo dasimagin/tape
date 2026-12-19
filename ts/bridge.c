@@ -24,7 +24,8 @@ API tape_writer *create(size_t bytes, size_t messages, size_t segments) {
   tape_sink meta = {(void *)0, append, nullptr},
             index = {(void *)1, append, nullptr},
             data = {(void *)2, append, nullptr};
-  tape_writer_options opts = {bytes, messages, segments};
+  tape_writer_options opts = {.chunk = {.bytes = bytes, .count = messages},
+                              .segment.count = segments};
   return tape_writer_open(id, meta, index, data, opts, &w) == TAPE_OK ? w
                                                                       : nullptr;
 }
@@ -32,11 +33,17 @@ API tape_writer *create(size_t bytes, size_t messages, size_t segments) {
 API int64_t add(tape_writer *w, const char *name, const char *type,
                 const char *encoding, uint16_t compression,
                 const uint8_t *schema, size_t size) {
-  tape_type_descriptor desc = {
-      0, {type, strlen(type)}, {encoding, strlen(encoding)}, {schema, size}};
+  tape_type_id type_id;
+  tape_status status =
+      tape_writer_add_type(w, (tape_string_view){type, strlen(type)},
+                           (tape_string_view){encoding, strlen(encoding)},
+                           (tape_bytes_view){schema, size}, &type_id);
+  if (status != TAPE_OK && status != TAPE_ALREADY_EXISTS) {
+    return -(int64_t)status;
+  }
   tape_topic_id id;
-  tape_status status = tape_writer_add_topic(
-      w, (tape_string_view){name, strlen(name)}, &desc, compression, &id);
+  status = tape_writer_add_topic(w, (tape_string_view){name, strlen(name)},
+                                 type_id, compression, &id);
   return status == TAPE_OK ? (int64_t)id : -(int64_t)status;
 }
 

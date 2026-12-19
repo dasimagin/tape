@@ -15,6 +15,7 @@ namespace {
 void check(tape_status status) {
     switch (status) {
         case TAPE_OK: return;
+        case TAPE_ALREADY_EXISTS: throw nb::value_error("Type already registered");
         case TAPE_STOP:
         case TAPE_EOF: throw nb::stop_iteration();
         case TAPE_TRUNCATED: throw nb::value_error("Truncated tape");
@@ -70,7 +71,7 @@ struct Writer {
         tape_uuid id;
         check(tape_uuid_generate(&id));
         check(tape_writer_open(id, sink(meta.get()), sink(index.get()), sink(data.get()),
-                               {bytes, messages, segments}, &writer));
+                               {{bytes, messages, 0}, {0, segments, 0}}, &writer));
     }
 
     ~Writer() {
@@ -79,12 +80,13 @@ struct Writer {
 
     uint32_t add(const std::string &name, const std::string &type,
                  const std::string &encoding, uint16_t compression, nb::bytes schema) {
-        const tape_type_descriptor descriptor = {
-            0, {type.data(), type.size()}, {encoding.data(), encoding.size()},
-            {reinterpret_cast<const uint8_t *>(schema.c_str()), schema.size()},
-        };
+        tape_type_id type_id;
+        auto status = tape_writer_add_type(
+            writer, {type.data(), type.size()}, {encoding.data(), encoding.size()},
+            {reinterpret_cast<const uint8_t *>(schema.c_str()), schema.size()}, &type_id);
+        if (status != TAPE_ALREADY_EXISTS) check(status);
         tape_topic_id id;
-        check(tape_writer_add_topic(writer, {name.data(), name.size()}, &descriptor,
+        check(tape_writer_add_topic(writer, {name.data(), name.size()}, type_id,
                                     static_cast<tape_compression>(compression), &id));
         return id;
     }

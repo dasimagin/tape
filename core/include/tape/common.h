@@ -36,6 +36,7 @@ typedef enum {
   TAPE_IO_ERROR,
   TAPE_EOF,
   TAPE_STOP, // valid end-of-recording token in the index
+  TAPE_ALREADY_EXISTS,
 } tape_status;
 
 typedef struct {

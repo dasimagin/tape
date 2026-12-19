@@ -4,6 +4,7 @@ use std::ffi::{c_int, c_void};
 pub type Handle = *mut c_void;
 pub type Status = c_int;
 pub const EOF: Status = 7;
+pub const ALREADY_EXISTS: Status = 9;
 
 #[repr(C)]
 #[derive(Clone, Copy)]
@@ -75,6 +76,20 @@ pub struct Range {
     pub max: u64,
 }
 
+#[repr(C)]
+#[derive(Default)]
+pub struct BlockLimits {
+    pub bytes: usize,
+    pub count: usize,
+    pub duration_ns: u64,
+}
+
+#[repr(C)]
+pub struct WriterOptions {
+    pub chunk: BlockLimits,
+    pub segment: BlockLimits,
+}
+
 unsafe extern "C" {
     pub fn tape_uuid_generate(out: *mut Uuid) -> Status;
     pub fn tape_writer_open(
@@ -82,13 +97,20 @@ unsafe extern "C" {
         meta: Sink,
         index: Sink,
         data: Sink,
-        options: super::WriterOptions,
+        options: WriterOptions,
         out: *mut Handle,
+    ) -> Status;
+    pub fn tape_writer_add_type(
+        writer: Handle,
+        name: Bytes,
+        encoding: Bytes,
+        schema: Bytes,
+        id: *mut u32,
     ) -> Status;
     pub fn tape_writer_add_topic(
         writer: Handle,
         name: Bytes,
-        ty: *const Type,
+        type_id: u32,
         compression: u16,
         id: *mut u32,
     ) -> Status;

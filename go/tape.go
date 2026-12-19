@@ -25,8 +25,12 @@ static FILE *create_file(const char *path) {
 static tape_status add_topic(tape_writer *w, tape_string_view name, tape_string_view type,
                              tape_string_view encoding, uint16_t compression, tape_bytes_view schema,
                              tape_topic_id *id) {
-    tape_type_descriptor desc = {.name = type, .encoding = encoding, .schema = schema};
-    return tape_writer_add_topic(w, name, &desc, compression, id);
+    tape_type_id type_id;
+    tape_status status = tape_writer_add_type(w, type, encoding, schema, &type_id);
+    if (status != TAPE_OK && status != TAPE_ALREADY_EXISTS) {
+        return status;
+    }
+    return tape_writer_add_topic(w, name, type_id, compression, id);
 }
 */
 import "C"
@@ -153,7 +157,10 @@ func Create(path string, options *WriterOptions) (*Writer, error) {
 		}
 		w.files[i] = f
 	}
-	limits := C.tape_writer_options{chunk_bytes: C.size_t(opts.ChunkBytes), chunk_messages: C.size_t(opts.ChunkMessages), segment_entries: C.size_t(opts.SegmentEntries)}
+	limits := C.tape_writer_options{
+		chunk:   C.tape_block_limits{bytes: C.size_t(opts.ChunkBytes), count: C.size_t(opts.ChunkMessages)},
+		segment: C.tape_block_limits{count: C.size_t(opts.SegmentEntries)},
+	}
 	err := check(C.tape_writer_open(id, C.file_sink(w.files[0]), C.file_sink(w.files[1]), C.file_sink(w.files[2]), limits, &w.ptr))
 	if err != nil {
 		w.closeFiles()

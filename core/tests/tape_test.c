@@ -62,7 +62,7 @@ static void uuid_header(void) {
   stream output = {};
   tape_writer *w;
   CHECK(tape_writer_open(v4, sink(&output), sink(&output), sink(&output),
-                         (tape_writer_options){1024, 0, 0},
+                         (tape_writer_options){.chunk.bytes = 1024},
                          &w) == TAPE_INVALID);
 
   tape_uuid a, b;
@@ -72,19 +72,70 @@ static void uuid_header(void) {
   CHECK(memcmp(a.bytes, b.bytes, sizeof a.bytes) != 0);
 }
 
+static tape_type_id add_test_type(tape_writer *w) {
+  tape_type_id type;
+  CHECK(tape_writer_add_type(w, (tape_string_view){"T", 1},
+                             (tape_string_view){}, (tape_bytes_view){},
+                             &type) == TAPE_OK);
+  return type;
+}
+
+static void shared_type(void) {
+  uint8_t m[512], i[128], d[32];
+  stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0},
+         data = {d, sizeof d, 0};
+  tape_writer *w;
+  CHECK(tape_writer_open(uuid, sink(&meta), sink(&index), sink(&data),
+                         (tape_writer_options){.chunk.bytes = 1024},
+                         &w) == TAPE_OK);
+  tape_topic_id topic;
+  CHECK(tape_writer_add_topic(w, (tape_string_view){"a", 1}, 0,
+                              TAPE_COMPRESSION_NONE, &topic) == TAPE_INVALID);
+  uint8_t bytes[] = {1, 0, 2};
+  tape_string_view name = {"robot.Imu", 9};
+  tape_string_view encoding = {"fbs", 3};
+  tape_type_id type, again = UINT32_MAX;
+  CHECK(tape_writer_add_type(w, name, encoding, (tape_bytes_view){bytes, 3},
+                             &type) == TAPE_OK);
+  bytes[0] = 0;
+  const uint8_t original[] = {1, 0, 2};
+  CHECK(tape_writer_add_type(w, name, encoding, (tape_bytes_view){original, 3},
+                             &again) == TAPE_ALREADY_EXISTS);
+  CHECK(again == type);
+  for (char c = 'a'; c <= 'e'; ++c) {
+    CHECK(tape_writer_add_topic(w, (tape_string_view){&c, 1}, type,
+                                TAPE_COMPRESSION_NONE, &topic) == TAPE_OK);
+  }
+  CHECK(tape_writer_close(w) == TAPE_OK);
+  tape_reader *r;
+  CHECK(tape_reader_open(view(meta), view(index), view(data), 1024, &r) ==
+        TAPE_OK);
+  tape_type_view types = tape_reader_types(r);
+  tape_topic_view topics = tape_reader_topics(r);
+  CHECK(types.size == 1 && types.data[0].id == type);
+  CHECK(types.data[0].schema.size == sizeof original &&
+        !memcmp(types.data[0].schema.data, original, sizeof original));
+  CHECK(topics.size == 5);
+  for (size_t j = 0; j < topics.size; ++j) {
+    CHECK(topics.data[j].type_id == type);
+  }
+  tape_reader_close(r);
+}
+
 static void recording(void) {
   uint8_t m[1024], i[512], d[2048];
   stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0},
          data = {d, sizeof d, 0};
   tape_writer *w;
-  tape_writer_options options = {1024, 2, 2};
+  tape_writer_options options = {.chunk = {.bytes = 1024, .count = 2},
+                                 .segment.count = 2};
   CHECK(tape_writer_open(uuid, sink(&meta), sink(&index), sink(&data), options,
                          &w) == TAPE_OK);
   tape_topic_id a, b;
-  tape_type_descriptor type = {.name = {"T", 1}};
-  CHECK(tape_writer_add_topic(w, (tape_string_view){"a", 1}, &type,
+  tape_type_id type = add_test_type(w);
+  CHECK(tape_writer_add_topic(w, (tape_string_view){"a", 1}, type,
                               TAPE_COMPRESSION_LZ4, &a) == TAPE_OK);
-  CHECK(tape_writer_add_topic(w, (tape_string_view){"b", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string_view){"b", 1}, type,
                               TAPE_COMPRESSION_NONE, &b) == TAPE_OK);
   uint8_t byte = 42;
   for (uint64_t t = 4; t; --t) {
@@ -175,13 +226,16 @@ static void segment_coverage(void) {
   stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0},
          data = {d, sizeof d, 0};
   tape_writer *w;
-  CHECK(tape_writer_open(uuid, sink(&meta), sink(&index), sink(&data),
-                         (tape_writer_options){1024, 1, 2}, &w) == TAPE_OK);
-  tape_type_descriptor type = {.name = {"T", 1}};
+  CHECK(tape_writer_open(
+            uuid, sink(&meta), sink(&index), sink(&data),
+            (tape_writer_options){.chunk = {.bytes = 1024, .count = 1},
+                                  .segment.count = 2},
+            &w) == TAPE_OK);
+  tape_type_id type = add_test_type(w);
   tape_topic_id a, b;
-  CHECK(tape_writer_add_topic(w, (tape_string_view){"a", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string_view){"a", 1}, type,
                               TAPE_COMPRESSION_NONE, &a) == TAPE_OK);
-  CHECK(tape_writer_add_topic(w, (tape_string_view){"b", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string_view){"b", 1}, type,
                               TAPE_COMPRESSION_NONE, &b) == TAPE_OK);
   size_t descriptors = meta.pos;
   // Two interrupted runs, a full segment and a tail with an earlier timestamp.
@@ -241,16 +295,91 @@ static void segment_coverage(void) {
   CHECK(tape_writer_close(w) == TAPE_OK);
 }
 
+static void block_limits(void) {
+  uint8_t m[1024], i[512], d[1024];
+  stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0},
+         data = {d, sizeof d, 0};
+  tape_writer *w;
+  CHECK(tape_writer_open(uuid, sink(&meta), sink(&index), sink(&data),
+                         (tape_writer_options){}, &w) == TAPE_INVALID);
+  tape_writer_options options = {
+      .chunk = {.bytes = 1024, .duration_ns = 5},
+      .segment = {.duration_ns = 10},
+  };
+  CHECK(tape_writer_open(uuid, sink(&meta), sink(&index), sink(&data), options,
+                         &w) == TAPE_OK);
+  tape_type_id type = add_test_type(w);
+  tape_topic_id id;
+  CHECK(tape_writer_add_topic(w, (tape_string_view){"t", 1}, type,
+                              TAPE_COMPRESSION_NONE, &id) == TAPE_OK);
+  const uint64_t times[] = {10, 5, 12, 15, 1, 2, UINT64_MAX};
+  const size_t chunks[] = {0, 1, 1, 1, 2, 2, 3};
+  for (size_t j = 0; j < sizeof times / sizeof times[0]; ++j) {
+    tape_message msg = {times[j], j % 2 ? UINT64_MAX : 0, {}};
+    CHECK(tape_writer_write(w, id, msg) == TAPE_OK);
+    CHECK(index.pos == 16 + chunks[j] * TAPE_INDEX_ENTRY_SIZE);
+  }
+  CHECK(tape_writer_close(w) == TAPE_OK);
+  const tape_meta *snapshot;
+  CHECK(tape_meta_read_buffer(view(meta), &snapshot) == TAPE_OK);
+  CHECK(snapshot->index_segment_count == 3);
+  const tape_index_segment *segments = snapshot->index_segments;
+  CHECK(segments[0].length == 2 * TAPE_INDEX_ENTRY_SIZE);
+  CHECK(segments[0].publish.min == 5 && segments[0].publish.max == 15);
+  CHECK(segments[0].source.min == 0 && segments[0].source.max == UINT64_MAX);
+  CHECK(segments[1].publish.min == 1 && segments[1].publish.max == 2);
+  CHECK(segments[2].publish.min == UINT64_MAX);
+  tape_meta_free(snapshot);
+}
+
+static void segment_limits(void) {
+  const tape_block_limits limits[] = {
+      {},
+      {.bytes = 1},
+      {.bytes = 125},
+      {.bytes = 180, .count = 1},
+      {.duration_ns = 1},
+  };
+  const size_t expected[] = {0, 3, 2, 3, 3};
+  for (size_t j = 0; j < sizeof limits / sizeof limits[0]; ++j) {
+    uint8_t m[512], i[256], d[512];
+    stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0},
+           data = {d, sizeof d, 0};
+    tape_writer_options options = {.chunk.bytes = 48, .segment = limits[j]};
+    tape_writer *w;
+    CHECK(tape_writer_open(uuid, sink(&meta), sink(&index), sink(&data),
+                           options, &w) == TAPE_OK);
+    tape_type_id type = add_test_type(w);
+    tape_topic_id id;
+    CHECK(tape_writer_add_topic(w, (tape_string_view){"t", 1}, type,
+                                TAPE_COMPRESSION_NONE, &id) == TAPE_OK);
+    for (uint64_t t = 0; t < 6; t += 2) {
+      CHECK(tape_writer_write(w, id, (tape_message){t, 0, {}}) == TAPE_OK);
+    }
+    uint8_t payload[32] = {};
+    tape_message large = {9, 0, {payload, sizeof payload}};
+    CHECK(tape_writer_write(w, id, large) == TAPE_OK);
+    CHECK(index.pos == 16 + 3 * TAPE_INDEX_ENTRY_SIZE);
+    CHECK(tape_writer_close(w) == TAPE_OK);
+    const tape_meta *snapshot;
+    CHECK(tape_meta_read_buffer(view(meta), &snapshot) == TAPE_OK);
+    CHECK(snapshot->index_segment_count == expected[j]);
+    tape_meta_free(snapshot);
+  }
+}
+
 static void interrupted(void) {
   uint8_t m[256], i[256], d[32];
   stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0},
          data = {d, sizeof d, 0};
   tape_writer *w;
-  CHECK(tape_writer_open(uuid, sink(&meta), sink(&index), sink(&data),
-                         (tape_writer_options){1024, 0, 1}, &w) == TAPE_OK);
-  tape_type_descriptor type = {.name = {"T", 1}};
+  CHECK(tape_writer_open(
+            uuid, sink(&meta), sink(&index), sink(&data),
+            (tape_writer_options){.chunk.bytes = 1024, .segment.count = 1},
+            &w) == TAPE_OK);
+  tape_type_id type = add_test_type(w);
   tape_topic_id id;
-  CHECK(tape_writer_add_topic(w, (tape_string_view){"t", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string_view){"t", 1}, type,
                               TAPE_COMPRESSION_NONE, &id) == TAPE_OK);
   CHECK(tape_writer_write(w, id, (tape_message){}) == TAPE_OK);
   CHECK(tape_writer_close(w) == TAPE_IO_ERROR);
@@ -290,8 +419,11 @@ static void stop_token(void) {
 
 int main(void) {
   uuid_header();
+  shared_type();
   recording();
   segment_coverage();
+  block_limits();
+  segment_limits();
   interrupted();
   stop_token();
   return 0;
