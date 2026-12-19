@@ -1,18 +1,23 @@
 genrule(
-    name = "imu",
-    srcs = ["imu.mts", "//ts:tape"],
+    name = "examples",
+    srcs = ["writer.mts", "reader.mts", "files.mjs", "//ts:tape"],
     outs = [
-        "imu.mjs",
-        "native.mjs",
-        "native.wasm",
-        "tape.mjs",
+        "dist/writer.mjs",
+        "dist/reader.mjs",
+        "dist/files.mjs",
+        "dist/native.mjs",
+        "dist/native.wasm",
+        "dist/tape.mjs",
     ],
     tools = ["@nodejs//:node_bin", "@typescript//:bin/tsc", "@typescript//:lib"],
     cmd = """
-        cp $(SRCS) $(@D)/
+        mkdir -p $(@D)/src
+        cp $(SRCS) $(@D)/src/
+        cp $(@D)/src/tape.mjs $(@D)/src/native.* $(@D)/dist/
         $(execpath @nodejs//:node_bin) $(execpath @typescript//:bin/tsc) \
-            --strict --target es2022 --module nodenext $(@D)/imu.mts
+            --strict --allowJs --noEmitOnError --target es2022 --module nodenext \
+            --outDir $(@D)/dist $(@D)/src/writer.mts $(@D)/src/reader.mts
     """,
 )
 
-exports_files(["imu.mts"], visibility = ["//docs:__pkg__"])
+exports_files(["writer.mts", "reader.mts", "files.mjs"], visibility = ["//docs:__pkg__"])

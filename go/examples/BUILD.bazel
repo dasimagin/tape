@@ -1,9 +1,15 @@
 load("@rules_go//go:def.bzl", "go_binary")
 
 go_binary(
-    name = "imu",
-    srcs = ["imu.go"],
+    name = "writer",
+    srcs = ["writer/writer.go"],
     deps = ["//go:tape"],
 )
 
-exports_files(["imu.go"], visibility = ["//docs:__pkg__"])
+go_binary(
+    name = "reader",
+    srcs = ["reader/reader.go"],
+    deps = ["//go:tape"],
+)
+
+exports_files(["writer/writer.go", "reader/reader.go"], visibility = ["//docs:__pkg__"])

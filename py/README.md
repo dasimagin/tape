@@ -2,12 +2,15 @@
 
 ## How to
 
-The [example](examples/imu.py) writes one message to `/imu` and reads it back
-from a new recording. Run these commands from the Tape repository root.
+The [writer](examples/writer.py) records one message on `/imu`.
+The [reader](examples/reader.py) reads it back.
+Run these commands from the Tape repository root.
 
 ```sh
-bazel build //py:tape //py/examples:imu
-bazel run //py/examples:imu -- "$(mktemp -d)/recording"
+bazel build //py:tape //py/examples:writer //py/examples:reader
+recording="$(mktemp -d)/recording"
+bazel run //py/examples:writer -- "$recording"
+bazel run //py/examples:reader -- "$recording"
 ```
 
 ### Use with Bazel

@@ -2,12 +2,15 @@
 
 ## How to
 
-The [example](examples/imu.mts) writes one message to `/imu` and reads it back
-in memory using Node.js. Run these commands from the Tape repository root.
+The [writer](examples/writer.mts) records one message on `/imu`.
+The [reader](examples/reader.mts) reads it back.
+Run these commands from the Tape repository root.
 
 ```sh
-bazel build //ts:tape //ts/examples:imu
-node bazel-bin/ts/examples/imu.mjs
+bazel build //ts:tape //ts/examples:examples
+recording="$(mktemp -d)/recording"
+node bazel-bin/ts/examples/dist/writer.mjs "$recording"
+node bazel-bin/ts/examples/dist/reader.mjs "$recording"
 ```
 
 ### Use with Bazel

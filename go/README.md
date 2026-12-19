@@ -2,12 +2,15 @@
 
 ## How to
 
-The [example](examples/imu.go) writes one message to `/imu` and reads it back
-from a new recording. Run these commands from the Tape repository root.
+The [writer](examples/writer/writer.go) records one message on `/imu`.
+The [reader](examples/reader/reader.go) reads it back.
+Run these commands from the Tape repository root.
 
 ```sh
-bazel build //go:tape //go/examples:imu
-bazel run //go/examples:imu -- "$(mktemp -d)/recording"
+bazel build //go:tape //go/examples:writer //go/examples:reader
+recording="$(mktemp -d)/recording"
+bazel run //go/examples:writer -- "$recording"
+bazel run //go/examples:reader -- "$recording"
 ```
 
 ### Use with Bazel

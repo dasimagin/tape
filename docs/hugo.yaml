@@ -40,7 +40,13 @@ module:
       target: assets
     - source: ../py/examples
       target: assets/examples
-    - source: ../go/examples
+    - source: ../core/examples
+      target: assets/examples
+    - source: ../cpp/examples
+      target: assets/examples
+    - source: ../go/examples/writer
+      target: assets/examples
+    - source: ../go/examples/reader
       target: assets/examples
     - source: ../rust/examples
       target: assets/examples

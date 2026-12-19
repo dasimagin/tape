@@ -2,12 +2,15 @@
 
 ## How to
 
-The [example](examples/imu.rs) writes one message to `/imu` and reads it back
-from a new recording. Run these commands from the Tape repository root.
+The [writer](examples/writer.rs) records one message on `/imu`.
+The [reader](examples/reader.rs) reads it back.
+Run these commands from the Tape repository root.
 
 ```sh
-bazel build //rust:tape //rust/examples:imu
-bazel run //rust/examples:imu -- "$(mktemp -d)/recording"
+bazel build //rust:tape //rust/examples:writer //rust/examples:reader
+recording="$(mktemp -d)/recording"
+bazel run //rust/examples:writer -- "$recording"
+bazel run //rust/examples:reader -- "$recording"
 ```
 
 ### Use with Bazel

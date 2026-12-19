@@ -1,10 +1,17 @@
 load("@rules_rust//rust:defs.bzl", "rust_binary")
 
 rust_binary(
-    name = "imu",
-    srcs = ["imu.rs"],
+    name = "writer",
+    srcs = ["writer.rs"],
     edition = "2024",
     deps = ["//rust:tape"],
 )
 
-exports_files(["imu.rs"], visibility = ["//docs:__pkg__"])
+rust_binary(
+    name = "reader",
+    srcs = ["reader.rs"],
+    edition = "2024",
+    deps = ["//rust:tape"],
+)
+
+exports_files(["writer.rs", "reader.rs"], visibility = ["//docs:__pkg__"])

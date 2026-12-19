@@ -203,6 +203,58 @@ body:has(.tape-landing) .hextra-nav-container nav > a:has(> img) {
   color: light-dark(#374151, #dbe6f2);
 }
 
+.tape-example {
+  --rule: light-dark(#dfe5eb, #343e4b);
+  margin-block: 1.5rem;
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: .75rem;
+  background: light-dark(#f9fafc, #161b22);
+}
+.tape-example .hextra-code-filename {
+  position: static;
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: .5rem 3rem .5rem 1rem;
+  border-bottom: 1px solid var(--rule);
+  background: light-dark(#eef2f6, #202731);
+  font: 500 .8125rem/1.5 ui-monospace, monospace;
+}
+.tape-example .hextra-code-filename a {
+  color: light-dark(#33465b, #d3dfed);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  text-decoration: none;
+}
+.tape-example .hextra-code-filename a:is(:hover, :focus-visible) {
+  color: light-dark(#0075b3, #65caff);
+}
+.tape-example .hextra-code-copy-btn-container {
+  top: 0;
+  margin: .4375rem .75rem;
+  opacity: 1;
+}
+.tape-example .chroma .lntable {
+  border-radius: 0;
+}
+.tape-example .hextra-code-block .lntable pre {
+  padding-block: 1rem;
+  background: transparent;
+  tab-size: 4;
+}
+.tape-example .lntd:first-child {
+  border-right: 1px solid var(--rule);
+}
+.tape-example .lntd:last-child pre {
+  padding-inline: 1rem;
+}
+.tape-example .chroma .lnt {
+  padding-inline: .875rem;
+  color: light-dark(#64748b, #95a5b8);
+  user-select: none;
+}
+
 .tape-layout {
   container-type: inline-size;
   margin-block: 1.625rem;

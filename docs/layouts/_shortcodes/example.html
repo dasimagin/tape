@@ -1,6 +1,11 @@
-{{- $path := printf "examples/%s" (.Get 0) -}}
-{{- with resources.Get $path -}}
-  {{- highlight .Content ($.Get 1) "" -}}
+{{- $path := .Get 0 -}}
+{{- $repo := "https://github.com/dasimagin/tape/blob/master/" -}}
+{{- with resources.Get (path.Join "examples" (path.Base $path)) -}}
+  {{- $options := printf "{linenos=table filename=%q base_url=%q}" $path $repo -}}
+  {{- $code := printf "```%s %s\n%s\n```" ($.Get 1) $options (strings.TrimSuffix "\n" .Content) -}}
+  <div class="tape-example">
+    {{- $.Page.RenderString (dict "display" "block") $code -}}
+  </div>
 {{- else -}}
   {{- errorf "Missing SDK example %s" $path -}}
 {{- end -}}

@@ -6,8 +6,16 @@ weight: 4
 Write one message to `/imu` and read it back from a new recording.
 
 ```sh
-bazel build //go/examples:imu
-bazel run //go/examples:imu -- "$(mktemp -d)/recording"
+bazel build //go/examples:writer //go/examples:reader
+recording="$(mktemp -d)/recording"
+bazel run //go/examples:writer -- "$recording"
+bazel run //go/examples:reader -- "$recording"
 ```
 
-{{< example "imu.go" "go" >}}
+## Writer
+
+{{< example "go/examples/writer/writer.go" "go" >}}
+
+## Reader
+
+{{< example "go/examples/reader/reader.go" "go" >}}

@@ -1,0 +1,10 @@
+load("@rules_cc//cc:cc_binary.bzl", "cc_binary")
+
+cc_binary(
+    name = "writer",
+    srcs = ["writer.c"],
+    conlyopts = ["-std=c23"],
+    deps = ["//core:tape"],
+)
+
+exports_files(["writer.c"], visibility = ["//docs:__pkg__"])
