@@ -18,3 +18,5 @@
 - For short, single-sentence comments after code on the same line, start
   with a lowercase letter and omit the final period. Standalone documentation
   comments (`//` or `/* ... */`) may use normal capitalization and punctuation.
+- Prefer wrapping comments at sentence boundaries. If only a few words of
+  the next sentence fit, move the whole sentence to the next line.
