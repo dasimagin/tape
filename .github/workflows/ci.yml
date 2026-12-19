@@ -109,6 +109,8 @@ jobs:
           repository-cache: true
           disk-cache: true
       - run: bazel test //...
+      - name: C core (asserts, ASan and UBSan)
+        run: bazel test --config=asserts --config=asan --config=ubsan //core/...
 
   docs:
     name: Docs

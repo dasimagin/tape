@@ -24,6 +24,14 @@ bazel build //core:tape
 bazel test //core/...
 ```
 
+Use `--config=asserts` to enable C assertions, even in optimized builds.
+Use `--config=asan` for AddressSanitizer and `--config=ubsan` for
+UndefinedBehaviorSanitizer. These flags can be combined.
+
+```sh
+bazel test --config=asserts --config=asan --config=ubsan //core/...
+```
+
 ### Use Tape from another Bazel project
 
 Clone Tape next to your project and add the following to your root

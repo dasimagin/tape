@@ -1,3 +1,18 @@
 build --incompatible_default_to_explicit_init_py
 test --build_tests_only
 test --test_output=errors
+
+test:asserts --conlyopt=-UNDEBUG
+
+test:asan --copt=-fsanitize=address
+test:asan --linkopt=-fsanitize=address
+test:asan --copt=-fno-omit-frame-pointer
+test:asan --copt=-g
+test:asan --strip=never
+
+test:ubsan --copt=-fsanitize=undefined
+test:ubsan --linkopt=-fsanitize=undefined
+test:ubsan --copt=-fno-sanitize-recover=undefined
+test:ubsan --copt=-fno-omit-frame-pointer
+test:ubsan --copt=-g
+test:ubsan --strip=never
