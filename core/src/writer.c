@@ -83,7 +83,7 @@ tape_status tape_writer_open(tape_uuid uuid, tape_sink meta, tape_sink index,
   return status;
 }
 
-static bool same_name(tape_string_view a, tape_string_view b) {
+static bool same_name(tape_string a, tape_string b) {
   return a.size == b.size && !memcmp(a.data, b.data, a.size);
 }
 
@@ -127,7 +127,7 @@ static tape_status register_type(tape_writer *w,
                                w->meta_sink.context);
 }
 
-tape_status tape_writer_add_topic(tape_writer *w, tape_string_view name,
+tape_status tape_writer_add_topic(tape_writer *w, tape_string name,
                                   const tape_type_descriptor *type,
                                   tape_compression compression,
                                   tape_topic_id *id) {

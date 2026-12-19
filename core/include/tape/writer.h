@@ -25,7 +25,7 @@ typedef struct {
 // Names, schemas and messages are copied before returning. Input ids are
 // ignored.
 [[nodiscard]] tape_status
-tape_writer_add_topic(tape_writer *writer, tape_string_view name,
+tape_writer_add_topic(tape_writer *writer, tape_string name,
                       const tape_type_descriptor *type,
                       tape_compression compression, tape_topic_id *id);
 [[nodiscard]] tape_status tape_writer_write(tape_writer *writer,

@@ -6,7 +6,7 @@
 typedef struct {
   const char *data;
   size_t size; // UTF-8 byte count, no NUL terminator required.
-} tape_string_view;
+} tape_string;
 
 typedef struct {
   const uint8_t *data;

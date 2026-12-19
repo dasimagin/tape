@@ -13,7 +13,7 @@ typedef enum : uint16_t {
 
 typedef struct {
   tape_type_id id;
-  tape_string_view name;
+  tape_string name;
   tape_encoding encoding;
   tape_bytes schema; // Empty if omitted.
 } tape_type_descriptor;
@@ -26,7 +26,7 @@ typedef enum : uint16_t {
 
 typedef struct {
   tape_topic_id id;
-  tape_string_view name;
+  tape_string name;
   tape_type_id type_id;
   tape_compression compression; // Fixed for every chunk of this topic.
 } tape_topic_descriptor;

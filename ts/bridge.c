@@ -36,7 +36,7 @@ API int64_t add(tape_writer *w, const char *name, const char *type,
       0, {type, strlen(type)}, encoding, {schema, size}};
   tape_topic_id id;
   tape_status status = tape_writer_add_topic(
-      w, (tape_string_view){name, strlen(name)}, &desc, compression, &id);
+      w, (tape_string){name, strlen(name)}, &desc, compression, &id);
   return status == TAPE_OK ? (int64_t)id : -(int64_t)status;
 }
 

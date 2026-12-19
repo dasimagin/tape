@@ -22,7 +22,7 @@ static FILE *create_file(const char *path) {
     return fopen(path, "wbx");
 }
 
-static tape_status add_topic(tape_writer *w, tape_string_view name, tape_string_view type,
+static tape_status add_topic(tape_writer *w, tape_string name, tape_string type,
                              uint16_t encoding, uint16_t compression, tape_bytes schema,
                              tape_topic_id *id) {
     tape_type_descriptor desc = {.name = type, .encoding = encoding, .schema = schema};
@@ -121,11 +121,11 @@ func copyBytes(b C.tape_bytes) []byte {
 	return slices.Clone(unsafe.Slice((*byte)(unsafe.Pointer(b.data)), int(b.size)))
 }
 
-func nameView(name string) C.tape_string_view {
-	return C.tape_string_view{data: (*C.char)(unsafe.Pointer(unsafe.StringData(name))), size: C.size_t(len(name))}
+func nameView(name string) C.tape_string {
+	return C.tape_string{data: (*C.char)(unsafe.Pointer(unsafe.StringData(name))), size: C.size_t(len(name))}
 }
 
-func nameString(s C.tape_string_view) string {
+func nameString(s C.tape_string) string {
 	return string(unsafe.Slice((*byte)(unsafe.Pointer(s.data)), int(s.size)))
 }
 

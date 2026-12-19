@@ -76,9 +76,9 @@ static void recording(void) {
                          &w) == TAPE_OK);
   tape_topic_id a, b;
   tape_type_descriptor type = {.name = {"T", 1}};
-  CHECK(tape_writer_add_topic(w, (tape_string_view){"a", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string){"a", 1}, &type,
                               TAPE_COMPRESSION_LZ4, &a) == TAPE_OK);
-  CHECK(tape_writer_add_topic(w, (tape_string_view){"b", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string){"b", 1}, &type,
                               TAPE_COMPRESSION_NONE, &b) == TAPE_OK);
   uint8_t byte = 42;
   for (uint64_t t = 4; t; --t) {
@@ -160,9 +160,9 @@ static void segment_coverage(void) {
                          (tape_writer_options){1024, 1, 2}, &w) == TAPE_OK);
   tape_type_descriptor type = {.name = {"T", 1}};
   tape_topic_id a, b;
-  CHECK(tape_writer_add_topic(w, (tape_string_view){"a", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string){"a", 1}, &type,
                               TAPE_COMPRESSION_NONE, &a) == TAPE_OK);
-  CHECK(tape_writer_add_topic(w, (tape_string_view){"b", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string){"b", 1}, &type,
                               TAPE_COMPRESSION_NONE, &b) == TAPE_OK);
   size_t descriptors = meta.pos;
   // Two interrupted runs, a full segment and a tail with an earlier timestamp.
@@ -229,7 +229,7 @@ static void interrupted(void) {
                          (tape_writer_options){1024, 0, 1}, &w) == TAPE_OK);
   tape_type_descriptor type = {.name = {"T", 1}};
   tape_topic_id id;
-  CHECK(tape_writer_add_topic(w, (tape_string_view){"t", 1}, &type,
+  CHECK(tape_writer_add_topic(w, (tape_string){"t", 1}, &type,
                               TAPE_COMPRESSION_NONE, &id) == TAPE_OK);
   CHECK(tape_writer_write(w, id, (tape_message){}) == TAPE_OK);
   CHECK(tape_writer_close(w) == TAPE_IO_ERROR);

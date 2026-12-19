@@ -16,7 +16,7 @@ static void same_bytes(tape_bytes a, tape_bytes b) {
   }
 }
 
-static void same_string(tape_string_view a, tape_string_view b) {
+static void same_string(tape_string a, tape_string b) {
   CHECK(a.size == b.size);
   CHECK(memcmp(a.data, b.data, a.size) == 0);
 }
@@ -168,7 +168,7 @@ static void wire_format(void) {
   CHECK(meta->topic_count == 1 && meta->topics[0].id == 7);
   CHECK(meta->topics[0].type_id == 5);
   CHECK(meta->topics[0].compression == TAPE_COMPRESSION_ZSTD);
-  same_string((tape_string_view){"/imu", 4}, meta->topics[0].name);
+  same_string((tape_string){"/imu", 4}, meta->topics[0].name);
   uint8_t encoded[sizeof bytes];
   size_t written;
   CHECK(tape_meta_write_buffer(meta, encoded, sizeof encoded, &written) ==
@@ -256,7 +256,7 @@ static void append_errors(void) {
   CHECK(tape_meta_append_type(&type, write_two, &s) == TAPE_INVALID);
   CHECK(tape_meta_append_topic(&topic, write_two, &s) == TAPE_INVALID);
   type.schema = (tape_bytes){bytes, UINT32_MAX};
-  topic.name = (tape_string_view){"/imu", UINT32_MAX};
+  topic.name = (tape_string){"/imu", UINT32_MAX};
   CHECK(tape_meta_append_type(&type, write_two, &s) == TAPE_OVERFLOW);
   CHECK(tape_meta_append_topic(&topic, write_two, &s) == TAPE_OVERFLOW);
   CHECK(s.pos == 0);
