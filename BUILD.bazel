@@ -1,34 +1,9 @@
-load("@bazel_skylib//rules:native_binary.bzl", "native_binary", "native_test")
+load("@rules_python//python:py_binary.bzl", "py_binary")
 
-filegroup(
-    name = "style_sources",
-    srcs = ["//core:style_sources", "//ts:bridge.c"],
-)
-
-native_binary(
+py_binary(
     name = "format",
-    src = "tools/format.sh",
-    args = [
-        "$(rootpath @llvm_toolchain//:clang-format)",
-        "$(rootpaths :style_sources)",
-    ],
-    data = [":style_sources", "@llvm_toolchain//:clang-format"],
-)
-
-native_test(
-    name = "clang_format_test",
-    size = "small",
-    src = "@llvm_toolchain//:clang-format",
-    args = [
-        "--dry-run",
-        "--Werror",
-        "--style=file:$(rootpath :.clang-format)",
-        "$(rootpaths :style_sources)",
-    ],
-    data = [".clang-format", ":style_sources"],
-)
-
-test_suite(
-    name = "lint",
-    tests = [":clang_format_test"],
+    srcs = ["tools/format.py"],
+    main = "tools/format.py",
+    args = ["$(rootpath @llvm_toolchain//:clang-format)"],
+    data = ["@llvm_toolchain//:clang-format"],
 )

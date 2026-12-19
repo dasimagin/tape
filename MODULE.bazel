@@ -1,6 +1,5 @@
 module(name = "tape")
 
-bazel_dep(name = "bazel_skylib", version = "1.9.2")
 bazel_dep(name = "emsdk", version = "6.0.11")
 bazel_dep(name = "llvm_lite", dev_dependency = True)
 bazel_dep(name = "lz4", version = "1.10.0.bcr.2")
@@ -59,8 +58,8 @@ use_repo(hugo, "dart_sass", "hugo")
 
 http_archive = use_repo_rule("@bazel_tools//tools/build_defs/repo:http.bzl", "http_archive")
 http_archive(
-    dev_dependency = True,
     name = "hextra",
+    dev_dependency = True,
     url = "https://github.com/imfing/hextra/archive/refs/tags/v0.13.0.tar.gz",
     strip_prefix = "hextra-0.13.0",
     sha256 = "603dc5576aa1af84531e303ff376b0bff2213ee0391727a514e0d3bdd26ad006",

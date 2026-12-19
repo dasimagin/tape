@@ -9,7 +9,8 @@
 - Keep commits small and self-contained. Each commit should make one coherent
   change and leave the project in a state that builds and passes all tests.
 - After editing C sources or headers, run `bazel run //:format` to format
-  them and `bazel test //:lint` to verify formatting before committing.
+  them and `bazel run //:format -- --dry-run` to verify formatting before
+  committing.
 - Keep Tape flexible while prioritizing high read and write throughput and
   low seek latency.
 - Use English and ASCII characters only in code, comments, documentation,

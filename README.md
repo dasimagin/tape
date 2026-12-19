@@ -37,20 +37,21 @@ local_path_override(module_name = "tape", path = "../tape")
 See the SDK examples for [Python](py/README.md), [Go](go/README.md),
 [Rust](rust/README.md) and [TypeScript](ts/README.md).
 
-### Format and lint
+### Format
 
-Format the C core, its tests and the WebAssembly bridge in place.
+Format C sources and headers in place.
 
 ```sh
 bazel run //:format
 ```
 
-Run all lint checks with `//:lint` or just the C formatting check with
-`//:clang_format_test`. Both commands leave files unchanged.
+Use `--diff` for files changed since `HEAD`, including staged and untracked
+files. Use `--dry-run` to check formatting without editing files.
 
 ```sh
-bazel test //:lint
-bazel test //:clang_format_test
+bazel run //:format -- --diff
+bazel run //:format -- --dry-run
+bazel run //:format -- --diff --dry-run
 ```
 
 ### Build and test everything
