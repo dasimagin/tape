@@ -202,21 +202,21 @@ static void wire_format(void) {
   CHECK(tape_meta_read_buffer_prefix((tape_bytes){bytes, 5}, &meta) ==
         TAPE_TRUNCATED);
   CHECK(!meta);
-  bytes[45] = 9; // Missing type.
+  bytes[45] = 9; // missing type
   CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) ==
         TAPE_INVALID);
   bytes[45] = 5;
-  bytes[50] = 1; // Unknown compression with a valid low byte.
+  bytes[50] = 1; // unknown compression with a valid low byte
   CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) ==
         TAPE_INVALID);
   stream invalid = {.data = bytes, .size = sizeof bytes};
   CHECK(tape_meta_read_stream(read_one, &invalid, &meta) == TAPE_INVALID);
   bytes[50] = 0;
-  bytes[51] = 0xff; // Name extends past the record.
+  bytes[51] = 0xff; // name extends past the record
   CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) ==
         TAPE_INVALID);
   bytes[51] = 4;
-  bytes[32] = 0xff; // Schema extends past the record.
+  bytes[32] = 0xff; // schema extends past the record
   CHECK(tape_meta_read_buffer((tape_bytes){bytes, sizeof bytes}, &meta) ==
         TAPE_INVALID);
 }

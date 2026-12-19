@@ -11,7 +11,7 @@ typedef struct block {
 } block;
 
 typedef struct {
-  tape_meta view; // First member, returned to the caller.
+  tape_meta view; // first member, returned to the caller
   block *blocks;
   tape_type_descriptor *types;
   tape_topic_descriptor *topics;

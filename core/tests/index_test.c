@@ -160,7 +160,7 @@ static void interrupted_write(void) {
     check_tail(bytes, n, payload / 60, payload % 60 ? TAPE_TRUNCATED : TAPE_EOF,
                TAPE_EOF);
   }
-  memset(bytes + 136 + 12, 0, 8); // Zero chunk length.
+  memset(bytes + 136 + 12, 0, 8); // zero chunk length
   check_tail(bytes, size, 2, TAPE_INVALID, TAPE_INVALID);
   CHECK(tape_index_encode_entry(chunks, bytes + 76, 60) == TAPE_OK);
   check_tail(bytes, size, 1, TAPE_INVALID, TAPE_INVALID);

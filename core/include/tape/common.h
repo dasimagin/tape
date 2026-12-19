@@ -5,7 +5,7 @@
 
 typedef struct {
   const char *data;
-  size_t size; // UTF-8 byte count, no NUL terminator required.
+  size_t size; // byte count in UTF-8, no NUL terminator required
 } tape_string;
 
 typedef struct {
@@ -15,6 +15,7 @@ typedef struct {
 
 typedef uint32_t tape_topic_id;
 
+// Both bounds are inclusive.
 typedef struct {
   uint64_t min;
   uint64_t max;
@@ -34,7 +35,7 @@ typedef enum {
   TAPE_NO_MEMORY,
   TAPE_IO_ERROR,
   TAPE_EOF,
-  TAPE_STOP, // Valid end-of-recording token in the index.
+  TAPE_STOP, // valid end-of-recording token in the index
 } tape_status;
 
 typedef struct {

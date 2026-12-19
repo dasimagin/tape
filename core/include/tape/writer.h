@@ -12,8 +12,8 @@ typedef struct tape_writer tape_writer;
 
 typedef struct {
   size_t chunk_bytes;
-  size_t chunk_messages;  // Zero disables the message count limit.
-  size_t segment_entries; // Zero disables index segments.
+  size_t chunk_messages;  // zero disables the message count limit
+  size_t segment_entries; // zero disables index segments
 } tape_writer_options;
 
 // Supply one UUIDv7 per recording.

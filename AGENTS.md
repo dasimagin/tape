@@ -15,3 +15,6 @@
   low seek latency.
 - Use English and ASCII characters only in code, comments, documentation,
   and commit messages.
+- For short, single-sentence comments after code on the same line, start
+  with a lowercase letter and omit the final period. Standalone documentation
+  comments (`//` or `/* ... */`) may use normal capitalization and punctuation.
