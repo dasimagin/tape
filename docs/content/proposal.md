@@ -16,36 +16,36 @@ supporting tools.
 
 ## Requirements
 
-1. {{< requirement "Topic model" >}} Store messages grouped by topic. Each topic
-   has a single message type.
-2. {{< requirement "Multiple timelines" >}} Tape is a time-based container with
-   two fixed timelines:
-   1. `publish_ts` &mdash; message publication time (primary timeline).
-   2. `source_ts` &mdash; data generation time at the source.
-   3. Fast access to tape start and end times on either timeline.
-3. {{< requirement "Serialization" >}} Remain agnostic to the message serialization format.[^columnar]
-4. {{< requirement "Schema" >}} Allow writers to embed message schemas
-   for self-contained recordings.
-5. {{< requirement "Metadata discovery" >}} Quick access to topics, schemas, and
-   per-topic time ranges without scanning the entire tape.
-6. {{< requirement "Random access" >}} Low-latency random access by topic and time
-   for local files and cloud storage.
-7. {{< requirement "Streaming" >}} Tape supports sequential processing of both
-   complete and in-progress recordings:
-   1. Sequential reads and writes without seeking or knowing the final recording size.
-   2. Incremental message decoding while recording.
-   3. Memory usage independent of recording duration.
-   4. Explicit end-of-stream signal.
-   5. All committed data remain readable after a writer crash without recovery
-      or index rebuilding.
-8. {{< requirement "Per-topic compression" >}} Lossless compression at the container
-   level by topic (zstd or lz4), regardless of message format.
-9. {{< requirement "SDK bindings" >}} The core library can be easily wrapped for
-   C++, Python and TypeScript.
-10. {{< requirement "Support" >}} Minimal dependencies and support for multiple
-    operating systems. Recordings can be read directly in browsers.
-11. {{< requirement "Extensibility" >}} Allow new record kinds in `meta` and
-    `index` without changing existing record layouts.
+- [ ] {{< requirement "Topic model" >}} Store messages grouped by topic. Each topic
+  has a single message type.
+- [ ] {{< requirement "Multiple timelines" >}} Tape is a time-based container with
+  two fixed timelines:
+  - [ ] `publish_ts` &mdash; message publication time (primary timeline).
+  - [ ] `source_ts` &mdash; data generation time at the source.
+  - [ ] Fast access to tape start and end times on either timeline.
+- [ ] {{< requirement "Serialization" >}} Remain agnostic to the message serialization format.[^columnar]
+- [ ] {{< requirement "Schema" >}} Allow writers to embed message schemas
+  for self-contained recordings.
+- [ ] {{< requirement "Metadata discovery" >}} Quick access to topics, schemas, and
+  per-topic time ranges without scanning the entire tape.
+- [ ] {{< requirement "Random access" >}} Low-latency random access by topic and time
+  for local files and cloud storage.
+- [ ] {{< requirement "Streaming" >}} Tape supports sequential processing of both
+  complete and in-progress recordings:
+  - [ ] Sequential reads and writes without seeking or knowing the final recording size.
+  - [ ] Incremental message decoding while recording.
+  - [ ] Memory usage independent of recording duration.
+  - [ ] Explicit end-of-stream signal.
+  - [ ] All committed data remain readable after a writer crash without recovery
+    or index rebuilding.
+- [ ] {{< requirement "Per-topic compression" >}} Lossless compression at the container
+  level by topic (zstd or lz4), regardless of message format.
+- [ ] {{< requirement "SDK bindings" >}} The core library can be easily wrapped for
+  C++, Python and TypeScript.
+- [ ] {{< requirement "Support" >}} Minimal dependencies and support for multiple
+  operating systems. Recordings can be read directly in browsers.
+- [ ] {{< requirement "Extensibility" >}} Allow new record kinds in `meta` and
+  `index` without changing existing record layouts.
 
 [^columnar]: Tape treats message payloads as opaque bytes, so it cannot split their fields into columns. Columnar storage can speed up queries that read only a few fields across many messages.
 
