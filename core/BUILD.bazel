@@ -172,8 +172,3 @@ cc_test(
     copts = ["-std=c++23", "-fno-exceptions"],
     deps = [":common", ":index", ":meta", ":tape", "@googletest//:gtest_main"],
 )
-
-exports_files(
-    ["tests/interop_test.py"],
-    visibility = ["//go:__pkg__", "//rust:__pkg__"],
-)

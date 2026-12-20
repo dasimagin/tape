@@ -59,8 +59,8 @@ jobs:
           lint=(BUILD.bazel tools/format.py .clang-format '*.c' '*.h')
           {
             echo "lint=$(changed "${common[@]}" "${lint[@]}")"
-            echo "code=$(changed "${common[@]}" BUILD.bazel core/ cpp/ py/ go/ rust/ ts/ ':!*.md')"
-            echo "docs=$(changed "${common[@]}" docs/ core/examples/ cpp/examples/ py/examples/ go/examples/ rust/examples/ ts/examples/)"
+            echo "code=$(changed "${common[@]}" BUILD.bazel core/ cpp/ py/ ts/ ':!*.md')"
+            echo "docs=$(changed "${common[@]}" docs/ core/examples/ cpp/examples/ py/examples/ ts/examples/)"
           } >> "$GITHUB_OUTPUT"
 
   lint:

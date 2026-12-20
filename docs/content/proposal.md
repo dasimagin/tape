@@ -41,7 +41,7 @@ supporting tools.
 8. {{< requirement "Per-topic compression" >}} Lossless compression at the container
    level by topic (zstd or lz4), regardless of message format.
 9. {{< requirement "SDK bindings" >}} The core library can be easily wrapped for
-   C++, Python, Go and TypeScript.
+   C++, Python and TypeScript.
 10. {{< requirement "Support" >}} Minimal dependencies and support for multiple
     operating systems. Recordings can be read directly in browsers.
 11. {{< requirement "Extensibility" >}} Allow new record kinds in `meta` and
@@ -84,7 +84,7 @@ supporting tools.
 [^rrd-footer]: The [Rerun Viewer](https://rerun.io/docs/viewer/performance/limit-ram) uses the RRD footer index for on-demand loading. Without it, the viewer reads the entire file.
 [^vrs-header]: The [VRS writer](https://github.com/facebookresearch/vrs/blob/main/vrs/RecordFileWriter.h#L134-L141) can write data chunks sequentially but still updates the header and index in a separate file.
 [^hub]: [Rerun Hub](https://rerun.io/docs/concepts/query-and-transform/oss-server) supports S3. The open-source catalog server registers local files only.
-[^mcap-sdk]: [MCAP](https://github.com/foxglove/mcap) provides separate C++, Python, Go and TypeScript implementations. Each maintains its own reader and writer.
+[^mcap-sdk]: [MCAP](https://github.com/foxglove/mcap) provides separate C++, Python and TypeScript implementations. Each maintains its own reader and writer.
 [^browser]: Browser support means a first-party reader or viewer that opens recordings directly in the browser.
 
 ## Design choices

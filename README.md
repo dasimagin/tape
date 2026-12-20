@@ -42,8 +42,7 @@ bazel_dep(name = "tape")
 local_path_override(module_name = "tape", path = "../tape")
 ```
 
-See the SDK examples for [Python](py/README.md), [Go](go/README.md),
-[Rust](rust/README.md) and [TypeScript](ts/README.md).
+See the SDK examples for [Python](py/README.md) and [TypeScript](ts/README.md).
 
 ### Format
 

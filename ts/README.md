@@ -38,7 +38,7 @@ Use `application/wasm` for the WebAssembly file.
 
 ## API
 
-The browser SDK uses the same C core as Python and Go. Timestamps and byte
+The browser SDK uses the same C core as Python. Timestamps and byte
 offsets are unsigned bigint values. Payloads and schemas are Uint8Array copies
 that remain valid after the next read, WASM memory growth or close.
 
