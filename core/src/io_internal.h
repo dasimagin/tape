@@ -59,12 +59,12 @@ static inline bool send_all(
     size_t size) {
   const uint8_t* p = data;
   while (size) {
-    const size_t n = write(context, p, size);
-    if (!n || n == SIZE_MAX || n > size) {
+    const tape_ssize n = write(context, p, size);
+    if (n <= 0 || (uint64_t)n > size) {
       return false;
     }
     p += n;
-    size -= n;
+    size -= (size_t)n;
   }
   return true;
 }

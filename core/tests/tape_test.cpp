@@ -18,13 +18,13 @@ static tape_status writeMessage(tape_writer* const w, const tape_message message
 
 static tape_bytes_view view(const Stream s) { return tape_bytes_view{s.data, s.pos}; }
 
-static size_t readBytes(
+static tape_ssize readBytes(
     void* const context,
     const uint64_t offset,
     uint8_t* const data,
     const size_t size) {
   memcpy(data, static_cast<const uint8_t*>(context) + offset, size);
-  return size;
+  return static_cast<tape_ssize>(size);
 }
 
 static tape_input input(const tape_bytes_view bytes) {
@@ -453,11 +453,11 @@ TEST(Tape, ReaderInputErrors) {
   ASSERT_EQ(tape_reader_open(&source, nullptr, nullptr), TAPE_INVALID);
   source.data.read = nullptr;
   ASSERT_EQ(tape_reader_open(&source, nullptr, &r), TAPE_INVALID);
-  source.data.read = [](void*, uint64_t, uint8_t*, size_t) -> size_t { return 0; };
+  source.data.read = [](void*, uint64_t, uint8_t*, size_t) -> tape_ssize { return 0; };
   ASSERT_EQ(tape_reader_open(&source, nullptr, &r), TAPE_CORRUPTED);
-  source.data.read = [](void*, uint64_t, uint8_t*, size_t) { return SIZE_MAX; };
+  source.data.read = [](void*, uint64_t, uint8_t*, size_t) -> tape_ssize { return -1; };
   ASSERT_EQ(tape_reader_open(&source, nullptr, &r), TAPE_IO_ERROR);
-  source.data.read = [](void*, uint64_t, uint8_t*, size_t n) { return n + 1; };
+  source.data.read = [](void*, uint64_t, uint8_t*, size_t n) -> tape_ssize { return n + 1; };
   ASSERT_EQ(tape_reader_open(&source, nullptr, &r), TAPE_IO_ERROR);
   ASSERT_EQ(r, nullptr);
 }
@@ -477,13 +477,13 @@ TEST(Tape, IndexBlocks) {
   };
   const tape_input header = input({uuid.bytes, sizeof uuid.bytes});
   uint64_t last = 0;
-  const auto readData = [](void* const ctx, const uint64_t offset, uint8_t* const dst, const size_t n) {
+  const auto readData = [](void* const ctx, const uint64_t offset, uint8_t* const dst, const size_t n) -> tape_ssize {
     if (!offset && n == sizeof(tape_uuid)) {
       memcpy(dst, uuid.bytes, n);
       return n;
     }
     *static_cast<uint64_t*>(ctx) = offset;
-    return SIZE_MAX;
+    return -1;
   };
   const tape_source source = {header, {bytes, read, sizeof bytes}, {&last, readData, 16 + 64 * count}};
   tape_reader* r;
@@ -505,7 +505,7 @@ struct SparseInput {
   size_t length;
   size_t copied = 0;
 
-  static size_t read(void* const context, const uint64_t pos, uint8_t* const dst, const size_t size) {
+  static tape_ssize read(void* const context, const uint64_t pos, uint8_t* const dst, const size_t size) {
     auto& file = *static_cast<SparseInput*>(context);
     const size_t header = sizeof(tape_uuid);
     const uint8_t* src;
@@ -515,7 +515,7 @@ struct SparseInput {
                size <= file.offset + file.length - pos) {
       src = file.bytes + header + (pos - file.offset);
     } else {
-      return SIZE_MAX;
+      return -1;
     }
     const size_t n = size < 5 ? size : 5;
     memcpy(dst, src, n);

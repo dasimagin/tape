@@ -47,10 +47,10 @@ Reader::Reader(std::shared_ptr<Impl> impl) : impl_(std::move(impl)) {}
 static tape_input input(detail::Mapping& mapping) {
   return {
       &mapping,
-      [](void* const context, const uint64_t offset, uint8_t* const data, const size_t size) {
+      [](void* const context, const uint64_t offset, uint8_t* const data, const size_t size) -> tape_ssize {
         const auto bytes = static_cast<const detail::Mapping*>(context)->bytes;
         std::memcpy(data, bytes.data + offset, size);
-        return size;
+        return static_cast<tape_ssize>(size);
       },
       mapping.bytes.size,
   };

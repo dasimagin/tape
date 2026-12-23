@@ -11,10 +11,10 @@ namespace {
 tape_output makeOutputStream(Output* const stream) {
   return {
       stream,
-      [](void* const ctx, const uint8_t* const data, const size_t size) -> size_t {
+      [](void* const ctx, const uint8_t* const data, const size_t size) -> tape_ssize {
         auto* const output = static_cast<Output*>(ctx);
         const auto result = output->write({data, size});
-        return result ? size : SIZE_MAX;
+        return result ? static_cast<tape_ssize>(size) : -1;
       },
   };
 }

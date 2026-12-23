@@ -52,9 +52,9 @@ struct Buffer {
   tape_input input() const {
     return {
         view.buf,
-        [](void* const context, const uint64_t offset, uint8_t* const data, const size_t size) {
+        [](void* const context, const uint64_t offset, uint8_t* const data, const size_t size) -> tape_ssize {
           std::memcpy(data, static_cast<const uint8_t*>(context) + offset, size);
-          return size;
+          return static_cast<tape_ssize>(size);
         },
         static_cast<uint64_t>(view.len),
     };
@@ -75,8 +75,8 @@ File openFile(const nb::bytes path) {
 tape_output fileStream(FILE* const file) {
   return {
       file,
-      [](void* const ctx, const uint8_t* const p, const size_t n) {
-        return std::fwrite(p, 1, n, static_cast<FILE*>(ctx));
+      [](void* const ctx, const uint8_t* const p, const size_t n) -> tape_ssize {
+        return static_cast<tape_ssize>(std::fwrite(p, 1, n, static_cast<FILE*>(ctx)));
       },
   };
 }

@@ -11,9 +11,9 @@ EM_JS(void, emit, (int file, const uint8_t* p, size_t size), {
   Module["emit"](file, HEAPU8.slice(p, p + size));
 });
 
-static size_t append(void* const ctx, const uint8_t* const p, const size_t size) {
+static tape_ssize append(void* const ctx, const uint8_t* const p, const size_t size) {
   emit((int)(uintptr_t)ctx, p, size);
-  return size;
+  return (tape_ssize)size;
 }
 
 API tape_writer* create(const size_t bytes, const size_t messages, const size_t segments) {
@@ -91,8 +91,8 @@ EM_JS(
           HEAPU8.slice(schema, schema + size));
     });
 
-EM_ASYNC_JS(size_t, read_bytes, (void* context, uint64_t offset, uint8_t* data, size_t size), {
-  return await Module["read"](context, offset, data, size);
+EM_ASYNC_JS(tape_ssize, read_bytes, (void* context, uint64_t offset, uint8_t* data, size_t size), {
+  return BigInt(await Module["read"](context, offset, data, size));
 });
 
 API tape_reader* open_reader(

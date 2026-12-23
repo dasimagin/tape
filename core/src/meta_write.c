@@ -125,7 +125,7 @@ static tape_status encode(
   return TAPE_OK;
 }
 
-static size_t copy_bytes(void* const context, const uint8_t* const data, const size_t size) {
+static tape_ssize copy_bytes(void* const context, const uint8_t* const data, const size_t size) {
   uint8_t** const cursor = context;
   memcpy(*cursor, data, size);
   *cursor += size;

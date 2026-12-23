@@ -4,9 +4,9 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-static size_t write_bytes(void* const file, const uint8_t* const data, const size_t size) {
+static tape_ssize write_bytes(void* const file, const uint8_t* const data, const size_t size) {
   const size_t written = fwrite(data, 1, size, file);
-  return ferror(file) ? SIZE_MAX : written;
+  return ferror(file) ? -1 : (tape_ssize)written;
 }
 
 static tape_status record_hello(const tape_sink* const sink) {

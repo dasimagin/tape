@@ -49,7 +49,7 @@ inline size_t readOne(void* const context, uint8_t* const data, const size_t siz
   return 1;
 }
 
-inline size_t writeTwo(void* const context, const uint8_t* const data, size_t size) {
+inline tape_ssize writeTwo(void* const context, const uint8_t* const data, size_t size) {
   Stream* const s = static_cast<Stream*>(context);
   if (size > 2) {
     size = 2;
@@ -59,7 +59,7 @@ inline size_t writeTwo(void* const context, const uint8_t* const data, size_t si
   }
   memcpy(s->data + s->pos, data, size);
   s->pos += size;
-  return size;
+  return static_cast<tape_ssize>(size);
 }
 
 inline size_t failRead(void*, uint8_t*, size_t) { return SIZE_MAX; }

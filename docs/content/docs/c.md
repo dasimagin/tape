@@ -236,7 +236,9 @@ sends type and topic definitions to `meta`, message chunks to `data` and
 the location of each committed chunk to `index`.
 
 ```c
-typedef size_t (*tape_write_fn)(void* const context, const uint8_t* const data, const size_t size);
+typedef int64_t tape_ssize; // byte count or a negative error
+
+typedef tape_ssize (*tape_write_fn)(void* const context, const uint8_t* const data, const size_t size);
 
 typedef struct {
   void* context;
@@ -252,7 +254,7 @@ typedef struct {
 
 Each output starts empty. The writer passes its `context` to `write`, which
 returns the number of bytes written. The writer retries short writes.
-Zero or `SIZE_MAX` signals failure.
+Zero or a negative value signals failure.
 
 The caller owns the outputs, including flushing them, and closes them after
 `tape_writer_close()` returns.
@@ -288,7 +290,7 @@ before closing the reader.
 A `tape_source` groups three inputs with known sizes in bytes.
 
 ```c
-typedef size_t (*tape_read_fn)(
+typedef tape_ssize (*tape_read_fn)(
     void* const context,
     const uint64_t offset,
     uint8_t* const data,
@@ -309,7 +311,7 @@ typedef struct {
 
 Each `read` callback fills up to `size` bytes at the absolute byte offset
 and returns the number of bytes copied. The reader retries short reads.
-Return zero at EOF or `SIZE_MAX` on error. An unexpected EOF returns
+Return zero at EOF or a negative value on error. An unexpected EOF returns
 `TAPE_CORRUPTED`. A failed callback returns `TAPE_IO_ERROR`.
 
 The caller owns the inputs and keeps their contexts alive until

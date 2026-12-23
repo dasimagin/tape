@@ -39,16 +39,16 @@ static tape_status read_at(
     return TAPE_CORRUPTED;
   }
   while (size) {
-    const size_t n = input->read(input->context, offset, data, size);
-    if (n == SIZE_MAX || n > size) {
+    const tape_ssize n = input->read(input->context, offset, data, size);
+    if (n < 0 || (uint64_t)n > size) {
       return TAPE_IO_ERROR;
     }
     if (!n) {
       return TAPE_CORRUPTED;
     }
     data += n;
-    offset += n;
-    size -= n;
+    offset += (uint64_t)n;
+    size -= (size_t)n;
   }
   return TAPE_OK;
 }
