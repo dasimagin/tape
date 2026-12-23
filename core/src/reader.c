@@ -79,7 +79,7 @@ tape_status tape_reader_open(
     return TAPE_CORRUPTED;
   }
   if (source->meta.size > SIZE_MAX) {
-    return TAPE_OVERFLOW;
+    return TAPE_TOO_LARGE;
   }
   tape_reader* const r = calloc(1, sizeof *r);
   if (!r) {
@@ -152,7 +152,7 @@ tape_status tape_reader_query(
     return TAPE_INVALID;
   }
   if (count > (SIZE_MAX - sizeof(tape_query)) / sizeof *topics) {
-    return TAPE_OVERFLOW;
+    return TAPE_INVALID;
   }
   for (size_t i = 0; i < count; ++i) {
     size_t j = 0;
@@ -288,7 +288,7 @@ static tape_status read_chunk(tape_query* const q) {
   const uint64_t length = q->entry.length;
   if (length > SIZE_MAX || (length > TAPE_CHUNK_HEADER_SIZE &&
                             length - TAPE_CHUNK_HEADER_SIZE > q->data.max_body_size)) {
-    return TAPE_NO_SPACE;
+    return TAPE_TOO_LARGE;
   }
   if (offset > input->size || length > input->size - offset) {
     return TAPE_CORRUPTED;

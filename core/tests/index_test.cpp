@@ -29,7 +29,7 @@ TEST(Index, WireFormat) {
   };
   uint8_t bytes[60];
   ASSERT_EQ(sizeof expected, TAPE_INDEX_ENTRY_SIZE);
-  ASSERT_EQ(tape_index_encode_entry(chunks, bytes, 59), TAPE_NO_SPACE);
+  ASSERT_EQ(tape_index_encode_entry(chunks, bytes, 59), TAPE_TOO_LARGE);
   ASSERT_EQ(tape_index_encode_entry(chunks, bytes, 60), TAPE_OK);
   ASSERT_EQ(memcmp(bytes, expected, sizeof expected), 0);
   tape_chunk_descriptor out;
@@ -76,7 +76,7 @@ TEST(Index, RoundTrip) {
   uint8_t storage[197], streamed[196];
   uint8_t* const bytes = storage + 1;
   memset(bytes, 0xaa, size);
-  ASSERT_EQ(tape_index_write_buffer(&index, bytes, size - 1, &written), TAPE_NO_SPACE);
+  ASSERT_EQ(tape_index_write_buffer(&index, bytes, size - 1, &written), TAPE_TOO_LARGE);
   ASSERT_EQ(written, 0u);
   for (size_t i = 0; i < size; ++i) {
     ASSERT_EQ(bytes[i], 0xaa);
@@ -184,7 +184,7 @@ TEST(Index, InvalidInput) {
   ASSERT_EQ(s.pos, 0u);
   size_t size;
   index.entry_count = SIZE_MAX;
-  ASSERT_EQ(tape_index_encoded_size(&index, &size), TAPE_OVERFLOW);
+  ASSERT_EQ(tape_index_encoded_size(&index, &size), TAPE_INVALID);
   bad[0].offset = UINT64_MAX;
   ASSERT_EQ(tape_index_append_entry(bad, writeTwo, &s), TAPE_INVALID);
   bad[0].offset = 15;

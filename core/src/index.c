@@ -63,7 +63,7 @@ tape_status tape_index_encode_entry(
     return TAPE_INVALID;
   }
   if (capacity < TAPE_INDEX_ENTRY_SIZE) {
-    return TAPE_NO_SPACE;
+    return TAPE_TOO_LARGE;
   }
   encode_entry(entry, data);
   return TAPE_OK;
@@ -78,7 +78,7 @@ tape_status tape_index_encoded_size(const tape_index* const index, size_t* const
     return TAPE_INVALID;
   }
   if (index->entry_count > (SIZE_MAX - sizeof(tape_uuid)) / TAPE_INDEX_ENTRY_SIZE) {
-    return TAPE_OVERFLOW;
+    return TAPE_INVALID;
   }
   uint64_t end = sizeof(tape_uuid);
   for (size_t i = 0; i < index->entry_count; ++i) {
@@ -107,7 +107,7 @@ tape_status tape_index_write_buffer(
     return status;
   }
   if (capacity < size) {
-    return TAPE_NO_SPACE;
+    return TAPE_TOO_LARGE;
   }
   if (!data) {
     return TAPE_INVALID;

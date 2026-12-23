@@ -89,7 +89,7 @@ TEST(Meta, RoundTrip) {
   uint8_t* const bytes = static_cast<uint8_t*>(malloc(size));
   ASSERT_TRUE(bytes);
   memset(bytes, 0xaa, size);
-  ASSERT_EQ(tape_meta_write_buffer(&original, bytes, size - 1, &written), TAPE_NO_SPACE);
+  ASSERT_EQ(tape_meta_write_buffer(&original, bytes, size - 1, &written), TAPE_TOO_LARGE);
   ASSERT_EQ(written, 0u);
   for (size_t i = 0; i < size; ++i) {
     ASSERT_EQ(bytes[i], 0xaa);
@@ -262,13 +262,13 @@ TEST(Meta, AppendErrors) {
   ASSERT_EQ(tape_meta_append_topic(&topic, writeTwo, &s), TAPE_INVALID);
   type.schema = tape_bytes_view{bytes, UINT32_MAX};
   topic.name = tape_string_view{"/imu", UINT32_MAX};
-  ASSERT_EQ(tape_meta_append_type(&type, writeTwo, &s), TAPE_OVERFLOW);
-  ASSERT_EQ(tape_meta_append_topic(&topic, writeTwo, &s), TAPE_OVERFLOW);
+  ASSERT_EQ(tape_meta_append_type(&type, writeTwo, &s), TAPE_INVALID);
+  ASSERT_EQ(tape_meta_append_topic(&topic, writeTwo, &s), TAPE_INVALID);
   ASSERT_EQ(s.pos, 0u);
 
   type.schema = tape_bytes_view{};
   type.encoding = tape_string_view{"x", UINT32_MAX};
-  ASSERT_EQ(tape_meta_append_type(&type, writeTwo, &s), TAPE_OVERFLOW);
+  ASSERT_EQ(tape_meta_append_type(&type, writeTwo, &s), TAPE_INVALID);
   type.encoding = tape_string_view{nullptr, 1};
   ASSERT_EQ(tape_meta_append_type(&type, writeTwo, &s), TAPE_INVALID);
   type.encoding = tape_string_view{"a\0b", 3};
@@ -319,7 +319,7 @@ TEST(Meta, InvalidDescriptors) {
   ASSERT_EQ(tape_meta_write_stream(&meta, writeTwo, &s), TAPE_INVALID);
   ASSERT_EQ(s.pos, 0u);
   topics[1].name.size = UINT32_MAX;
-  ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_OVERFLOW);
+  ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_INVALID);
 }
 
 struct Ranges {

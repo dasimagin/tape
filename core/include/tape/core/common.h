@@ -31,12 +31,11 @@ typedef enum : uint32_t {
   TAPE_OK = 0,
   TAPE_INVALID = 1,
   TAPE_CORRUPTED = 2,
-  TAPE_NO_SPACE = 3,
-  TAPE_OVERFLOW = 4,
-  TAPE_NO_MEMORY = 5,
-  TAPE_IO_ERROR = 6,
-  TAPE_EOF = 7,
-  TAPE_ALREADY_EXISTS = 8,
+  TAPE_TOO_LARGE = 3,
+  TAPE_NO_MEMORY = 4,
+  TAPE_IO_ERROR = 5,
+  TAPE_EOF = 6,
+  TAPE_ALREADY_EXISTS = 7,
 } tape_status;
 
 typedef struct {

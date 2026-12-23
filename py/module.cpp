@@ -25,13 +25,10 @@ void check(const tape_status status) {
     throw nb::value_error("Corrupted tape");
   case TAPE_INVALID:
     throw nb::value_error("Invalid argument");
-  case TAPE_NO_SPACE:
+  case TAPE_TOO_LARGE:
     throw nb::value_error("Chunk exceeds max_body_size");
   case TAPE_NO_MEMORY:
     throw std::bad_alloc();
-  case TAPE_OVERFLOW:
-    PyErr_SetString(PyExc_OverflowError, "Tape size overflow");
-    break;
   case TAPE_IO_ERROR:
     PyErr_SetString(PyExc_OSError, "Tape I/O failed");
     break;

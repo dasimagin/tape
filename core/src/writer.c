@@ -133,7 +133,7 @@ tape_status tape_writer_add_type(
     }
   }
   if (n >= UINT32_MAX || n >= SIZE_MAX / sizeof *w->types) {
-    return TAPE_OVERFLOW;
+    return TAPE_NO_MEMORY;
   }
   tape_type_descriptor* const types = realloc(w->types, (n + 1) * sizeof *types);
   if (!types) {
@@ -180,7 +180,7 @@ tape_status tape_writer_add_topic(
   }
   const size_t n = w->meta.topic_count;
   if (n >= UINT32_MAX || n >= SIZE_MAX / sizeof *w->topics) {
-    return TAPE_OVERFLOW;
+    return TAPE_NO_MEMORY;
   }
   tape_topic_descriptor topic = {
       .id = (tape_topic_id)n,
@@ -249,7 +249,7 @@ static tape_status commit(
     const tape_message* const messages,
     const size_t count) {
   if (w->index_offset > UINT64_MAX - TAPE_INDEX_ENTRY_SIZE) {
-    return w->status = TAPE_OVERFLOW;
+    return w->status = TAPE_INVALID;
   }
   // Close short runs before committing the next topic's first entry.
   if (w->segment.length && w->segment.topic_id != w->topic && publish_segment(w) != TAPE_OK) {
@@ -330,7 +330,7 @@ tape_status tape_writer_write(
     return w->status;
   }
   if (message.payload.size > SIZE_MAX - TAPE_MESSAGE_HEADER_SIZE) {
-    return TAPE_OVERFLOW;
+    return TAPE_INVALID;
   }
   const size_t size = TAPE_MESSAGE_HEADER_SIZE + message.payload.size;
   const tape_block_limits* const limits = &w->options.chunk;
@@ -354,7 +354,7 @@ tape_status tape_writer_write(
   }
   if (w->count == w->capacity) {
     if (w->capacity > SIZE_MAX / sizeof *w->messages / 2) {
-      return TAPE_OVERFLOW;
+      return TAPE_NO_MEMORY;
     }
     const size_t capacity = w->capacity ? 2 * w->capacity : 16;
     void* const next = realloc(w->messages, capacity * sizeof *w->messages);

@@ -147,7 +147,7 @@ tape_status tape_meta_write_buffer(
     return status;
   }
   if (capacity < size) {
-    return TAPE_NO_SPACE;
+    return TAPE_TOO_LARGE;
   }
   if (!data) {
     return TAPE_INVALID;

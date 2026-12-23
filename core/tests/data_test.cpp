@@ -144,7 +144,7 @@ TEST_P(DataRoundTrip, RoundTrip) {
   // A short destination cannot publish even the chunk header.
   memset(streamed, 0xaa, size);
   ASSERT_EQ(tape_data_write_buffer(&meta, streamed, size - 1, &w), TAPE_OK);
-  ASSERT_EQ(tape_data_append_chunk(&w, topic, messages, 3, &entry), TAPE_NO_SPACE);
+  ASSERT_EQ(tape_data_append_chunk(&w, topic, messages, 3, &entry), TAPE_TOO_LARGE);
   ASSERT_EQ(w.offset, 16u);
   for (size_t i = 16; i < size; ++i) {
     ASSERT_EQ(streamed[i], 0xaa);
@@ -267,7 +267,7 @@ TEST(Data, InvalidData) {
   ASSERT_EQ(tape_data_append_chunk(&w, 6, messages, 1, &entry), TAPE_INVALID);
   ASSERT_EQ(tape_data_append_chunk(&w, 7, messages, 0, &entry), TAPE_INVALID);
   const tape_message invalid = {0, 0, {payload.data(), SIZE_MAX}};
-  ASSERT_EQ(tape_data_append_chunk(&w, 7, &invalid, 1, &entry), TAPE_OVERFLOW);
+  ASSERT_EQ(tape_data_append_chunk(&w, 7, &invalid, 1, &entry), TAPE_INVALID);
   ASSERT_EQ(w.offset, 16u);
   ASSERT_EQ(tape_data_append_chunk(&w, 7, messages + 2, 1, &entry), TAPE_OK);
   const tape_bytes_view data = {bytes, w.offset};
@@ -279,7 +279,7 @@ TEST(Data, InvalidData) {
   ASSERT_EQ(tape_data_read_buffer(&meta, data, 256, &r), TAPE_CORRUPTED);
   bytes[0] ^= 1;
   ASSERT_EQ(tape_data_read_buffer(&meta, data, 26, &r), TAPE_OK);
-  ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_NO_SPACE);
+  ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_TOO_LARGE);
   tape_data_reader_close(&r);
   // Unknown topic, count, stored size, raw size, payload size.
   const size_t fields[] = {16, 20, 28, 36, 60};

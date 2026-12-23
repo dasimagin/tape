@@ -76,17 +76,16 @@ open returns no handle. Closing a writer always consumes it.
 | `TAPE_OK` | Yes | 0 | The operation succeeded. |
 | `TAPE_INVALID` | Depends | 1 | An argument is invalid. |
 | `TAPE_CORRUPTED` | No | 2 | The recording is damaged or truncated. |
-| `TAPE_NO_SPACE` | No | 3 | A buffer is too small or a chunk exceeds the configured size limit. |
-| `TAPE_OVERFLOW` | Depends | 4 | A value exceeds the supported range. |
-| `TAPE_NO_MEMORY` | Depends | 5 | Memory allocation failed. |
-| `TAPE_IO_ERROR` | No | 6 | An I/O operation failed. |
-| `TAPE_EOF` | Depends | 7 | No more results are available for this operation. |
-| `TAPE_ALREADY_EXISTS` | Yes | 8 | The type or topic is already registered. |
+| `TAPE_TOO_LARGE` | No | 3 | A chunk exceeds the configured size limit. |
+| `TAPE_NO_MEMORY` | Depends | 4 | Memory allocation failed. |
+| `TAPE_IO_ERROR` | No | 5 | An I/O operation failed. |
+| `TAPE_EOF` | Depends | 6 | No more results are available for this operation. |
+| `TAPE_ALREADY_EXISTS` | Yes | 7 | The type or topic is already registered. |
 
-During **type or topic registration**, invalid arguments, size overflow
-and allocation failures leave the writer usable. You can also correct
-an unknown topic ID and retry a write. In `tape_writer_write()`, the same
-status codes can also signal a failed chunk commit, which is terminal.
+During **type or topic registration**, invalid arguments and allocation
+failures leave the writer usable. You can also correct an unknown topic
+ID and retry a write. In `tape_writer_write()`, the same status codes can
+also signal a failed chunk commit, which is terminal.
 If you cannot tell where a write failed, close the writer.
 
 For a **query**, you can correct a null output pointer and retry.

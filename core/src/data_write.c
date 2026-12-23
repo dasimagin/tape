@@ -9,7 +9,7 @@ tape_status tape_data_write_buffer(
     return TAPE_INVALID;
   }
   if (capacity < sizeof meta->uuid.bytes) {
-    return TAPE_NO_SPACE;
+    return TAPE_TOO_LARGE;
   }
   memcpy(data, meta->uuid.bytes, sizeof meta->uuid.bytes);
   *writer = (tape_data_writer){
@@ -78,13 +78,13 @@ static tape_status compress_body(
   size_t bound;
   if (compression == TAPE_COMPRESSION_LZ4) {
     if (raw > LZ4_MAX_INPUT_SIZE) {
-      return TAPE_OVERFLOW;
+      return TAPE_INVALID;
     }
     bound = LZ4_compressBound((int)raw);
   } else if (compression == TAPE_COMPRESSION_ZSTD) {
     bound = ZSTD_compressBound(raw);
     if (!bound || ZSTD_isError(bound)) {
-      return TAPE_OVERFLOW;
+      return TAPE_INVALID;
     }
   } else {
     return TAPE_INVALID;
@@ -149,7 +149,7 @@ tape_status tape_data_append_chunk(
     return TAPE_INVALID;
   }
   if (count > SIZE_MAX / TAPE_MESSAGE_HEADER_SIZE) {
-    return TAPE_OVERFLOW;
+    return TAPE_INVALID;
   }
   size_t raw = count * TAPE_MESSAGE_HEADER_SIZE;
   tape_chunk_descriptor chunk = {
@@ -165,7 +165,7 @@ tape_status tape_data_append_chunk(
       return TAPE_INVALID;
     }
     if (m->payload.size > SIZE_MAX - raw) {
-      return TAPE_OVERFLOW;
+      return TAPE_INVALID;
     }
     raw += m->payload.size;
     include_time(&chunk.publish, m->publish_ts);
@@ -185,7 +185,7 @@ tape_status tape_data_append_chunk(
   uint8_t header[TAPE_CHUNK_HEADER_SIZE] = {};
   const uint64_t available = UINT64_MAX - w->offset;
   if (available < sizeof header || stored > available - sizeof header) {
-    return TAPE_OVERFLOW;
+    return TAPE_INVALID;
   }
   chunk.length = (uint64_t)stored + sizeof header;
   store_u32(header, topic);
@@ -194,7 +194,7 @@ tape_status tape_data_append_chunk(
   store_u64(header + 20, raw);
   if (w->buffer) {
     if (chunk.length > w->capacity - w->offset) {
-      return TAPE_NO_SPACE;
+      return TAPE_TOO_LARGE;
     }
     uint8_t* const p = w->buffer + w->offset;
     memcpy(p, header, sizeof header);

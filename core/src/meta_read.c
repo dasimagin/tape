@@ -226,7 +226,7 @@ static tape_status read_payload(
     return parse_record(result, kind, (tape_bytes_view){bytes, size});
   }
   if (size > SIZE_MAX - sizeof(block)) {
-    return TAPE_OVERFLOW;
+    return TAPE_TOO_LARGE;
   }
   block* payload = nullptr;
   size_t offset = 0;

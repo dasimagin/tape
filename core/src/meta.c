@@ -118,7 +118,7 @@ tape_status meta_add_type_size(const tape_type_descriptor* const type, size_t* c
           type->name.size,
           type->encoding.size,
           type->schema.size)) {
-    return TAPE_OVERFLOW;
+    return TAPE_INVALID;
   }
   return memchr(type->encoding.data, 0, type->encoding.size) ? TAPE_INVALID : TAPE_OK;
 }
@@ -128,7 +128,7 @@ tape_status meta_add_topic_size(const tape_topic_descriptor* const topic, size_t
       topic->compression > TAPE_COMPRESSION_ZSTD) {
     return TAPE_INVALID;
   }
-  return add_record(total, META_TOPIC_FIXED, topic->name.size, 0, 0) ? TAPE_OK : TAPE_OVERFLOW;
+  return add_record(total, META_TOPIC_FIXED, topic->name.size, 0, 0) ? TAPE_OK : TAPE_INVALID;
 }
 
 tape_status meta_validate(const tape_meta* const meta, size_t* const encoded_size) {
@@ -158,7 +158,7 @@ tape_status meta_validate(const tape_meta* const meta, size_t* const encoded_siz
     }
     end = s->offset + s->length;
     if (!add_record(&total, META_SEGMENT_SIZE, 0, 0, 0)) {
-      return TAPE_OVERFLOW;
+      return TAPE_INVALID;
     }
   }
   const tape_status status = check_keys(meta);

@@ -174,7 +174,7 @@ static tape_status read_chunk(
     return TAPE_CORRUPTED;
   }
   if (stored > UINT64_MAX - sizeof header || offset > UINT64_MAX - sizeof header - stored) {
-    return TAPE_OVERFLOW;
+    return TAPE_CORRUPTED;
   }
   const uint64_t length = sizeof header + stored;
   if (expected && (expected->topic_id != id || expected->length != length ||
@@ -185,11 +185,11 @@ static tape_status read_chunk(
     return TAPE_CORRUPTED;
   }
   if (stored > r->max_body_size || raw > r->max_body_size) {
-    return TAPE_NO_SPACE;
+    return TAPE_TOO_LARGE;
   }
   if (topic->compression == TAPE_COMPRESSION_LZ4 &&
       (stored > INT_MAX || raw > LZ4_MAX_INPUT_SIZE)) {
-    return TAPE_OVERFLOW;
+    return TAPE_CORRUPTED;
   }
 
   tape_bytes_view bytes;

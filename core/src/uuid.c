@@ -38,11 +38,11 @@ tape_status tape_uuid_generate(tape_uuid* const out) {
   }
   constexpr uint64_t max_ms = (UINT64_C(1) << 48) - 1;
   if ((uint64_t)now.tv_sec > max_ms / 1000) {
-    return TAPE_OVERFLOW;
+    return TAPE_IO_ERROR;
   }
   uint64_t ms = (uint64_t)now.tv_sec * 1000 + now.tv_nsec / 1000000;
   if (ms > max_ms) {
-    return TAPE_OVERFLOW;
+    return TAPE_IO_ERROR;
   }
 
   tape_uuid id;
