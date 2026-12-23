@@ -46,7 +46,7 @@ that remain valid after the next read, WASM memory growth or close.
 
 Reader.open accepts meta and index as Blob or Uint8Array. Data can also
 be an asynchronous range function taking a bigint offset and a byte count.
-The reader loads meta and index and requests only the UUID
+The reader loads meta and index and requests only the file header
 and selected chunks from data. JSPI suspends the core while waiting for
 input. Messages are delivered in batches of up to 128 within a chunk.
 Overlapping iterators use separate WASM instances and each loads metadata.

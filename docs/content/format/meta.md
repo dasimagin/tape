@@ -1,7 +1,7 @@
 ---
 title: Meta
 weight: 2
-description: Binary layout of the tape uuid and the type and topic descriptors.
+description: Binary layout of the type and topic descriptors.
 ---
 
 ## Binary layout
@@ -10,7 +10,7 @@ description: Binary layout of the tape uuid and the type and topic descriptors.
 Records of different kinds may be interleaved.
 
 ```text
-meta   = uuid[16] record*
+meta   = file_header[32] record*
 record = kind:u8 payload_size:u32 payload[payload_size]
 bytes  = size:u32 data[size]
 ```
@@ -22,6 +22,8 @@ bytes. Fields have no padding. Names use `utf8` without a trailing `null` byte.
 | --- | --- |
 | `1` | [Type descriptor](#type-descriptor) |
 | `2` | [Topic descriptor](#topic-descriptor) |
+
+Readers skip records of unknown kinds.
 
 ## Type descriptor
 

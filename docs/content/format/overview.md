@@ -25,8 +25,29 @@ reading or decompressing the `/camera` chunk between them.
 
 ## File header
 
-Generate one [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#section-5.7) per tape.
-All three files start with the same 16 bytes in RFC byte order.
+Each file starts with a 32-byte header.
+
+| Field | Type | Meaning |
+| --- | --- | --- |
+| `magic` | `byte[12]` | File type |
+| `version` | `u32` | Format version in little-endian order, currently `1` |
+| `uuid` | `byte[16]` | Recording identifier shared by all three files |
+
+| File | `magic` | Bytes |
+| --- | --- | --- |
+| `meta` | `\x89TAPE_META\r\n` | `89 54 41 50 45 5f 4d 45 54 41 0d 0a` |
+| `index` | `\x89TAPE_INDX\r\n` | `89 54 41 50 45 5f 49 4e 44 58 0d 0a` |
+| `data` | `\x89TAPE_DATA\r\n` | `89 54 41 50 45 5f 44 41 54 41 0d 0a` |
+
+Only incompatible changes increment `version`. Adding a
+[record kind](meta/#binary-layout) to `meta` is compatible if readers can
+safely ignore it. Readers reject files with an unexpected `magic`, an unknown
+`version` or different `uuid` values.
+
+### UUID
+
+Generate one [UUIDv7](https://www.rfc-editor.org/rfc/rfc9562#section-5.7) per tape
+and store it in RFC byte order.
 
 | Field | Bits | Value |
 | --- | ---: | --- |
@@ -39,11 +60,13 @@ All three files start with the same 16 bytes in RFC byte order.
 UUID creation time is independent of `publish_ts` and `source_ts`.
 UUIDs generated in the same millisecond have no guaranteed order.
 
+### File layout
+
 ```text
-offset   0              16
-meta     [ uuid:16 ]    [ record ] [ record ] ...
-index    [ uuid:16 ]    [ entry  ] [ entry  ] ...
-data     [ uuid:16 ]    [ chunk  ] [ chunk  ] ...
+offset   0               32
+meta     [ header:32 ]   [ record ] [ record ] ...
+index    [ header:32 ]   [ entry  ] [ entry  ] ...
+data     [ header:32 ]   [ chunk  ] [ chunk  ] ...
 ```
 
 File offsets are absolute and include the header.

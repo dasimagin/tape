@@ -12,7 +12,7 @@ and uses its [compression setting](../meta/#compression).
 All integers are unsigned and little-endian. Fields have no padding.
 
 ```text
-data    = uuid[16] chunk*
+data    = file_header[32] chunk*
 chunk   = header[28] body[stored_size]
 decoded = message[message_count]
 ```

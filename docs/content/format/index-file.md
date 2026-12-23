@@ -12,10 +12,10 @@ description: Binary layout and chunk descriptors.
 without padding. All integers are unsigned and little-endian.
 
 ```text
-index = uuid[16] entry[60]*
+index = file_header[32] entry[60]*
 ```
 
-An empty index contains only the 16-byte header. The remaining file size
+An empty index contains only the 32-byte header. The remaining file size
 must be a multiple of 60 bytes.
 
 ## Chunk descriptor
@@ -23,7 +23,7 @@ must be a multiple of 60 bytes.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `topic_id` | `u32` | [Topic](../meta/#topic-descriptor) in `meta` |
-| `offset` | `u64` | Absolute byte offset in `data`, at least 16 |
+| `offset` | `u64` | Absolute byte offset in `data`, at least 32 |
 | `length` | `u64` | Stored bytes including the chunk header |
 | `publish_min` | `u64` | Earliest publication time |
 | `publish_max` | `u64` | Latest publication time |

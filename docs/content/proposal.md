@@ -38,8 +38,9 @@ Readers open complete recordings. The files remain unchanged while in use.
   C++, Python and TypeScript.
 - [ ] {{< requirement "Support" >}} Minimal dependencies and support for multiple
   operating systems. Recordings can be read directly in browsers.
-- [ ] {{< requirement "Extensibility" >}} Allow new record kinds in `meta` and
-  `index` without changing existing record layouts.
+- [ ] {{< requirement "Extensibility" >}} Allow new record kinds in `meta`
+  without breaking existing readers. Only incompatible changes increment the
+  format version.
 
 [^columnar]: Tape treats message payloads as opaque bytes, so it cannot split their fields into columns. Columnar storage can speed up queries that read only a few fields across many messages.
 
@@ -119,11 +120,12 @@ same type often share byte patterns, which can improve compression.
 [{{< badge "Extensibility" >}}](#req-extensibility)
 
 Store `meta`, `index`, and `data` in separate files so each can grow
-independently. After the shared UUID header, `meta` and `index` each store
+independently. After the file header, `meta` and `index` each store
 an append-only sequence of records. The `data` file stores a sequence of chunks.
 
-Each `meta` record carries its kind and payload size. How to identify new
-record kinds in the fixed-size `index` entries remains open.
+Each `meta` record carries its kind and payload size, so readers can skip
+unknown kinds. Changing the fixed-size `index` entries requires a new format
+version.
 
 ### In-memory index
 
