@@ -21,7 +21,7 @@ enum class Timeline {
 enum class Status {
   Ok = TAPE_OK,
   Invalid = TAPE_INVALID,
-  Truncated = TAPE_TRUNCATED,
+  Corrupted = TAPE_CORRUPTED,
   NoSpace = TAPE_NO_SPACE,
   Overflow = TAPE_OVERFLOW,
   NoMemory = TAPE_NO_MEMORY,

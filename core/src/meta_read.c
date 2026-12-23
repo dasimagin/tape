@@ -58,23 +58,23 @@ static tape_status parse_record(
   if (kind == META_TYPE) {
     // id:u32, encoding:bytes, name:bytes, schema:bytes
     if (payload.size < META_TYPE_FIXED) {
-      return TAPE_INVALID;
+      return TAPE_CORRUPTED;
     }
     size_t remaining = payload.size - META_TYPE_FIXED;
     const size_t encoding_size = load_u32(p + 4);
     if (encoding_size > remaining) {
-      return TAPE_INVALID;
+      return TAPE_CORRUPTED;
     }
     remaining -= encoding_size;
     const uint8_t* const encoding = p + 8;
     const size_t name_size = load_u32(encoding + encoding_size);
     if (name_size > remaining) {
-      return TAPE_INVALID;
+      return TAPE_CORRUPTED;
     }
     const uint8_t* const name = encoding + encoding_size + 4;
     const size_t schema_size = load_u32(name + name_size);
     if (schema_size != remaining - name_size) {
-      return TAPE_INVALID;
+      return TAPE_CORRUPTED;
     }
 
     if (meta->type_count == result->type_capacity) {
@@ -95,7 +95,7 @@ static tape_status parse_record(
   if (kind == META_TOPIC) {
     // id:u32, type_id:u32, compression:u16, name_size:u32, name
     if (payload.size < META_TOPIC_FIXED || load_u32(p + 10) != payload.size - META_TOPIC_FIXED) {
-      return TAPE_INVALID;
+      return TAPE_CORRUPTED;
     }
     if (meta->topic_count == result->topic_capacity) {
       void* const topics = grow(result->topics, &result->topic_capacity, sizeof *result->topics);
@@ -114,7 +114,7 @@ static tape_status parse_record(
   }
   if (kind == META_INDEX_SEGMENT) {
     if (payload.size != META_SEGMENT_SIZE) {
-      return TAPE_INVALID;
+      return TAPE_CORRUPTED;
     }
     if (meta->index_segment_count == result->segment_capacity) {
       void* const items =
@@ -133,7 +133,7 @@ static tape_status parse_record(
     };
     return TAPE_OK;
   }
-  return TAPE_INVALID;
+  return TAPE_CORRUPTED;
 }
 
 static tape_status finish(
@@ -146,6 +146,9 @@ static tape_status finish(
     result->view.index_segments = result->segments;
     size_t size;
     status = meta_validate(&result->view, &size);
+    if (status == TAPE_INVALID) {
+      status = TAPE_CORRUPTED;
+    }
   }
   if (status == TAPE_OK) {
     *out = &result->view;
@@ -165,11 +168,11 @@ tape_status tape_meta_read_buffer(tape_bytes_view buffer, const tape_meta** cons
   }
   tape_uuid uuid;
   if (buffer.size < sizeof uuid.bytes) {
-    return TAPE_TRUNCATED;
+    return TAPE_CORRUPTED;
   }
   memcpy(uuid.bytes, buffer.data, sizeof uuid.bytes);
   if (!tape_uuid_is_valid(uuid)) {
-    return TAPE_INVALID;
+    return TAPE_CORRUPTED;
   }
   buffer.data += sizeof uuid.bytes;
   buffer.size -= sizeof uuid.bytes;
@@ -181,12 +184,12 @@ tape_status tape_meta_read_buffer(tape_bytes_view buffer, const tape_meta** cons
   tape_status status = TAPE_OK;
   while (buffer.size) {
     if (buffer.size < META_RECORD_HEADER_SIZE) {
-      status = TAPE_TRUNCATED;
+      status = TAPE_CORRUPTED;
       break;
     }
     const size_t size = load_u32(buffer.data + 1);
     if (size > buffer.size - META_RECORD_HEADER_SIZE) {
-      status = TAPE_TRUNCATED;
+      status = TAPE_CORRUPTED;
       break;
     }
     const tape_bytes_view payload = {buffer.data + META_RECORD_HEADER_SIZE, size};
@@ -209,12 +212,12 @@ static tape_status read_payload(
     const uint8_t kind,
     const size_t size) {
   if (!size || kind < META_TYPE || kind > META_INDEX_SEGMENT) {
-    return TAPE_INVALID;
+    return TAPE_CORRUPTED;
   }
   if (kind == META_INDEX_SEGMENT) {
     uint8_t bytes[META_SEGMENT_SIZE];
     if (size != sizeof bytes) {
-      return TAPE_INVALID;
+      return TAPE_CORRUPTED;
     }
     const tape_status status = read_exact(read, context, bytes, size, nullptr);
     if (status != TAPE_OK) {
@@ -267,7 +270,7 @@ tape_status tape_meta_read_stream(
     return status;
   }
   if (!tape_uuid_is_valid(uuid)) {
-    return TAPE_INVALID;
+    return TAPE_CORRUPTED;
   }
   decoded_meta* const result = calloc(1, sizeof *result);
   if (!result) {

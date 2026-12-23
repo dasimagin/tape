@@ -36,7 +36,7 @@ TEST(Index, WireFormat) {
   ASSERT_EQ(tape_index_decode_entry(tape_bytes_view{bytes, 60}, &out), TAPE_OK);
   sameChunk(out, chunks[0]);
   for (size_t i = 0; i < sizeof bytes; ++i) {
-    ASSERT_EQ(tape_index_decode_entry(tape_bytes_view{bytes, i}, &out), TAPE_TRUNCATED);
+    ASSERT_EQ(tape_index_decode_entry(tape_bytes_view{bytes, i}, &out), TAPE_CORRUPTED);
   }
   const tape_chunk_descriptor large = {
       UINT32_MAX,
@@ -139,7 +139,7 @@ static void checkTail(
     tape_status status = mode ? tape_index_read_stream(readOne, &s, &reader)
                               : tape_index_read_buffer(tape_bytes_view{bytes, size}, &reader);
     if (size < 16) {
-      ASSERT_EQ(status, TAPE_TRUNCATED);
+      ASSERT_EQ(status, TAPE_CORRUPTED);
       continue;
     }
     ASSERT_EQ(status, TAPE_OK);
@@ -163,12 +163,12 @@ TEST(Index, TruncatedAndInvalidEntries) {
   ASSERT_EQ(tape_index_write_buffer(&index, bytes, sizeof bytes, &size), TAPE_OK);
   for (size_t n = 0; n <= size; ++n) {
     const size_t payload = n < 16 ? 0 : n - 16;
-    checkTail(bytes, n, payload / 60, payload % 60 ? TAPE_TRUNCATED : TAPE_EOF);
+    checkTail(bytes, n, payload / 60, payload % 60 ? TAPE_CORRUPTED : TAPE_EOF);
   }
   memset(bytes + 136 + 12, 0, 8); // zero chunk length
-  checkTail(bytes, size, 2, TAPE_INVALID);
+  checkTail(bytes, size, 2, TAPE_CORRUPTED);
   ASSERT_EQ(tape_index_encode_entry(chunks, bytes + 76, 60), TAPE_OK);
-  checkTail(bytes, size, 1, TAPE_INVALID);
+  checkTail(bytes, size, 1, TAPE_CORRUPTED);
 }
 
 TEST(Index, InvalidInput) {
@@ -176,7 +176,7 @@ TEST(Index, InvalidInput) {
   ASSERT_EQ(tape_index_read_stream(failRead, nullptr, &reader), TAPE_IO_ERROR);
   ASSERT_EQ(tape_index_read_file(nullptr, &reader), TAPE_INVALID);
   uint8_t bytes[196] = {};
-  ASSERT_EQ(tape_index_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &reader), TAPE_INVALID);
+  ASSERT_EQ(tape_index_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &reader), TAPE_CORRUPTED);
   tape_chunk_descriptor bad[] = {chunks[0], chunks[0]};
   tape_index index = {uuid, bad, 2};
   Stream s = {bytes, sizeof bytes, 0};

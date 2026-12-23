@@ -21,10 +21,10 @@ void check(const tape_status status) {
     throw nb::value_error("Topic already registered");
   case TAPE_EOF:
     throw nb::stop_iteration();
-  case TAPE_TRUNCATED:
-    throw nb::value_error("Truncated tape");
+  case TAPE_CORRUPTED:
+    throw nb::value_error("Corrupted tape");
   case TAPE_INVALID:
-    throw nb::value_error("Invalid tape or argument");
+    throw nb::value_error("Invalid argument");
   case TAPE_NO_SPACE:
     throw nb::value_error("Chunk exceeds max_body_size");
   case TAPE_NO_MEMORY:

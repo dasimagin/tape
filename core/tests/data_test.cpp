@@ -155,25 +155,25 @@ TEST_P(DataRoundTrip, RoundTrip) {
     const tape_status status =
         tape_data_read_buffer(&meta, tape_bytes_view{buffer, n}, sizeof buffer, &r);
     if (n < 16) {
-      ASSERT_EQ(status, TAPE_TRUNCATED);
+      ASSERT_EQ(status, TAPE_CORRUPTED);
       continue;
     }
     ASSERT_EQ(status, TAPE_OK);
-    ASSERT_EQ(tape_data_next(&r, &chunk), (n == 16 ? TAPE_EOF : TAPE_TRUNCATED));
+    ASSERT_EQ(tape_data_next(&r, &chunk), (n == 16 ? TAPE_EOF : TAPE_CORRUPTED));
     tape_data_reader_close(&r);
   }
   s.data = buffer;
   s.size = size - 1;
   s.pos = 0;
   ASSERT_EQ(tape_data_read_stream(&meta, readOne, &s, sizeof buffer, &r), TAPE_OK);
-  ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_TRUNCATED);
+  ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_CORRUPTED);
   tape_data_reader_close(&r);
   if (topic != 7) {
     memset(buffer + 44, 0, size - 44);
     ASSERT_EQ(
         tape_data_read_buffer(&meta, tape_bytes_view{buffer, size}, sizeof buffer, &r),
         TAPE_OK);
-    ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_INVALID);
+    ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_CORRUPTED);
     tape_data_reader_close(&r);
   }
 }
@@ -250,10 +250,10 @@ TEST(Data, MixedRecording) {
   }
   tape_chunk_descriptor bad = entries[0];
   bad.length++;
-  ASSERT_EQ(tape_data_read_indexed(&r, &bad, &chunk), TAPE_INVALID);
+  ASSERT_EQ(tape_data_read_indexed(&r, &bad, &chunk), TAPE_CORRUPTED);
   bad = entries[1];
   bad.source.min++;
-  ASSERT_EQ(tape_data_read_indexed(&r, &bad, &chunk), TAPE_INVALID);
+  ASSERT_EQ(tape_data_read_indexed(&r, &bad, &chunk), TAPE_CORRUPTED);
   tape_data_reader_close(&r);
   tape_meta_free(meta);
 }
@@ -276,7 +276,7 @@ TEST(Data, InvalidData) {
   tape_data_reader r;
   tape_chunk chunk;
   bytes[0] ^= 1;
-  ASSERT_EQ(tape_data_read_buffer(&meta, data, 256, &r), TAPE_INVALID);
+  ASSERT_EQ(tape_data_read_buffer(&meta, data, 256, &r), TAPE_CORRUPTED);
   bytes[0] ^= 1;
   ASSERT_EQ(tape_data_read_buffer(&meta, data, 26, &r), TAPE_OK);
   ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_NO_SPACE);
@@ -286,7 +286,7 @@ TEST(Data, InvalidData) {
   for (size_t i = 0; i < sizeof fields / sizeof fields[0]; ++i) {
     bytes[fields[i]] ^= 1;
     ASSERT_EQ(tape_data_read_buffer(&meta, data, 256, &r), TAPE_OK);
-    ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_INVALID);
+    ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_CORRUPTED);
     tape_data_reader_close(&r);
     bytes[fields[i]] ^= 1;
   }

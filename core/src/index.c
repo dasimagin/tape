@@ -13,7 +13,7 @@ tape_status tape_index_decode_entry(const tape_bytes_view bytes, tape_chunk_desc
     return TAPE_INVALID;
   }
   if (bytes.size < TAPE_INDEX_ENTRY_SIZE) {
-    return TAPE_TRUNCATED;
+    return TAPE_CORRUPTED;
   }
   const uint8_t* const p = bytes.data;
   const tape_chunk_descriptor entry = {
@@ -25,7 +25,7 @@ tape_status tape_index_decode_entry(const tape_bytes_view bytes, tape_chunk_desc
       .message_count = load_u64(p + 52),
   };
   if (!valid_entry(&entry)) {
-    return TAPE_INVALID;
+    return TAPE_CORRUPTED;
   }
   *out = entry;
   return TAPE_OK;

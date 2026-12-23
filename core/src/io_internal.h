@@ -26,7 +26,7 @@ static inline tape_status read_exact(
     }
     if (!n) {
       if (!eof || offset) {
-        return TAPE_TRUNCATED;
+        return TAPE_CORRUPTED;
       }
       *eof = true;
       break;

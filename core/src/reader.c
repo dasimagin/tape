@@ -36,7 +36,7 @@ static tape_status read_at(
     uint8_t* data,
     size_t size) {
   if (offset > input->size || size > input->size - offset) {
-    return TAPE_TRUNCATED;
+    return TAPE_CORRUPTED;
   }
   while (size) {
     const size_t n = input->read(input->context, offset, data, size);
@@ -44,7 +44,7 @@ static tape_status read_at(
       return TAPE_IO_ERROR;
     }
     if (!n) {
-      return TAPE_TRUNCATED;
+      return TAPE_CORRUPTED;
     }
     data += n;
     offset += n;
@@ -59,7 +59,7 @@ static tape_status check_header(const tape_input* const input, const tape_uuid u
   if (status != TAPE_OK) {
     return status;
   }
-  return memcmp(header.bytes, uuid.bytes, sizeof header.bytes) ? TAPE_INVALID : TAPE_OK;
+  return memcmp(header.bytes, uuid.bytes, sizeof header.bytes) ? TAPE_CORRUPTED : TAPE_OK;
 }
 
 tape_status tape_reader_open(
@@ -76,7 +76,7 @@ tape_status tape_reader_open(
   if (source->meta.size < sizeof(tape_uuid) || source->index.size < sizeof(tape_uuid) ||
       source->data.size < sizeof(tape_uuid) ||
       (source->index.size - sizeof(tape_uuid)) % TAPE_INDEX_ENTRY_SIZE) {
-    return TAPE_TRUNCATED;
+    return TAPE_CORRUPTED;
   }
   if (source->meta.size > SIZE_MAX) {
     return TAPE_OVERFLOW;
@@ -291,7 +291,7 @@ static tape_status read_chunk(tape_query* const q) {
     return TAPE_NO_SPACE;
   }
   if (offset > input->size || length > input->size - offset) {
-    return TAPE_TRUNCATED;
+    return TAPE_CORRUPTED;
   }
   if (!reserve_bytes(&q->data.stored, (size_t)length)) {
     return TAPE_NO_MEMORY;

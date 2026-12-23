@@ -30,7 +30,7 @@ typedef enum : uint8_t {
 typedef enum : uint32_t {
   TAPE_OK = 0,
   TAPE_INVALID = 1,
-  TAPE_TRUNCATED = 2,
+  TAPE_CORRUPTED = 2,
   TAPE_NO_SPACE = 3,
   TAPE_OVERFLOW = 4,
   TAPE_NO_MEMORY = 5,

@@ -100,7 +100,7 @@ class TapeTest(unittest.TestCase):
                 path = self.path / name
                 raw = path.read_bytes()
                 path.write_bytes(raw[:-1])
-                with self.assertRaisesRegex(ValueError, "Truncated tape"):
+                with self.assertRaisesRegex(ValueError, "Corrupted tape"):
                     tape.Reader(self.path)
                 path.write_bytes(raw)
         with tape.Reader(self.path) as r:

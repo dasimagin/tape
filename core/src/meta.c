@@ -192,7 +192,7 @@ tape_status tape_meta_plan_index_read(
 
   // Cut out only ranges known to be irrelevant. Adjacent reads stay merged.
   if (index_size < sizeof(tape_uuid)) {
-    return TAPE_TRUNCATED;
+    return TAPE_CORRUPTED;
   }
   const uint64_t covered = covered_end(meta, topic, index_size);
   uint64_t start = sizeof(tape_uuid);

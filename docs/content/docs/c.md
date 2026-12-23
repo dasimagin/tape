@@ -74,8 +74,8 @@ open returns no handle. Closing a writer always consumes it.
 | Status | Recoverable | Value | Meaning |
 | --- | --- | --- | --- |
 | `TAPE_OK` | Yes | 0 | The operation succeeded. |
-| `TAPE_INVALID` | Depends | 1 | An argument or recording is invalid. |
-| `TAPE_TRUNCATED` | No | 2 | Required input bytes are missing. |
+| `TAPE_INVALID` | Depends | 1 | An argument is invalid. |
+| `TAPE_CORRUPTED` | No | 2 | The recording is damaged or truncated. |
 | `TAPE_NO_SPACE` | No | 3 | A buffer is too small or a chunk exceeds the configured size limit. |
 | `TAPE_OVERFLOW` | Depends | 4 | A value exceeds the supported range. |
 | `TAPE_NO_MEMORY` | Depends | 5 | Memory allocation failed. |
@@ -316,7 +316,7 @@ typedef struct {
 Each `read` callback fills up to `size` bytes at the absolute byte offset
 and returns the number of bytes copied. The reader retries short reads.
 Return zero at EOF or `SIZE_MAX` on error. An unexpected EOF returns
-`TAPE_TRUNCATED`. A failed callback returns `TAPE_IO_ERROR`.
+`TAPE_CORRUPTED`. A failed callback returns `TAPE_IO_ERROR`.
 
 The caller owns the inputs and keeps their contexts alive until
 `tape_reader_close()` returns. Queries on separate threads may call

@@ -192,7 +192,7 @@ TEST(Meta, WireFormat) {
 
   for (size_t n = 0; n < sizeof bytes; ++n) {
     // A prefix ending at a record boundary is a valid shorter tape.
-    const tape_status expected = (n == 16 || n == 41) ? TAPE_OK : TAPE_TRUNCATED;
+    const tape_status expected = (n == 16 || n == 41) ? TAPE_OK : TAPE_CORRUPTED;
     ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, n}, &meta), expected);
     ASSERT_EQ((meta != nullptr), (expected == TAPE_OK));
     tape_meta_free(meta);
@@ -204,24 +204,24 @@ TEST(Meta, WireFormat) {
   ASSERT_EQ(tape_meta_read_stream(failRead, nullptr, &meta), TAPE_IO_ERROR);
   ASSERT_FALSE(meta);
   bytes[50] = 9; // missing type
-  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_INVALID);
+  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_CORRUPTED);
   bytes[50] = 5;
   bytes[55] = 1; // unknown compression with a valid low byte
-  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_INVALID);
+  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_CORRUPTED);
   Stream invalid = {.data = bytes, .size = sizeof bytes};
-  ASSERT_EQ(tape_meta_read_stream(readOne, &invalid, &meta), TAPE_INVALID);
+  ASSERT_EQ(tape_meta_read_stream(readOne, &invalid, &meta), TAPE_CORRUPTED);
   bytes[55] = 0;
   bytes[56] = 0xff; // name extends past the record
-  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_INVALID);
+  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_CORRUPTED);
   bytes[56] = 4;
   bytes[25] = 0xff; // encoding extends past the record
-  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_INVALID);
+  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_CORRUPTED);
   bytes[25] = 3;
   bytes[32] = 0xff; // type name extends past the record
-  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_INVALID);
+  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_CORRUPTED);
   bytes[32] = 1;
   bytes[37] = 0xff; // schema extends past the record
-  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_INVALID);
+  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_CORRUPTED);
 }
 
 TEST(Meta, FileHeader) {
@@ -234,9 +234,9 @@ TEST(Meta, FileHeader) {
   const tape_meta* decoded;
   for (size_t n = 0; n < sizeof bytes; ++n) {
     Stream s = {.data = bytes, .size = n};
-    ASSERT_EQ(tape_meta_read_stream(readOne, &s, &decoded), TAPE_TRUNCATED);
+    ASSERT_EQ(tape_meta_read_stream(readOne, &s, &decoded), TAPE_CORRUPTED);
     ASSERT_FALSE(decoded);
-    ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, n}, &decoded), TAPE_TRUNCATED);
+    ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, n}, &decoded), TAPE_CORRUPTED);
     ASSERT_FALSE(decoded);
   }
   for (size_t i = 6; i <= 8; i += 2) {
@@ -244,9 +244,9 @@ TEST(Meta, FileHeader) {
     meta.uuid.bytes[i] = 0;
     ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_INVALID);
     const tape_bytes_view bad = {meta.uuid.bytes, 16};
-    ASSERT_EQ(tape_meta_read_buffer(bad, &decoded), TAPE_INVALID);
+    ASSERT_EQ(tape_meta_read_buffer(bad, &decoded), TAPE_CORRUPTED);
     Stream s = {.data = meta.uuid.bytes, .size = 16};
-    ASSERT_EQ(tape_meta_read_stream(readOne, &s, &decoded), TAPE_INVALID);
+    ASSERT_EQ(tape_meta_read_stream(readOne, &s, &decoded), TAPE_CORRUPTED);
   }
 }
 
@@ -349,7 +349,7 @@ TEST(Meta, SparseIndex) {
   Ranges r = {};
   ASSERT_EQ(
       tape_meta_plan_index_read(&meta, 15, 7, TAPE_PUBLISH_TIME, time, collect, &r),
-      TAPE_TRUNCATED);
+      TAPE_CORRUPTED);
   ASSERT_EQ(tape_meta_plan_index_read(&meta, 16, 7, TAPE_PUBLISH_TIME, time, collect, &r), TAPE_OK);
   ASSERT_FALSE(r.count);
   ASSERT_EQ(
@@ -448,21 +448,21 @@ TEST(Meta, SegmentFormat) {
   ASSERT_EQ(memcmp(bytes + prefix, record, sizeof record), 0);
   const tape_meta* decoded;
   for (size_t n = prefix + 1; n < size; ++n) {
-    ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, n}, &decoded), TAPE_TRUNCATED);
+    ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, n}, &decoded), TAPE_CORRUPTED);
     ASSERT_FALSE(decoded);
     Stream s = {.data = bytes, .size = n};
-    ASSERT_EQ(tape_meta_read_stream(readOne, &s, &decoded), TAPE_TRUNCATED);
+    ASSERT_EQ(tape_meta_read_stream(readOne, &s, &decoded), TAPE_CORRUPTED);
     ASSERT_FALSE(decoded);
   }
   FILE* const file = tmpfile();
   ASSERT_TRUE(file);
   ASSERT_EQ(fwrite(bytes, 1, size - 1, file), size - 1);
   ASSERT_EQ(fseek(file, 0, SEEK_SET), 0);
-  ASSERT_EQ(tape_meta_read_file(file, &decoded), TAPE_TRUNCATED);
+  ASSERT_EQ(tape_meta_read_file(file, &decoded), TAPE_CORRUPTED);
   ASSERT_FALSE(decoded);
   ASSERT_EQ(fclose(file), 0);
   bytes[prefix + 5] = 8;
-  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, size}, &decoded), TAPE_INVALID);
+  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, size}, &decoded), TAPE_CORRUPTED);
   meta.index_segment_count = 2;
   ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_INVALID);
   meta.index_segment_count = 1;

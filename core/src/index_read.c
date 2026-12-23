@@ -9,11 +9,11 @@ tape_status tape_index_read_buffer(const tape_bytes_view buffer, tape_index_read
   }
   tape_uuid uuid;
   if (buffer.size < sizeof uuid.bytes) {
-    return TAPE_TRUNCATED;
+    return TAPE_CORRUPTED;
   }
   memcpy(uuid.bytes, buffer.data, sizeof uuid.bytes);
   if (!tape_uuid_is_valid(uuid)) {
-    return TAPE_INVALID;
+    return TAPE_CORRUPTED;
   }
   *reader = (tape_index_reader){
       .uuid = uuid,
@@ -36,7 +36,7 @@ tape_status tape_index_read_stream(
     return status;
   }
   if (!tape_uuid_is_valid(uuid)) {
-    return TAPE_INVALID;
+    return TAPE_CORRUPTED;
   }
   *reader = (tape_index_reader){
       .uuid = uuid,
@@ -66,7 +66,7 @@ static tape_status read_entry(tape_index_reader* const reader, tape_chunk_descri
     return TAPE_EOF;
   }
   if (bytes->size < TAPE_INDEX_ENTRY_SIZE) {
-    return TAPE_TRUNCATED;
+    return TAPE_CORRUPTED;
   }
   const tape_status status = tape_index_decode_entry(*bytes, entry);
   bytes->data += TAPE_INDEX_ENTRY_SIZE;
@@ -84,7 +84,7 @@ tape_status tape_index_next(tape_index_reader* const reader, tape_chunk_descript
   tape_chunk_descriptor entry;
   tape_status status = read_entry(reader, &entry);
   if (status == TAPE_OK && entry.offset < reader->data_end) {
-    status = TAPE_INVALID;
+    status = TAPE_CORRUPTED;
   }
   if (status == TAPE_OK) {
     reader->data_end = entry.offset + entry.length;

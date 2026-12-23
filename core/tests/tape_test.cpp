@@ -78,7 +78,7 @@ TEST(Tape, UuidHeader) {
   ASSERT_EQ(ms, 1645557742000ULL);
   tape_bytes_view header = {v4.bytes, sizeof v4.bytes};
   tape_reader* r;
-  ASSERT_EQ(openReader(header, header, header, &r), TAPE_INVALID);
+  ASSERT_EQ(openReader(header, header, header, &r), TAPE_CORRUPTED);
   tape_uuid other = uuid;
   other.bytes[15] ^= 1;
   header = tape_bytes_view{other.bytes, sizeof other.bytes};
@@ -88,7 +88,7 @@ TEST(Tape, UuidHeader) {
   tape_reader_close(r);
   ASSERT_EQ(
       openReader(header, header, tape_bytes_view{uuid.bytes, 16}, &r),
-      TAPE_INVALID);
+      TAPE_CORRUPTED);
   Stream output = {};
   const tape_sink outputs = sink(&output, &output, &output);
   tape_writer* w;
@@ -252,7 +252,7 @@ TEST(Tape, Recording) {
   tape_query_close(q);
   tape_reader_close(r);
   i[0] ^= 1;
-  ASSERT_EQ(openReader(view(meta), view(index), view(data), &r), TAPE_INVALID);
+  ASSERT_EQ(openReader(view(meta), view(index), view(data), &r), TAPE_CORRUPTED);
 }
 
 TEST(Tape, SegmentCoverage) {
@@ -431,7 +431,7 @@ TEST(Tape, IndexBoundaries) {
   const tape_bytes_view header = {bytes, sizeof(tape_uuid)};
   tape_reader* r;
   for (size_t n = sizeof(tape_uuid) + 1; n < sizeof bytes; ++n) {
-    ASSERT_EQ(openReader(header, {bytes, n}, header, &r), TAPE_TRUNCATED);
+    ASSERT_EQ(openReader(header, {bytes, n}, header, &r), TAPE_CORRUPTED);
     ASSERT_EQ(r, nullptr);
   }
   ASSERT_EQ(openReader(header, {bytes, sizeof bytes}, header, &r), TAPE_OK);
@@ -439,7 +439,7 @@ TEST(Tape, IndexBoundaries) {
   ASSERT_EQ(tape_reader_query(r, nullptr, 0, TAPE_PUBLISH_TIME, {0, UINT64_MAX}, &q), TAPE_OK);
   tape_topic_id topic;
   tape_message message;
-  ASSERT_EQ(tape_query_next(q, &topic, &message), TAPE_INVALID);
+  ASSERT_EQ(tape_query_next(q, &topic, &message), TAPE_CORRUPTED);
   tape_query_close(q);
   tape_reader_close(r);
 }
@@ -453,7 +453,7 @@ TEST(Tape, ReaderInputErrors) {
   source.data.read = nullptr;
   ASSERT_EQ(tape_reader_open(&source, nullptr, &r), TAPE_INVALID);
   source.data.read = [](void*, uint64_t, uint8_t*, size_t) -> size_t { return 0; };
-  ASSERT_EQ(tape_reader_open(&source, nullptr, &r), TAPE_TRUNCATED);
+  ASSERT_EQ(tape_reader_open(&source, nullptr, &r), TAPE_CORRUPTED);
   source.data.read = [](void*, uint64_t, uint8_t*, size_t) { return SIZE_MAX; };
   ASSERT_EQ(tape_reader_open(&source, nullptr, &r), TAPE_IO_ERROR);
   source.data.read = [](void*, uint64_t, uint8_t*, size_t n) { return n + 1; };

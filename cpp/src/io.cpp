@@ -83,7 +83,7 @@ Result<void> Mapping::open(const std::filesystem::path& path) {
   }
   if (info.st_size < static_cast<off_t>(sizeof(Uuid))) {
     ::close(fd);
-    return std::unexpected(Status::Truncated);
+    return std::unexpected(Status::Corrupted);
   }
   const auto size = static_cast<size_t>(info.st_size);
   void* const p = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
