@@ -14,6 +14,7 @@ typedef struct {
 } tape_bytes_view;
 
 typedef int64_t tape_ssize; // byte count or a negative error
+typedef uint32_t tape_type_id;
 typedef uint32_t tape_topic_id;
 typedef uint64_t tape_timestamp; // nanoseconds
 

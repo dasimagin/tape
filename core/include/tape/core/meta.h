@@ -2,8 +2,6 @@
 
 #include <tape/core/common.h>
 
-typedef uint32_t tape_type_id;
-
 typedef struct {
   tape_type_id id;
   tape_string_view name;
