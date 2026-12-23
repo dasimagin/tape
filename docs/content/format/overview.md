@@ -11,8 +11,7 @@ A tape consists of three **append-only** files with a shared `uuid`.
 Open the recording after the writer closes successfully. Keep all three
 files unchanged while reading.
 
-- [`meta`](meta/) stores topics, per-topic compression, message types, optional schemas and
-  optional [index segments](meta/#index-segment).
+- [`meta`](meta/) stores topics, per-topic compression, message types and optional schemas.
 - [`index`](index/) maps each chunk's topic and time range to a byte
   range in `data`.
 - [`data`](data/) stores timestamped messages in chunks. Each chunk

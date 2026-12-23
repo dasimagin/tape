@@ -125,13 +125,11 @@ an append-only sequence of records. The `data` file stores a sequence of chunks.
 Each `meta` record carries its kind and payload size. How to identify new
 record kinds in the fixed-size `index` entries remains open.
 
-### Two-level index
+### In-memory index
 
+[{{< badge "Metadata discovery" >}}](#req-metadata-discovery)
 [{{< badge "Random access" >}}](#req-random-access)
-[{{< badge "Multiple timelines" >}}](#req-multiple-timelines)
 
-For large indexes, writers can add optional index segments to `meta`.
-Each segment summarizes consecutive `index` entries for one topic, with
-time ranges on both timelines. For each requested topic, readers check
-matching segments and scan the tail after its last segment. Without
-segments for that topic, readers start at the first entry.
+Readers load the entire `index` when opening a tape and group its entries by
+topic. This also provides the time range and message count of each topic.
+With 1 MiB chunks, the index takes about 60 MB per 1 TB of uncompressed data.
