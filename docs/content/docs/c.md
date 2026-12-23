@@ -97,6 +97,7 @@ available for new queries.
 ### UUID
 
 Each tape has one UUIDv7 shared by all three [file headers](../format/#file-header).
+Generate it or supply your own. `tape_writer_open()` rejects other UUID versions.
 The UUID timestamp is measured in milliseconds since the Unix epoch.
 
 ```c
@@ -105,8 +106,6 @@ typedef struct {
 } tape_uuid;
 
 [[nodiscard]] tape_status tape_uuid_generate(tape_uuid* const out);
-
-bool tape_uuid_is_valid(const tape_uuid uuid);
 
 [[nodiscard]] tape_status tape_uuid_timestamp_ms(const tape_uuid uuid, uint64_t* const out);
 ```

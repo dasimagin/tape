@@ -79,7 +79,8 @@ TEST(Tape, RoundTrip) {
 
   const auto r = tape::Reader::open(path);
   ASSERT_TRUE(r);
-  ASSERT_TRUE(tape_uuid_is_valid(r->uuid()));
+  uint64_t ms;
+  ASSERT_EQ(tape_uuid_timestamp_ms(r->uuid(), &ms), TAPE_OK);
   std::vector<tape::TopicDescriptor> topics;
   std::vector<tape::TypeDescriptor> types;
   {

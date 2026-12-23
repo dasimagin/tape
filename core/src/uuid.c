@@ -2,7 +2,7 @@
 #define _DEFAULT_SOURCE
 #endif
 
-#include <tape/core/uuid.h>
+#include "core/src/common.h"
 
 #include <time.h>
 
@@ -15,10 +15,6 @@
 #else
 #include <unistd.h>
 #endif
-
-bool tape_uuid_is_valid(const tape_uuid uuid) {
-  return (uuid.bytes[6] & 0xf0) == 0x70 && (uuid.bytes[8] & 0xc0) == 0x80;
-}
 
 tape_status tape_uuid_timestamp_ms(const tape_uuid uuid, uint64_t* const out) {
   if (!out || !tape_uuid_is_valid(uuid)) {
