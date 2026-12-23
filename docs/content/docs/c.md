@@ -238,12 +238,9 @@ the location of each committed chunk to `index`.
 ```c
 typedef size_t (*tape_write_fn)(void* const context, const uint8_t* const data, const size_t size);
 
-typedef bool (*tape_flush_fn)(void* const context);
-
 typedef struct {
   void* context;
   tape_write_fn write;
-  tape_flush_fn flush; // optional
 } tape_output;
 
 typedef struct {
@@ -253,14 +250,12 @@ typedef struct {
 } tape_sink;
 ```
 
-Each output starts empty. The writer passes its `context` to both callbacks.
+Each output starts empty. The writer passes its `context` to `write`, which
+returns the number of bytes written. The writer retries short writes.
+Zero or `SIZE_MAX` signals failure.
 
-- **`write`** returns the number of bytes written. The writer retries short
-  writes. Zero or `SIZE_MAX` signals failure.
-- **`flush`** returns `true` on success and `false` on failure.
-
-The caller owns the outputs and closes them after `tape_writer_close()`
-returns.
+The caller owns the outputs, including flushing them, and closes them after
+`tape_writer_close()` returns.
 
 ## Reader
 

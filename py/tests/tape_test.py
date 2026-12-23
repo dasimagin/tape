@@ -53,13 +53,13 @@ class TapeTest(unittest.TestCase):
             t = w.topics.add("a", "bytes", compression=tape.Compression.LZ4)
             for i in range(2):
                 w.write(t, b"abc", i)
+            w.flush()
             self.assertEqual((self.path / "index").stat().st_size, 16 + 60)
             before = (self.path / "meta").stat().st_size
-            w.write(t, b"c", 2)
-            w.write(t, b"d", 3)
-            self.assertEqual((self.path / "meta").stat().st_size - before, 57)
-            w.write(t, b"e", 4)
+            for i in range(2, 5):
+                w.write(t, b"d", i)
             w.flush()
+            self.assertEqual((self.path / "meta").stat().st_size - before, 57)
             self.assertEqual((self.path / "index").stat().st_size, 16 + 3 * 60)
         with tape.Reader(self.path) as r:
             self.assertEqual([m.publish_ts for m in r.read(start=3)], [3, 4])

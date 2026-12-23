@@ -30,13 +30,9 @@ typedef struct {
 // Return SIZE_MAX on error. Zero also signals failure.
 typedef size_t (*tape_write_fn)(void* const context, const uint8_t* const data, const size_t size);
 
-// Return false on failure.
-typedef bool (*tape_flush_fn)(void* const context);
-
 typedef struct {
   void* context;
   tape_write_fn write;
-  tape_flush_fn flush; // optional
 } tape_output;
 
 typedef struct {

@@ -23,9 +23,9 @@ API tape_writer* create(const size_t bytes, const size_t messages, const size_t 
   }
   tape_writer* w;
   const tape_sink sink = {
-      .meta = {(void*)0, append, nullptr},
-      .index = {(void*)1, append, nullptr},
-      .data = {(void*)2, append, nullptr},
+      .meta = {(void*)0, append},
+      .index = {(void*)1, append},
+      .data = {(void*)2, append},
   };
   const tape_writer_options opts = {
       .chunk = {.bytes = bytes, .count = messages},

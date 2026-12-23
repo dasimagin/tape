@@ -9,8 +9,6 @@ static size_t write_bytes(void* const file, const uint8_t* const data, const siz
   return ferror(file) ? SIZE_MAX : written;
 }
 
-static bool flush(void* const file) { return fflush(file) == 0; }
-
 static tape_status record_hello(const tape_sink* const sink) {
   tape_uuid uuid;
   tape_status status = tape_uuid_generate(&uuid);
@@ -65,9 +63,9 @@ int main(const int argc, char** const argv) {
   FILE* const index = fopen("index", "wbx");
   FILE* const data = fopen("data", "wbx");
   const tape_sink sink = {
-      .meta = {meta, write_bytes, flush},
-      .index = {index, write_bytes, flush},
-      .data = {data, write_bytes, flush},
+      .meta = {meta, write_bytes},
+      .index = {index, write_bytes},
+      .data = {data, write_bytes},
   };
 
   bool ok = meta && index && data && record_hello(&sink) == TAPE_OK;

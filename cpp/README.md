@@ -45,7 +45,7 @@ Each input exposes `size()` and `read(offset, buffer)` for random access.
 `Writer::open(std::move(sink))` takes ownership of three sequential
 `Output` objects in a `Sink`. Each write consumes the entire byte span
 before returning. A stream that queues work must copy the bytes.
-The core can flush after each chunk. A flush does not close the stream.
+`Writer::flush()` ends the pending chunk and flushes all three streams.
 
 On success, the writer calls `close()` on data, meta and index, in that
 order. If finalization fails, the remaining streams

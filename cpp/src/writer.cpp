@@ -16,11 +16,6 @@ tape_output makeOutputStream(Output* const stream) {
         const auto result = output->write({data, size});
         return result ? size : SIZE_MAX;
       },
-      [](void* const ctx) {
-        auto* const output = static_cast<Output*>(ctx);
-        const auto result = output->flush();
-        return result.has_value();
-      },
   };
 }
 
@@ -133,7 +128,17 @@ Result<void> Writer::write(
   return detail::check(tape_writer_write(impl_->writer, &message));
 }
 
-Result<void> Writer::flush() { return detail::check(tape_writer_flush(impl_->writer)); }
+Result<void> Writer::flush() {
+  auto result = detail::check(tape_writer_flush(impl_->writer));
+  const auto& sink = impl_->sink;
+  for (auto* const output : {sink.data.get(), sink.meta.get(), sink.index.get()}) {
+    if (!result) {
+      break;
+    }
+    result = output->flush();
+  }
+  return result;
+}
 
 Result<void> Writer::close() { return impl_->close(); }
 

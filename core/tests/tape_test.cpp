@@ -6,9 +6,9 @@
 
 static tape_sink sink(Stream* const meta, Stream* const index, Stream* const data) {
   return tape_sink{
-      .meta = {meta, writeTwo, nullptr},
-      .index = {index, writeTwo, nullptr},
-      .data = {data, writeTwo, nullptr},
+      .meta = {meta, writeTwo},
+      .index = {index, writeTwo},
+      .data = {data, writeTwo},
   };
 }
 

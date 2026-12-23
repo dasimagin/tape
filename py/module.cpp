@@ -78,7 +78,6 @@ tape_output fileStream(FILE* const file) {
       [](void* const ctx, const uint8_t* const p, const size_t n) {
         return std::fwrite(p, 1, n, static_cast<FILE*>(ctx));
       },
-      [](void* const ctx) { return std::fflush(static_cast<FILE*>(ctx)) == 0; },
   };
 }
 
@@ -143,14 +142,25 @@ struct Writer {
     check(tape_writer_write(writer, &message));
   }
 
+  void flush() const {
+    check(tape_writer_flush(writer));
+    for (FILE* const file : {data.get(), meta.get(), index.get()}) {
+      if (std::fflush(file)) {
+        check(TAPE_IO_ERROR);
+      }
+    }
+  }
+
   void close() {
     if (!writer) {
       return;
     }
-    const auto status = tape_writer_close(std::exchange(writer, nullptr));
-    meta.reset();
-    data.reset();
-    index.reset();
+    auto status = tape_writer_close(std::exchange(writer, nullptr));
+    for (File* const file : {&data, &meta, &index}) {
+      if (std::fclose(file->release()) && status == TAPE_OK) {
+        status = TAPE_IO_ERROR;
+      }
+    }
     check(status);
   }
 };
@@ -245,7 +255,7 @@ NB_MODULE(_native, m) {
       .def(nb::init<nb::bytes, nb::bytes, nb::bytes, size_t, size_t, size_t>())
       .def("add", &Writer::add)
       .def("write", &Writer::write)
-      .def("flush", [](const Writer& w) { check(tape_writer_flush(w.writer)); })
+      .def("flush", &Writer::flush)
       .def("close", &Writer::close);
   nb::class_<Query>(m, "Query").def("__next__", &Query::next);
   nb::class_<Reader>(m, "Reader")
