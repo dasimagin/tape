@@ -74,10 +74,7 @@ static tape_status read_entry(tape_index_reader* const reader, tape_chunk_descri
   return status;
 }
 
-static tape_status next(
-    tape_index_reader* const reader,
-    tape_chunk_descriptor* const out,
-    const bool prefix) {
+tape_status tape_index_next(tape_index_reader* const reader, tape_chunk_descriptor* const out) {
   if (!reader || !out || !reader->data_end) {
     return TAPE_INVALID;
   }
@@ -86,12 +83,6 @@ static tape_status next(
   }
   tape_chunk_descriptor entry;
   tape_status status = read_entry(reader, &entry);
-  if (status == TAPE_STOP && reader->remaining.size) {
-    status = TAPE_INVALID;
-  }
-  if (prefix && status == TAPE_TRUNCATED) {
-    status = TAPE_EOF;
-  }
   if (status == TAPE_OK && entry.offset < reader->data_end) {
     status = TAPE_INVALID;
   }
@@ -101,14 +92,4 @@ static tape_status next(
   }
   reader->status = status;
   return status;
-}
-
-tape_status tape_index_next(tape_index_reader* const reader, tape_chunk_descriptor* const out) {
-  return next(reader, out, false);
-}
-
-tape_status tape_index_next_prefix(
-    tape_index_reader* const reader,
-    tape_chunk_descriptor* const out) {
-  return next(reader, out, true);
 }

@@ -4,7 +4,9 @@ weight: 5
 ---
 
 Write one message to `/imu` and read it back from a new recording.
-The examples use Node.js to save and load the three files.
+The SDK requires WebAssembly JavaScript Promise Integration (JSPI).
+The examples use Node.js 26 to save and load the three files.
+On Node.js 24.13.0, use `node --experimental-wasm-jspi`.
 
 ```sh
 bazel build //ts/examples:examples

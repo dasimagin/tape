@@ -132,13 +132,12 @@ static void checkTail(
     uint8_t* const bytes,
     const size_t size,
     const size_t count,
-    const tape_status strict,
-    const tape_status prefix) {
-  for (unsigned mode = 0; mode < 4; ++mode) {
+    const tape_status expected) {
+  for (unsigned mode = 0; mode < 2; ++mode) {
     tape_index_reader reader;
     Stream s = {bytes, size, 0};
-    tape_status status = mode & 1 ? tape_index_read_stream(readOne, &s, &reader)
-                                  : tape_index_read_buffer(tape_bytes_view{bytes, size}, &reader);
+    tape_status status = mode ? tape_index_read_stream(readOne, &s, &reader)
+                              : tape_index_read_buffer(tape_bytes_view{bytes, size}, &reader);
     if (size < 16) {
       ASSERT_EQ(status, TAPE_TRUNCATED);
       continue;
@@ -146,9 +145,9 @@ static void checkTail(
     ASSERT_EQ(status, TAPE_OK);
     tape_chunk_descriptor out;
     for (size_t i = 0; i <= count; ++i) {
-      status = mode & 2 ? tape_index_next_prefix(&reader, &out) : tape_index_next(&reader, &out);
+      status = tape_index_next(&reader, &out);
       if (i == count) {
-        ASSERT_EQ(status, (mode & 2 ? prefix : strict));
+        ASSERT_EQ(status, expected);
       } else {
         ASSERT_EQ(status, TAPE_OK);
         sameChunk(out, chunks[i]);
@@ -157,19 +156,19 @@ static void checkTail(
   }
 }
 
-TEST(Index, InterruptedWrite) {
+TEST(Index, TruncatedAndInvalidEntries) {
   uint8_t bytes[196];
   size_t size;
   const tape_index index = {uuid, chunks, 3};
   ASSERT_EQ(tape_index_write_buffer(&index, bytes, sizeof bytes, &size), TAPE_OK);
   for (size_t n = 0; n <= size; ++n) {
     const size_t payload = n < 16 ? 0 : n - 16;
-    checkTail(bytes, n, payload / 60, payload % 60 ? TAPE_TRUNCATED : TAPE_EOF, TAPE_EOF);
+    checkTail(bytes, n, payload / 60, payload % 60 ? TAPE_TRUNCATED : TAPE_EOF);
   }
   memset(bytes + 136 + 12, 0, 8); // zero chunk length
-  checkTail(bytes, size, 2, TAPE_INVALID, TAPE_INVALID);
+  checkTail(bytes, size, 2, TAPE_INVALID);
   ASSERT_EQ(tape_index_encode_entry(chunks, bytes + 76, 60), TAPE_OK);
-  checkTail(bytes, size, 1, TAPE_INVALID, TAPE_INVALID);
+  checkTail(bytes, size, 1, TAPE_INVALID);
 }
 
 TEST(Index, InvalidInput) {

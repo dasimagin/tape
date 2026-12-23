@@ -42,14 +42,6 @@ extern "C" {
     const tape_stream_read_fn read,
     void* const context,
     const tape_meta** const out);
-// Allow EOF inside the last record after a complete file header.
-[[nodiscard]] tape_status tape_meta_read_buffer_prefix(
-    const tape_bytes_view buffer,
-    const tape_meta** const out);
-[[nodiscard]] tape_status tape_meta_read_stream_prefix(
-    const tape_stream_read_fn read,
-    void* const context,
-    const tape_meta** const out);
 void tape_meta_free(const tape_meta* const meta);
 
 [[nodiscard]] tape_status tape_meta_encoded_size(const tape_meta* const meta, size_t* const size);

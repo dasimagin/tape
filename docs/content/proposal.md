@@ -16,6 +16,8 @@ supporting tools.
 
 ## Requirements
 
+Readers open complete recordings. The files remain unchanged while in use.
+
 - [ ] {{< requirement "Topic model" >}} Store messages grouped by topic. Each topic
   has a single message type.
 - [ ] {{< requirement "Multiple timelines" >}} Tape is a time-based container with
@@ -30,14 +32,6 @@ supporting tools.
   per-topic time ranges without scanning the entire tape.
 - [ ] {{< requirement "Random access" >}} Low-latency random access by topic and time
   for local files and cloud storage.
-- [ ] {{< requirement "Streaming" >}} Tape supports sequential processing of both
-  complete and in-progress recordings:
-  - [ ] Sequential reads and writes without seeking or knowing the final recording size.
-  - [ ] Incremental message decoding while recording.
-  - [ ] Memory usage independent of recording duration.
-  - [ ] Explicit end-of-stream signal.
-  - [ ] All committed data remain readable after a writer crash without recovery
-    or index rebuilding.
 - [ ] {{< requirement "Per-topic compression" >}} Lossless compression at the container
   level by topic (zstd or lz4), regardless of message format.
 - [ ] {{< requirement "SDK bindings" >}} The core library can be easily wrapped for
@@ -68,10 +62,7 @@ supporting tools.
 | Schema | Yes | Yes | Yes | Yes |
 | Metadata discovery | *File time range*[^ranges] | Yes | Yes | *Bag time range*[^ranges] |
 | RA (local) | Yes | Yes[^rrd-footer] | Yes | Yes |
-| Streaming (local) | Yes | Yes | *Header rewrites*[^vrs-header] | **No** |
 | RA (cloud) | Yes | *Via Rerun Hub*[^hub] | *Custom backend* | **No** |
-| Streaming (cloud) | *S3 reads via CLI* | *Via Rerun Hub*[^hub] | *Custom backend* | **No** |
-| Resilience | *Recovery tool* | *Linear scan* | *Index rebuild* | *Resilient preset* |
 | Per-topic compression | *Per chunk* | *Per chunk* | Yes | *File or message* |
 | SDK bindings | *Separate SDKs*[^mcap-sdk] | *C++, Python* | *C++, Python* | *C++, Python* |
 | Browser[^browser] | Yes | Yes | **No** | **No** |
@@ -82,7 +73,6 @@ supporting tools.
 [^mcap-time]: [MCAP](https://mcap.dev/spec) stores both publish and log time but indexes only log time.
 [^ranges]: [MCAP](https://mcap.dev/spec) and [Rosbag2 (SQLite3)](https://github.com/ros2/rosbag2/blob/rolling/rosbag2_storage/include/rosbag2_storage/bag_metadata.hpp) store recording-wide time ranges in their metadata. Per-topic time ranges require additional queries.
 [^rrd-footer]: The [Rerun Viewer](https://rerun.io/docs/viewer/performance/limit-ram) uses the RRD footer index for on-demand loading. Without it, the viewer reads the entire file.
-[^vrs-header]: The [VRS writer](https://github.com/facebookresearch/vrs/blob/main/vrs/RecordFileWriter.h#L134-L141) can write data chunks sequentially but still updates the header and index in a separate file.
 [^hub]: [Rerun Hub](https://rerun.io/docs/concepts/query-and-transform/oss-server) supports S3. The open-source catalog server registers local files only.
 [^mcap-sdk]: [MCAP](https://github.com/foxglove/mcap) provides separate C++, Python and TypeScript implementations. Each maintains its own reader and writer.
 [^browser]: Browser support means a first-party reader or viewer that opens recordings directly in the browser.
@@ -126,7 +116,6 @@ same type often share byte patterns, which can improve compression.
 
 ### Three append-only files
 
-[{{< badge "Streaming" >}}](#req-streaming)
 [{{< badge "Extensibility" >}}](#req-extensibility)
 
 Store `meta`, `index`, and `data` in separate files so each can grow
@@ -135,13 +124,6 @@ an append-only sequence of records. The `data` file stores a sequence of chunks.
 
 Each `meta` record carries its kind and payload size. How to identify new
 record kinds in the fixed-size `index` entries remains open.
-
-Readers and writers can process all three sequentially without seeking
-or knowing the final recording size.
-
-Append an `index` entry to commit each chunk once its metadata and data are
-available. Readers can decode committed chunks immediately, even after a
-writer crash. A final stop token in `index` signals a clean shutdown.
 
 ### Two-level index
 

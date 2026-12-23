@@ -79,7 +79,7 @@ Result<Writer> Writer::open(Sink sink, const WriterOptions& options) {
       makeOutputStream(impl->sink.index.get()),
       makeOutputStream(impl->sink.data.get()),
   };
-  const auto status = tape_writer_open(uuid, output, options, &impl->writer);
+  const auto status = tape_writer_open(uuid, &output, &options, &impl->writer);
   if (status != TAPE_OK) {
     return std::unexpected(static_cast<Status>(status));
   }

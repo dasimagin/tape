@@ -2,7 +2,7 @@
 title: Index
 weight: 3
 url: /format/index/
-description: Binary layout, chunk commits and the stop token.
+description: Binary layout and chunk descriptors.
 ---
 
 ## Binary layout
@@ -12,10 +12,11 @@ description: Binary layout, chunk commits and the stop token.
 without padding. All integers are unsigned and little-endian.
 
 ```text
-index = uuid[16] entry[60]* stop[60]?
+index = uuid[16] entry[60]*
 ```
 
-Appending a complete, valid entry to `index` commits the corresponding chunk.
+An empty index contains only the 16-byte header. The remaining file size
+must be a multiple of 60 bytes.
 
 ## Chunk descriptor
 
@@ -40,10 +41,4 @@ Appending a complete, valid entry to `index` commits the corresponding chunk.
 3. Append the entry to `index`.
 
 For durable commits, persist the descriptors and chunk before the entry.
-Writers may batch writes while preserving this order. A streaming reader
-can deliver each committed chunk without waiting for an index segment.
-
-## Stop token
-
-The writer appends 60 zero bytes to `index` to signal the end of the
-recording. No entries may follow the stop token.
+Writers may batch writes while preserving this order.

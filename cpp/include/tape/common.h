@@ -27,7 +27,6 @@ enum class Status {
   NoMemory = TAPE_NO_MEMORY,
   IoError = TAPE_IO_ERROR,
   Eof = TAPE_EOF,
-  Stop = TAPE_STOP,
   AlreadyExists = TAPE_ALREADY_EXISTS,
 };
 

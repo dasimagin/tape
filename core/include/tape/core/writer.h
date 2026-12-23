@@ -23,10 +23,12 @@ typedef struct {
   tape_block_limits segment; // all zeros disable index segments
 } tape_writer_options;
 
+// The writer copies the sink and options. Keep the output contexts alive until close.
+// Pass nullptr for options to use 1 MiB per chunk and 256 entries per segment.
 [[nodiscard]] tape_status tape_writer_open(
     const tape_uuid uuid,
-    const tape_sink sink,
-    tape_writer_options options,
+    const tape_sink* const sink,
+    const tape_writer_options* const options,
     tape_writer** const out);
 
 // The writer copies names, encodings, schemas and payloads before returning.

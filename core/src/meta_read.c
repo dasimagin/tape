@@ -139,11 +139,7 @@ static tape_status parse_record(
 static tape_status finish(
     decoded_meta* const result,
     tape_status status,
-    const bool allow_partial_tail,
     const tape_meta** const out) {
-  if (allow_partial_tail && status == TAPE_TRUNCATED) {
-    status = TAPE_OK;
-  }
   if (status == TAPE_OK) {
     result->view.types = result->types;
     result->view.topics = result->topics;
@@ -159,10 +155,7 @@ static tape_status finish(
   return status;
 }
 
-static tape_status read_buffer(
-    tape_bytes_view buffer,
-    const bool allow_partial_tail,
-    const tape_meta** const out) {
+tape_status tape_meta_read_buffer(tape_bytes_view buffer, const tape_meta** const out) {
   if (!out) {
     return TAPE_INVALID;
   }
@@ -204,17 +197,7 @@ static tape_status read_buffer(
     buffer.data += META_RECORD_HEADER_SIZE + size;
     buffer.size -= META_RECORD_HEADER_SIZE + size;
   }
-  return finish(result, status, allow_partial_tail, out);
-}
-
-tape_status tape_meta_read_buffer(const tape_bytes_view buffer, const tape_meta** const out) {
-  return read_buffer(buffer, false, out);
-}
-
-tape_status tape_meta_read_buffer_prefix(
-    const tape_bytes_view buffer,
-    const tape_meta** const out) {
-  return read_buffer(buffer, true, out);
+  return finish(result, status, out);
 }
 
 // Grow with bytes received instead of allocating a full untrusted record up
@@ -267,10 +250,9 @@ static tape_status read_payload(
   return parse_record(result, kind, (tape_bytes_view){payload->bytes, size});
 }
 
-static tape_status read_stream(
+tape_status tape_meta_read_stream(
     const tape_stream_read_fn read,
     void* const context,
-    const bool allow_partial_tail,
     const tape_meta** const out) {
   if (!out) {
     return TAPE_INVALID;
@@ -304,19 +286,5 @@ static tape_status read_stream(
       break;
     }
   }
-  return finish(result, status, allow_partial_tail, out);
-}
-
-tape_status tape_meta_read_stream(
-    const tape_stream_read_fn read,
-    void* const context,
-    const tape_meta** const out) {
-  return read_stream(read, context, false, out);
-}
-
-tape_status tape_meta_read_stream_prefix(
-    const tape_stream_read_fn read,
-    void* const context,
-    const tape_meta** const out) {
-  return read_stream(read, context, true, out);
+  return finish(result, status, out);
 }

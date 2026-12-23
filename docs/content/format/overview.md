@@ -5,7 +5,11 @@ url: /format/
 description: How Tape maps topic descriptors and time ranges to message chunks.
 ---
 
+The binary format may change between `0.x.x` releases.
+
 A tape consists of three **append-only** files with a shared `uuid`.
+Open the recording after the writer closes successfully. Keep all three
+files unchanged while reading.
 
 - [`meta`](meta/) stores topics, per-topic compression, message types, optional schemas and
   optional [index segments](meta/#index-segment).
@@ -44,17 +48,3 @@ data     [ uuid:16 ]    [ chunk  ] [ chunk  ] ...
 ```
 
 File offsets are absolute and include the header.
-
-## Streaming
-
-Writers append index entries in chunk order. A streaming reader can
-deliver each chunk as soon as its entry arrives, without seeking or
-waiting for index segments. The final [stop token](index/#stop-token)
-in `index` signals the end of the recording.
-
-## Resilience
-
-Appending a complete, valid entry to `index` commits the chunk. Its
-descriptors in `meta` and bytes in `data` must already be available.
-After a writer crash, all committed chunks must remain readable without
-rebuilding the index.

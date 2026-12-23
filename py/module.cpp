@@ -3,6 +3,7 @@
 #include <nanobind/stl/vector.h>
 
 #include <cstdio>
+#include <cstring>
 #include <memory>
 #include <utility>
 
@@ -18,7 +19,6 @@ void check(const tape_status status) {
     return;
   case TAPE_ALREADY_EXISTS:
     throw nb::value_error("Topic already registered");
-  case TAPE_STOP:
   case TAPE_EOF:
     throw nb::stop_iteration();
   case TAPE_TRUNCATED:
@@ -50,6 +50,17 @@ struct Buffer {
   ~Buffer() { PyBuffer_Release(&view); }
   tape_bytes_view bytes() const {
     return {static_cast<const uint8_t*>(view.buf), static_cast<size_t>(view.len)};
+  }
+
+  tape_input input() const {
+    return {
+        view.buf,
+        [](void* const context, const uint64_t offset, uint8_t* const data, const size_t size) {
+          std::memcpy(data, static_cast<const uint8_t*>(context) + offset, size);
+          return size;
+        },
+        static_cast<uint64_t>(view.len),
+    };
   }
 };
 
@@ -89,7 +100,8 @@ struct Writer {
     tape_uuid id;
     check(tape_uuid_generate(&id));
     const tape_sink sink{fileStream(meta.get()), fileStream(index.get()), fileStream(data.get())};
-    check(tape_writer_open(id, sink, {{bytes, messages, 0}, {0, segments, 0}}, &writer));
+    const tape_writer_options options{{bytes, messages, 0}, {0, segments, 0}};
+    check(tape_writer_open(id, &sink, &options, &writer));
   }
 
   ~Writer() {
@@ -175,7 +187,9 @@ struct Reader {
     tape_status status;
     {
       const nb::gil_scoped_release release;
-      status = tape_reader_open(meta.bytes(), index.bytes(), data.bytes(), limit, &reader);
+      const tape_source source{meta.input(), index.input(), data.input()};
+      const tape_reader_options options{limit};
+      status = tape_reader_open(&source, &options, &reader);
     }
     check(status);
   }
@@ -239,7 +253,6 @@ NB_MODULE(_native, m) {
   nb::class_<Query>(m, "Query").def("__next__", &Query::next);
   nb::class_<Reader>(m, "Reader")
       .def(nb::init<nb::handle, nb::handle, nb::handle, size_t>())
-      .def_prop_ro("finished", [](const Reader& r) { return tape_reader_finished(r.reader); })
       .def("topics", &Reader::topics)
       .def("read", &Reader::read, nb::rv_policy::take_ownership, nb::keep_alive<0, 1>());
 }

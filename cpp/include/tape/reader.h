@@ -38,7 +38,6 @@ public:
   [[nodiscard]] static Result<Reader> open(
       const std::filesystem::path& path,
       const size_t max_body_size = 256 << 20);
-  [[nodiscard]] bool finished() const;
   [[nodiscard]] Uuid uuid() const;
 
   [[nodiscard]] std::vector<TopicDescriptor> topics() const;

@@ -14,8 +14,7 @@ with tempfile.TemporaryDirectory() as tmp:
                                       compression=codec, schema=b"a\0b")
             writer.write(topic, b"payload", 2**64 - 1, 0)
             writer.write(topic, b"", 2, 2**63)
-    subprocess.run([node, test, str(Path(sdk).resolve()), tmp], check=True, timeout=30)
+    subprocess.run([node, "--experimental-wasm-jspi", test, str(Path(sdk).resolve()), tmp], check=True, timeout=30)
     with tape.Reader(root / "input") as a, tape.Reader(root / "output") as b:
-        assert b.finished
         assert list(a.topics) == list(b.topics)
         assert list(a.read()) == list(b.read())

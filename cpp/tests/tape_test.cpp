@@ -72,27 +72,13 @@ TEST(Tape, RoundTrip) {
   const uint8_t bytes[] = {42, 0, 12};
   ASSERT_TRUE(w->write(*a, bytes, 100, 90));
   ASSERT_TRUE(w->flush());
-  const auto first = tape::Reader::open(path);
-  ASSERT_TRUE(first);
-  ASSERT_FALSE(first->finished());
   ASSERT_TRUE(w->write(*b, {}, 80));
   ASSERT_TRUE(w->close());
   ASSERT_TRUE(w->close());
   ASSERT_EQ(w->flush(), std::unexpected(tape::Status::Invalid));
 
-  auto q = first->query();
-  ASSERT_TRUE(q);
-  const auto m = q->next();
-  ASSERT_TRUE(m);
-  ASSERT_TRUE(*m);
-  ASSERT_EQ((**m).topic_id, *a);
-  ASSERT_EQ((**m).payload[0], 42);
-  ASSERT_EQ(q->next(), std::nullopt);
-  ASSERT_FALSE(first->finished());
-
   const auto r = tape::Reader::open(path);
   ASSERT_TRUE(r);
-  ASSERT_TRUE(r->finished());
   ASSERT_TRUE(tape_uuid_is_valid(r->uuid()));
   std::vector<tape::TopicDescriptor> topics;
   std::vector<tape::TypeDescriptor> types;
@@ -143,6 +129,7 @@ TEST(Tape, RoundTrip) {
   ASSERT_TRUE(one);
   ASSERT_TRUE(*one);
   ASSERT_EQ((**one).publish_ts, 100u);
+  ASSERT_EQ((**one).payload[0], 42);
   const auto two = detached->next();
   ASSERT_TRUE(two);
   ASSERT_TRUE(*two);

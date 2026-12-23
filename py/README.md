@@ -51,9 +51,7 @@ directory for reading. The public API uses messages and topics.
 - Reads select all topics and publication time by default. Pass topic
   names or Topic objects from the same reader. An empty selection yields
   no messages. Returned payloads remain valid after the reader closes.
-- Readers use a snapshot of the three files and only read committed
-  index entries. The default limit for each stored or decoded chunk body
+- Open a reader after closing the writer. Keep all three files unchanged
+  while reading. The default limit for each stored or decoded chunk body
   is 256 MiB. Override max_body_size for larger recordings.
-- Reader.read() is a finite lazy iterator. Reader.finished indicates whether
-  the snapshot ends in a valid stop token. Only Writer.close() writes it.
-  Reopen the reader to see newly committed chunks.
+- Reader.read() is a finite lazy iterator.

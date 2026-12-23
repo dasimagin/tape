@@ -29,12 +29,12 @@ such as `<tape/reader.h>` and `<tape/writer.h>`.
 - `Writer::open(path)` creates a new recording directory. Register a type once
   and reuse its ID across topics. Call `close()` to observe write errors.
   The destructor closes an open writer on a best-effort basis.
-- `Reader::open` maps a fixed snapshot on Linux and macOS. Reopen to see
-  new commits. Each call to `topics()` or `types()` returns an independent
-  copy of the requested descriptors.
+- `Reader::open` maps a complete recording on Linux and macOS. Keep the
+  files unchanged while reading. Each call to `topics()` or `types()`
+  returns an independent copy of the requested descriptors.
 - `Reader::query` selects all topics by default. Bounds are inclusive.
-  Each query keeps its snapshot alive and iterates in recording order.
-- `Query::next` returns an empty optional at the end of the snapshot.
+  Each query keeps the mappings alive and iterates in recording order.
+- `Query::next` returns an empty optional at the end of the query.
   The payload is valid until the next call or destruction of the query.
 
 ## Input and output
@@ -47,7 +47,7 @@ Each input exposes `size()` and `read(offset, buffer)` for random access.
 before returning. A stream that queues work must copy the bytes.
 The core can flush after each chunk. A flush does not close the stream.
 
-On success, the writer emits the stop token and calls `close()` on data,
-meta and index, in that order. If finalization fails, the remaining streams
+On success, the writer calls `close()` on data, meta and index, in that
+order. If finalization fails, the remaining streams
 are destroyed without calling `close()`. Their destructors must release
 resources without publishing incomplete output.

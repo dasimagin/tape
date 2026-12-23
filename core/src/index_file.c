@@ -29,7 +29,3 @@ tape_status tape_index_append_entry_file(
     FILE* const file) {
   return tape_index_append_entry(entry, file ? write_bytes : nullptr, file);
 }
-
-tape_status tape_index_append_stop_file(FILE* const file) {
-  return tape_index_append_stop(file ? write_bytes : nullptr, file);
-}

@@ -19,7 +19,7 @@ static inline bool valid_segment(const tape_index_segment* const s) {
          s->publish.min <= s->publish.max && s->source.min <= s->source.max;
 }
 
-// A newer meta snapshot may reference entries not yet visible in index.
+// Only segments fully within the index establish coverage.
 static inline uint64_t covered_end(
     const tape_meta* const meta,
     const tape_topic_id topic,

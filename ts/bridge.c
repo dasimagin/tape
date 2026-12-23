@@ -31,7 +31,7 @@ API tape_writer* create(const size_t bytes, const size_t messages, const size_t 
       .chunk = {.bytes = bytes, .count = messages},
       .segment.count = segments,
   };
-  return tape_writer_open(id, sink, opts, &w) == TAPE_OK ? w : nullptr;
+  return tape_writer_open(id, &sink, &opts, &w) == TAPE_OK ? w : nullptr;
 }
 
 API int64_t
@@ -91,20 +91,23 @@ EM_JS(
           HEAPU8.slice(schema, schema + size));
     });
 
+EM_ASYNC_JS(size_t, read_bytes, (void* context, uint64_t offset, uint8_t* data, size_t size), {
+  return await Module["read"](context, offset, data, size);
+});
+
 API tape_reader* open_reader(
-    const uint8_t* const meta,
-    const size_t m,
-    const uint8_t* const index,
-    const size_t i,
-    const uint8_t* const data,
+    const uint64_t meta_size,
+    const uint64_t index_size,
+    const uint64_t data_size,
     const size_t limit) {
   tape_reader* r;
-  if (tape_reader_open(
-          (tape_bytes_view){meta, m},
-          (tape_bytes_view){index, i},
-          (tape_bytes_view){data, 16},
-          limit,
-          &r) != TAPE_OK) {
+  const tape_source source = {
+      .meta = {(void*)0, read_bytes, meta_size},
+      .index = {(void*)1, read_bytes, index_size},
+      .data = {(void*)2, read_bytes, data_size},
+  };
+  const tape_reader_options options = {.max_body_size = limit};
+  if (tape_reader_open(&source, &options, &r) != TAPE_OK) {
     return nullptr;
   }
   const tape_topic_view topics = tape_reader_topics(r);
@@ -146,32 +149,22 @@ API tape_query* query(
   return status == TAPE_OK ? q : nullptr;
 }
 
-EM_JS(void, request, (uint64_t offset, size_t length), { Module["request"](offset, length); });
-
-API int next_range(tape_query* const q) {
-  uint64_t offset;
-  size_t length;
-  const tape_status status = tape_query_range(q, &offset, &length);
-  if (status == TAPE_OK) {
-    request(offset, length);
-  }
-  return status == TAPE_EOF ? -1 : (int)status;
-}
-
-API int supply(tape_query* const q, const uint8_t* const bytes, const size_t size) {
-  return tape_query_supply(q, (tape_bytes_view){bytes, size});
-}
-
-EM_JS(void, message, (uint32_t id, uint64_t pub, uint64_t src, const uint8_t* p, size_t size), {
-  Module["message"](id, pub, src, HEAPU8.slice(p, p + size));
+EM_JS(bool, message, (uint32_t id, uint64_t pub, uint64_t src, const uint8_t* p, size_t size), {
+  return Module["message"](id, pub, src, HEAPU8.slice(p, p + size));
 });
 
-API int next_message(tape_query* const q) {
-  tape_topic_id id;
-  tape_message m;
-  const tape_status status = tape_query_message(q, &id, &m);
-  if (status == TAPE_OK) {
-    message(id, m.publish_ts, m.source_ts, m.payload.data, m.payload.size);
+EM_ASYNC_JS(bool, deliver, (void), { return await Module["deliver"](); });
+
+API int read_query(tape_query* const q) {
+  while (true) {
+    tape_topic_id id;
+    tape_message m;
+    const tape_status status = tape_query_next(q, &id, &m);
+    if (status != TAPE_OK) {
+      return status == TAPE_EOF ? 0 : (int)status;
+    }
+    if (message(id, m.publish_ts, m.source_ts, m.payload.data, m.payload.size) && !deliver()) {
+      return 0;
+    }
   }
-  return status == TAPE_EOF ? -1 : (int)status;
 }

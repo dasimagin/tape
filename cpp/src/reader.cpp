@@ -3,6 +3,7 @@
 #include "cpp/src/io.h"
 #include <tape/core/reader.h>
 
+#include <cstring>
 #include <utility>
 
 namespace tape {
@@ -44,6 +45,18 @@ Result<std::optional<Message>> Query::next() {
 
 Reader::Reader(std::shared_ptr<Impl> impl) : impl_(std::move(impl)) {}
 
+static tape_input input(detail::Mapping& mapping) {
+  return {
+      &mapping,
+      [](void* const context, const uint64_t offset, uint8_t* const data, const size_t size) {
+        const auto bytes = static_cast<const detail::Mapping*>(context)->bytes;
+        std::memcpy(data, bytes.data + offset, size);
+        return size;
+      },
+      mapping.bytes.size,
+  };
+}
+
 Result<Reader> Reader::open(const std::filesystem::path& path, const size_t max_body_size) {
   auto s = std::make_shared<Impl>();
   if (const auto result = s->index.open(path / "index"); !result) {
@@ -55,15 +68,14 @@ Result<Reader> Reader::open(const std::filesystem::path& path, const size_t max_
   if (const auto result = s->data.open(path / "data"); !result) {
     return std::unexpected(result.error());
   }
-  const auto status =
-      tape_reader_open(s->meta.bytes, s->index.bytes, s->data.bytes, max_body_size, &s->reader);
+  const tape_source source{input(s->meta), input(s->index), input(s->data)};
+  const tape_reader_options options{max_body_size};
+  const auto status = tape_reader_open(&source, &options, &s->reader);
   if (status != TAPE_OK) {
     return std::unexpected(static_cast<Status>(status));
   }
   return Reader(std::move(s));
 }
-
-bool Reader::finished() const { return tape_reader_finished(impl_->reader); }
 
 Uuid Reader::uuid() const { return tape_reader_uuid(impl_->reader); }
 

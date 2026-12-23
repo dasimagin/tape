@@ -11,19 +11,15 @@ static size_t write_bytes(void* const file, const uint8_t* const data, const siz
 
 static bool flush(void* const file) { return fflush(file) == 0; }
 
-static tape_status record_hello(const tape_sink sink) {
+static tape_status record_hello(const tape_sink* const sink) {
   tape_uuid uuid;
   tape_status status = tape_uuid_generate(&uuid);
   if (status != TAPE_OK) {
     return status;
   }
 
-  const tape_writer_options options = {
-      .chunk = {.bytes = 1 << 20},
-      .segment = {.count = 256},
-  };
   tape_writer* writer;
-  status = tape_writer_open(uuid, sink, options, &writer);
+  status = tape_writer_open(uuid, sink, nullptr, &writer);
   if (status != TAPE_OK) {
     return status;
   }
@@ -73,7 +69,7 @@ int main(const int argc, char** const argv) {
       .data = {data, write_bytes, flush},
   };
 
-  bool ok = meta && index && data && record_hello(sink) == TAPE_OK;
+  bool ok = meta && index && data && record_hello(&sink) == TAPE_OK;
   if (meta && fclose(meta)) {
     ok = false;
   }

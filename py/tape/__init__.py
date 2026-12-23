@@ -139,23 +139,15 @@ def _map(path):
 
 
 class Reader(_Handle):
-    """Read the committed snapshot visible when the recording was opened."""
+    """Read a complete recording. Keep the files unchanged while reading."""
 
     def __init__(self, path: str | os.PathLike, *, max_body_size: int = 256 << 20):
         root = Path(path).absolute()
-        # Map the index first so newly appended entries cannot reference
-        # metadata or data beyond the mappings acquired afterwards.
         index = _map(root / "index")
         self._handle = _native.Reader(_map(root / "meta"), index, _map(root / "data"), max_body_size)
         self.topics = _Topics()
         for key, name, typ, enc, codec, schema in self._handle.topics():
             self.topics._insert(Topic(key, name, typ, enc, Compression(codec), schema))
-
-    @property
-    def finished(self) -> bool:
-        """Whether the snapshot ends with a valid stop token."""
-        self._check_open()
-        return self._handle.finished
 
     def read(self, topics: Iterable[str | Topic] | str | Topic | None = None, *,
              start: int = 0, end: int = _MAX_TS, timeline=Timeline.PUBLISH) -> Iterator[Message]:

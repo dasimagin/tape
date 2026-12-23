@@ -24,19 +24,6 @@ static inline const tape_topic_descriptor* find_topic(
   return nullptr;
 }
 
-static inline bool reserve_bytes(tape_workspace* const workspace, const size_t size) {
-  if (size <= workspace->capacity) {
-    return true;
-  }
-  uint8_t* const data = realloc(workspace->data, size);
-  if (!data) {
-    return false;
-  }
-  workspace->data = data;
-  workspace->capacity = size;
-  return true;
-}
-
 static inline void include_time(tape_time_range* const range, const tape_timestamp value) {
   if (value < range->min) {
     range->min = value;

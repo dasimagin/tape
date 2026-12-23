@@ -58,13 +58,8 @@ extern "C" {
     const tape_stream_read_fn read,
     void* const context,
     tape_index_reader* const reader);
-// TAPE_STOP signals a clean close. TAPE_EOF means no more available bytes.
-// Both statuses and errors are terminal.
-// The prefix variant tolerates a short tail at EOF.
+// TAPE_EOF and errors are terminal.
 [[nodiscard]] tape_status tape_index_next(
-    tape_index_reader* const reader,
-    tape_chunk_descriptor* const out);
-[[nodiscard]] tape_status tape_index_next_prefix(
     tape_index_reader* const reader,
     tape_chunk_descriptor* const out);
 
@@ -81,9 +76,6 @@ extern "C" {
     const tape_index* const index,
     const tape_write_fn write,
     void* const context);
-// Append exactly once after the last chunk. No further entries may follow.
-[[nodiscard]] tape_status tape_index_encode_stop(uint8_t* const data, const size_t capacity);
-[[nodiscard]] tape_status tape_index_append_stop(const tape_write_fn write, void* const context);
 // Append at EOF. The caller ensures ordering and persists the chunk first.
 [[nodiscard]] tape_status tape_index_append_entry(
     const tape_chunk_descriptor* const entry,

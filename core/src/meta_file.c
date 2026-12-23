@@ -5,10 +5,6 @@ tape_status tape_meta_read_file(FILE* const file, const tape_meta** const out) {
   return tape_meta_read_stream(file ? read_bytes : nullptr, file, out);
 }
 
-tape_status tape_meta_read_file_prefix(FILE* const file, const tape_meta** const out) {
-  return tape_meta_read_stream_prefix(file ? read_bytes : nullptr, file, out);
-}
-
 tape_status tape_meta_write_file(const tape_meta* const meta, FILE* const file) {
   return tape_meta_write_stream(meta, file ? write_bytes : nullptr, file);
 }

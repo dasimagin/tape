@@ -22,22 +22,21 @@ typedef struct {
   tape_timestamp max;
 } tape_time_range;
 
-typedef enum {
-  TAPE_PUBLISH_TIME,
-  TAPE_SOURCE_TIME,
+typedef enum : uint8_t {
+  TAPE_PUBLISH_TIME = 0,
+  TAPE_SOURCE_TIME = 1,
 } tape_timeline;
 
-typedef enum {
-  TAPE_OK,
-  TAPE_INVALID,
-  TAPE_TRUNCATED,
-  TAPE_NO_SPACE,
-  TAPE_OVERFLOW,
-  TAPE_NO_MEMORY,
-  TAPE_IO_ERROR,
-  TAPE_EOF,
-  TAPE_STOP, // valid end-of-recording token in the index
-  TAPE_ALREADY_EXISTS,
+typedef enum : uint32_t {
+  TAPE_OK = 0,
+  TAPE_INVALID = 1,
+  TAPE_TRUNCATED = 2,
+  TAPE_NO_SPACE = 3,
+  TAPE_OVERFLOW = 4,
+  TAPE_NO_MEMORY = 5,
+  TAPE_IO_ERROR = 6,
+  TAPE_EOF = 7,
+  TAPE_ALREADY_EXISTS = 8,
 } tape_status;
 
 typedef struct {

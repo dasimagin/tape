@@ -44,15 +44,15 @@ static void destroy(tape_writer* const w) {
 
 tape_status tape_writer_open(
     const tape_uuid uuid,
-    const tape_sink sink,
-    tape_writer_options options,
+    const tape_sink* const sink,
+    const tape_writer_options* const options,
     tape_writer** const out) {
   if (!out) {
     return TAPE_INVALID;
   }
   *out = nullptr;
-  if (!tape_uuid_is_valid(uuid) || !options.chunk.bytes || !sink.meta.write || !sink.index.write ||
-      !sink.data.write) {
+  if (!tape_uuid_is_valid(uuid) || !sink || !sink->meta.write || !sink->index.write ||
+      !sink->data.write || (options && !options->chunk.bytes)) {
     return TAPE_INVALID;
   }
   tape_writer* const w = calloc(1, sizeof *w);
@@ -60,26 +60,31 @@ tape_status tape_writer_open(
     return TAPE_NO_MEMORY;
   }
   w->meta.uuid = uuid;
+  const tape_writer_options defaults = {
+      .chunk = {.bytes = 1 << 20},
+      .segment = {.count = 256},
+  };
+  w->options = options ? *options : defaults;
   // Index entries have a fixed size. A segment holds at least one entry.
-  if (options.segment.bytes) {
-    size_t entries = options.segment.bytes / TAPE_INDEX_ENTRY_SIZE;
+  tape_block_limits* const segment = &w->options.segment;
+  if (segment->bytes) {
+    size_t entries = segment->bytes / TAPE_INDEX_ENTRY_SIZE;
     if (!entries) {
       entries = 1;
     }
-    if (!options.segment.count || entries < options.segment.count) {
-      options.segment.count = entries;
+    if (!segment->count || entries < segment->count) {
+      segment->count = entries;
     }
   }
-  w->options = options;
   w->index_offset = sizeof(tape_uuid);
-  w->sink = sink;
+  w->sink = *sink;
   const tape_index empty = {.uuid = uuid};
-  tape_status status = tape_meta_write_stream(&w->meta, sink.meta.write, sink.meta.context);
+  tape_status status = tape_meta_write_stream(&w->meta, w->sink.meta.write, w->sink.meta.context);
   if (status == TAPE_OK) {
-    status = tape_data_write_stream(&w->meta, sink.data.write, sink.data.context, &w->data);
+    status = tape_data_write_stream(&w->meta, w->sink.data.write, w->sink.data.context, &w->data);
   }
   if (status == TAPE_OK) {
-    status = tape_index_write_stream(&empty, sink.index.write, sink.index.context);
+    status = tape_index_write_stream(&empty, w->sink.index.write, w->sink.index.context);
   }
   if (status == TAPE_OK) {
     status = tape_writer_flush(w);
@@ -404,13 +409,7 @@ tape_status tape_writer_close(tape_writer* const w) {
   if (!w) {
     return TAPE_INVALID;
   }
-  tape_status status = tape_writer_flush(w);
-  if (status == TAPE_OK) {
-    status = tape_index_append_stop(w->sink.index.write, w->sink.index.context);
-  }
-  if (status == TAPE_OK && !flush_stream(w->sink.index)) {
-    status = TAPE_IO_ERROR;
-  }
+  const tape_status status = tape_writer_flush(w);
   destroy(w);
   return status;
 }

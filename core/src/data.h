@@ -3,6 +3,8 @@
 #include "core/src/index.h"
 #include "core/src/meta.h"
 
+#include <stdlib.h>
+
 enum { TAPE_CHUNK_HEADER_SIZE = 28, TAPE_MESSAGE_HEADER_SIZE = 24 };
 
 // A validated view. Message payloads borrow the decoded body.
@@ -15,6 +17,19 @@ typedef struct {
   uint8_t* data;
   size_t capacity;
 } tape_workspace;
+
+static inline bool reserve_bytes(tape_workspace* const workspace, const size_t size) {
+  if (size <= workspace->capacity) {
+    return true;
+  }
+  uint8_t* const data = (uint8_t*)realloc(workspace->data, size);
+  if (!data) {
+    return false;
+  }
+  workspace->data = data;
+  workspace->capacity = size;
+  return true;
+}
 
 // Caller-owned cursors. Keep meta (including its topic array) alive and
 // unchanged until close. Do not copy open cursors.

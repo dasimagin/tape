@@ -16,10 +16,6 @@ tape_status tape_index_decode_entry(const tape_bytes_view bytes, tape_chunk_desc
     return TAPE_TRUNCATED;
   }
   const uint8_t* const p = bytes.data;
-  static const uint8_t stop[TAPE_INDEX_ENTRY_SIZE] = {};
-  if (!memcmp(p, stop, sizeof stop)) {
-    return TAPE_STOP;
-  }
   const tape_chunk_descriptor entry = {
       .topic_id = load_u32(p),
       .offset = load_u64(p + 4),
@@ -160,27 +156,4 @@ tape_status tape_index_write_stream(
     }
   }
   return TAPE_OK;
-}
-
-tape_status tape_index_encode_stop(uint8_t* const data, const size_t capacity) {
-  if (!data) {
-    return TAPE_INVALID;
-  }
-  if (capacity < TAPE_INDEX_ENTRY_SIZE) {
-    return TAPE_NO_SPACE;
-  }
-  memset(data, 0, TAPE_INDEX_ENTRY_SIZE);
-  return TAPE_OK;
-}
-
-tape_status tape_index_append_stop(const tape_write_fn write, void* const context) {
-  if (!write) {
-    return TAPE_INVALID;
-  }
-  uint8_t record[TAPE_INDEX_ENTRY_SIZE];
-  const tape_status status = tape_index_encode_stop(record, sizeof record);
-  if (status != TAPE_OK) {
-    return status;
-  }
-  return send_all(write, context, record, sizeof record) ? TAPE_OK : TAPE_IO_ERROR;
 }
