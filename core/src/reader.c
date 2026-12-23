@@ -310,11 +310,8 @@ static tape_status read_chunk(tape_query* const q) {
   return status;
 }
 
-tape_status tape_query_next(
-    tape_query* const q,
-    tape_topic_id* const out_topic,
-    tape_message* const out_message) {
-  if (!q || !out_topic || !out_message) {
+tape_status tape_query_next(tape_query* const q, tape_message* const out) {
+  if (!q || !out) {
     return TAPE_INVALID;
   }
   while (q->status == TAPE_OK) {
@@ -331,8 +328,8 @@ tape_status tape_query_next(
     }
     const tape_timestamp ts = q->timeline == TAPE_PUBLISH_TIME ? m.publish_ts : m.source_ts;
     if (ts >= q->time.min && ts <= q->time.max) {
-      *out_topic = q->entry.topic_id;
-      *out_message = m;
+      m.topic_id = q->entry.topic_id;
+      *out = m;
       return TAPE_OK;
     }
   }

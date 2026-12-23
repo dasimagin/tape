@@ -129,10 +129,8 @@ Result<void> Writer::write(
     const Bytes payload,
     const Timestamp publish_ts,
     const Timestamp source_ts) {
-  return detail::check(tape_writer_write(
-      impl_->writer,
-      topic,
-      {publish_ts, source_ts, {payload.data(), payload.size()}}));
+  const tape_message message{topic, publish_ts, source_ts, {payload.data(), payload.size()}};
+  return detail::check(tape_writer_write(impl_->writer, &message));
 }
 
 Result<void> Writer::flush() { return detail::check(tape_writer_flush(impl_->writer)); }

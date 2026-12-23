@@ -139,7 +139,8 @@ struct Writer {
       const uint64_t publish,
       const uint64_t source) {
     const Buffer input(payload);
-    check(tape_writer_write(writer, id, {publish, source, input.bytes()}));
+    const tape_message message{id, publish, source, input.bytes()};
+    check(tape_writer_write(writer, &message));
   }
 
   void close() {
@@ -159,16 +160,15 @@ struct Query {
   ~Query() { tape_query_close(query); }
 
   nb::tuple next() {
-    tape_topic_id id;
     tape_message message;
     tape_status status;
     {
       const nb::gil_scoped_release release;
-      status = tape_query_next(query, &id, &message);
+      status = tape_query_next(query, &message);
     }
     check(status);
     return nb::make_tuple(
-        id,
+        message.topic_id,
         message.publish_ts,
         message.source_ts,
         nb::bytes(message.payload.data, message.payload.size));

@@ -39,10 +39,7 @@ void tape_reader_close(tape_reader* const reader);
     tape_query** const out);
 
 // Payloads are borrowed until the next call or query_close.
-[[nodiscard]] tape_status tape_query_next(
-    tape_query* const query,
-    tape_topic_id* const out_topic,
-    tape_message* const out_message);
+[[nodiscard]] tape_status tape_query_next(tape_query* const query, tape_message* const out);
 
 void tape_query_close(tape_query* const query);
 

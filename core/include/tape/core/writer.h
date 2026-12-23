@@ -48,8 +48,7 @@ typedef struct {
 
 [[nodiscard]] tape_status tape_writer_write(
     tape_writer* const writer,
-    const tape_topic_id topic,
-    tape_message message);
+    const tape_message* const message);
 [[nodiscard]] tape_status tape_writer_flush(tape_writer* const writer);
 
 // Consumes the writer even on failure.

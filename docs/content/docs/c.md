@@ -36,7 +36,7 @@ and excluded from the count.
 
 ### Messages and timelines
 
-Each message carries a payload and two timestamps in nanoseconds.
+Each message carries a topic ID, a payload and two timestamps in nanoseconds.
 `publish_ts` marks publication and `source_ts` marks when the source
 generated the data.
 
@@ -44,6 +44,7 @@ generated the data.
 typedef uint64_t tape_timestamp;
 
 typedef struct {
+  tape_topic_id topic_id;
   tape_timestamp publish_ts;
   tape_timestamp source_ts;
   tape_bytes_view payload;
@@ -183,8 +184,7 @@ typedef struct tape_writer tape_writer;
 
 [[nodiscard]] tape_status tape_writer_write(
     tape_writer* const writer,
-    const tape_topic_id topic,
-    tape_message message);
+    const tape_message* const message);
 
 [[nodiscard]] tape_status tape_writer_flush(tape_writer* const writer);
 

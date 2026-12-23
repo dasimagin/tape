@@ -44,11 +44,12 @@ static tape_status record_hello(const tape_sink* const sink) {
   if (status == TAPE_OK) {
     const uint8_t payload[] = "Hello world";
     const tape_message message = {
+        .topic_id = topic,
         .publish_ts = 100,
         .source_ts = 95,
         .payload = {payload, sizeof payload - 1},
     };
-    status = tape_writer_write(writer, topic, message);
+    status = tape_writer_write(writer, &message);
   }
 
   const tape_status closed = tape_writer_close(writer);

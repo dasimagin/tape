@@ -39,6 +39,7 @@ typedef enum : uint32_t {
 } tape_status;
 
 typedef struct {
+  tape_topic_id topic_id;
   tape_timestamp publish_ts;
   tape_timestamp source_ts;
   tape_bytes_view payload;

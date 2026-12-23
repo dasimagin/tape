@@ -65,7 +65,7 @@ API int put(
     const size_t n,
     const uint64_t pub,
     const uint64_t src) {
-  return tape_writer_write(w, id, (tape_message){pub, src, {p, n}});
+  return tape_writer_write(w, &(tape_message){id, pub, src, {p, n}});
 }
 
 EM_JS(
@@ -157,13 +157,13 @@ EM_ASYNC_JS(bool, deliver, (void), { return await Module["deliver"](); });
 
 API int read_query(tape_query* const q) {
   while (true) {
-    tape_topic_id id;
     tape_message m;
-    const tape_status status = tape_query_next(q, &id, &m);
+    const tape_status status = tape_query_next(q, &m);
     if (status != TAPE_OK) {
       return status == TAPE_EOF ? 0 : (int)status;
     }
-    if (message(id, m.publish_ts, m.source_ts, m.payload.data, m.payload.size) && !deliver()) {
+    if (message(m.topic_id, m.publish_ts, m.source_ts, m.payload.data, m.payload.size) &&
+        !deliver()) {
       return 0;
     }
   }

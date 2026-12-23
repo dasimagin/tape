@@ -319,38 +319,36 @@ static tape_status drain(tape_writer* const w) {
   return status;
 }
 
-tape_status tape_writer_write(
-    tape_writer* const w,
-    const tape_topic_id topic,
-    tape_message message) {
-  if (!w || topic >= w->meta.topic_count || (message.payload.size && !message.payload.data)) {
+tape_status tape_writer_write(tape_writer* const w, const tape_message* const message) {
+  if (!w || !message || message->topic_id >= w->meta.topic_count ||
+      (message->payload.size && !message->payload.data)) {
     return TAPE_INVALID;
   }
   if (w->status != TAPE_OK) {
     return w->status;
   }
-  if (message.payload.size > SIZE_MAX - TAPE_MESSAGE_HEADER_SIZE) {
+  if (message->payload.size > SIZE_MAX - TAPE_MESSAGE_HEADER_SIZE) {
     return TAPE_INVALID;
   }
-  const size_t size = TAPE_MESSAGE_HEADER_SIZE + message.payload.size;
+  const size_t size = TAPE_MESSAGE_HEADER_SIZE + message->payload.size;
   const tape_block_limits* const limits = &w->options.chunk;
   const size_t pending = w->used + w->count * TAPE_MESSAGE_HEADER_SIZE;
-  tape_time_range publish = {message.publish_ts, message.publish_ts};
+  tape_time_range publish = {message->publish_ts, message->publish_ts};
   if (w->count) {
     if (limits->duration_ns) {
       extend(&publish, w->publish);
     }
-    if (topic != w->topic || size > limits->bytes - pending ||
+    if (message->topic_id != w->topic || size > limits->bytes - pending ||
         (limits->duration_ns && publish.max - publish.min > limits->duration_ns)) {
       if (drain(w) != TAPE_OK) {
         return w->status;
       }
-      publish = (tape_time_range){message.publish_ts, message.publish_ts};
+      publish = (tape_time_range){message->publish_ts, message->publish_ts};
     }
   }
-  w->topic = topic;
+  w->topic = message->topic_id;
   if (size >= limits->bytes) {
-    return commit(w, &message, 1);
+    return commit(w, message, 1);
   }
   if (w->count == w->capacity) {
     if (w->capacity > SIZE_MAX / sizeof *w->messages / 2) {
@@ -364,7 +362,7 @@ tape_status tape_writer_write(
     w->messages = next;
     w->capacity = capacity;
   }
-  const size_t need = w->used + message.payload.size;
+  const size_t need = w->used + message->payload.size;
   if (need > w->allocated) {
     const size_t capacity = need > limits->bytes / 2 ? limits->bytes : 2 * need;
     void* const next = realloc(w->payload, capacity);
@@ -374,12 +372,12 @@ tape_status tape_writer_write(
     w->payload = next;
     w->allocated = capacity;
   }
-  if (message.payload.size) {
-    memcpy(w->payload + w->used, message.payload.data, message.payload.size);
+  if (message->payload.size) {
+    memcpy(w->payload + w->used, message->payload.data, message->payload.size);
   }
   w->used = need;
-  message.payload.data = nullptr;
-  w->messages[w->count++] = message;
+  w->messages[w->count] = *message;
+  w->messages[w->count++].payload.data = nullptr;
   w->publish = publish;
   if (w->count == limits->count ||
       (limits->duration_ns && publish.max - publish.min == limits->duration_ns) ||

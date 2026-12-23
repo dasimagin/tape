@@ -31,16 +31,15 @@ Query& Query::operator=(Query&&) noexcept = default;
 Query::~Query() = default;
 
 Result<std::optional<Message>> Query::next() {
-  TopicId topic;
   tape_message msg;
-  const auto status = tape_query_next(impl_->cursor, &topic, &msg);
+  const auto status = tape_query_next(impl_->cursor, &msg);
   if (status == TAPE_EOF) {
     return std::nullopt;
   }
   if (status != TAPE_OK) {
     return std::unexpected(static_cast<Status>(status));
   }
-  return Message{topic, msg.publish_ts, msg.source_ts, {msg.payload.data, msg.payload.size}};
+  return Message{msg.topic_id, msg.publish_ts, msg.source_ts, {msg.payload.data, msg.payload.size}};
 }
 
 Reader::Reader(std::shared_ptr<Impl> impl) : impl_(std::move(impl)) {}

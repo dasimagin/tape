@@ -22,9 +22,9 @@ static constexpr auto payload = [] {
   return bytes;
 }();
 static const tape_message messages[] = {
-    {119, 80, {payload.data(), payload.size()}},
-    {100, 110, {}},
-    {105, 90, {payload.data(), 3}},
+    {0, 119, 80, {payload.data(), payload.size()}},
+    {0, 100, 110, {}},
+    {0, 105, 90, {payload.data(), 3}},
 };
 
 static void checkChunk(const tape_chunk chunk, const tape_chunk_descriptor entry) {
@@ -266,7 +266,7 @@ TEST(Data, InvalidData) {
   ASSERT_EQ(tape_data_write_buffer(&meta, bytes, sizeof bytes, &w), TAPE_OK);
   ASSERT_EQ(tape_data_append_chunk(&w, 6, messages, 1, &entry), TAPE_INVALID);
   ASSERT_EQ(tape_data_append_chunk(&w, 7, messages, 0, &entry), TAPE_INVALID);
-  const tape_message invalid = {0, 0, {payload.data(), SIZE_MAX}};
+  const tape_message invalid = {0, 0, 0, {payload.data(), SIZE_MAX}};
   ASSERT_EQ(tape_data_append_chunk(&w, 7, &invalid, 1, &entry), TAPE_INVALID);
   ASSERT_EQ(w.offset, 16u);
   ASSERT_EQ(tape_data_append_chunk(&w, 7, messages + 2, 1, &entry), TAPE_OK);

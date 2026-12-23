@@ -12,6 +12,10 @@ static tape_sink sink(Stream* const meta, Stream* const index, Stream* const dat
   };
 }
 
+static tape_status writeMessage(tape_writer* const w, const tape_message message) {
+  return tape_writer_write(w, &message);
+}
+
 static tape_bytes_view view(const Stream s) { return tape_bytes_view{s.data, s.pos}; }
 
 static size_t readBytes(
@@ -132,7 +136,7 @@ TEST(Tape, WriterOptions) {
   ASSERT_EQ(
       tape_writer_add_topic(w, tape_string_view{"t", 1}, type, TAPE_COMPRESSION_NONE, &topic),
       TAPE_OK);
-  ASSERT_EQ(tape_writer_write(w, topic, tape_message{}), TAPE_OK);
+  ASSERT_EQ(writeMessage(w, {topic, 0, 0, {}}), TAPE_OK);
   ASSERT_EQ(index.pos, sizeof(tape_uuid) + TAPE_INDEX_ENTRY_SIZE);
   ASSERT_EQ(tape_writer_close(w), TAPE_OK);
 }
@@ -203,12 +207,12 @@ TEST(Tape, Recording) {
       TAPE_OK);
   uint8_t byte = 42;
   for (uint64_t t = 4; t; --t) {
-    const tape_message message = {t, 9 - t, {&byte, 1}};
-    ASSERT_EQ(tape_writer_write(w, a, message), TAPE_OK);
+    const tape_message message = {a, t, 9 - t, {&byte, 1}};
+    ASSERT_EQ(tape_writer_write(w, &message), TAPE_OK);
     byte++;
   }
   ASSERT_EQ(index.pos, 16u + 120);
-  ASSERT_EQ(tape_writer_write(w, b, tape_message{0, 0, {}}), TAPE_OK);
+  ASSERT_EQ(writeMessage(w, {b, 0, 0, {}}), TAPE_OK);
   ASSERT_EQ(tape_writer_close(w), TAPE_OK);
   ASSERT_EQ(index.pos, sizeof(tape_uuid) + 3 * TAPE_INDEX_ENTRY_SIZE);
   tape_reader* r;
@@ -235,20 +239,19 @@ TEST(Tape, Recording) {
   tape_query* q;
   ASSERT_EQ(tape_reader_query(r, &a, 1, TAPE_SOURCE_TIME, tape_time_range{6, 7}, &q), TAPE_OK);
   tape_message msg;
-  tape_topic_id topic;
-  ASSERT_EQ(tape_query_next(q, &topic, &msg), TAPE_OK);
-  ASSERT_EQ(topic, a);
+  ASSERT_EQ(tape_query_next(q, &msg), TAPE_OK);
+  ASSERT_EQ(msg.topic_id, a);
   ASSERT_EQ(msg.payload.data[0], 43u);
-  ASSERT_EQ(tape_query_next(q, &topic, &msg), TAPE_OK);
+  ASSERT_EQ(tape_query_next(q, &msg), TAPE_OK);
   ASSERT_EQ(msg.publish_ts, 2u);
-  ASSERT_EQ(tape_query_next(q, &topic, &msg), TAPE_EOF);
+  ASSERT_EQ(tape_query_next(q, &msg), TAPE_EOF);
   tape_query_close(q);
   ASSERT_EQ(tape_reader_topics(r).data, topics.data);
   ASSERT_EQ(tape_reader_types(r).data, types.data);
   ASSERT_EQ(tape_reader_query(r, &b, 1, TAPE_PUBLISH_TIME, tape_time_range{0, 0}, &q), TAPE_OK);
-  ASSERT_EQ(tape_query_next(q, &topic, &msg), TAPE_OK);
-  ASSERT_EQ(topic, b);
-  ASSERT_EQ(tape_query_next(q, &topic, &msg), TAPE_EOF);
+  ASSERT_EQ(tape_query_next(q, &msg), TAPE_OK);
+  ASSERT_EQ(msg.topic_id, b);
+  ASSERT_EQ(tape_query_next(q, &msg), TAPE_EOF);
   tape_query_close(q);
   tape_reader_close(r);
   i[0] ^= 1;
@@ -275,7 +278,7 @@ TEST(Tape, SegmentCoverage) {
   // Two interrupted runs, a full segment and a tail with an earlier timestamp.
   const tape_topic_id ids[] = {a, b, a, a, a};
   for (size_t j = 0; j < 5; ++j) {
-    ASSERT_EQ(tape_writer_write(w, ids[j], tape_message{5 - j, j, {}}), TAPE_OK);
+    ASSERT_EQ(writeMessage(w, {ids[j], 5 - j, j, {}}), TAPE_OK);
   }
   tape_reader* r;
   ASSERT_EQ(openReader(view(meta), view(index), view(data), &r), TAPE_OK);
@@ -300,16 +303,15 @@ TEST(Tape, SegmentCoverage) {
   tape_reader_close(r);
   ASSERT_EQ(openReader(view(partial), view(index), view(data), &r), TAPE_OK);
   tape_query* q;
-  tape_topic_id topic;
   tape_message msg;
   const tape_time_range all = {0, UINT64_MAX};
   ASSERT_EQ(tape_reader_query(r, ids, 2, TAPE_PUBLISH_TIME, all, &q), TAPE_OK);
   for (size_t j = 0; j < 5; ++j) {
-    ASSERT_EQ(tape_query_next(q, &topic, &msg), TAPE_OK);
-    ASSERT_EQ(topic, ids[j]);
+    ASSERT_EQ(tape_query_next(q, &msg), TAPE_OK);
+    ASSERT_EQ(msg.topic_id, ids[j]);
     ASSERT_EQ(msg.source_ts, j);
   }
-  ASSERT_EQ(tape_query_next(q, &topic, &msg), TAPE_EOF);
+  ASSERT_EQ(tape_query_next(q, &msg), TAPE_EOF);
   tape_query_close(q);
   tape_reader_close(r);
 
@@ -318,11 +320,11 @@ TEST(Tape, SegmentCoverage) {
   ASSERT_EQ(openReader(view(partial), view(index), view(data), &r), TAPE_OK);
   ASSERT_EQ(tape_reader_query(r, &a, 1, TAPE_PUBLISH_TIME, tape_time_range{1, 3}, &q), TAPE_OK);
   for (uint64_t t = 3; t; --t) {
-    ASSERT_EQ(tape_query_next(q, &topic, &msg), TAPE_OK);
-    ASSERT_EQ(topic, a);
+    ASSERT_EQ(tape_query_next(q, &msg), TAPE_OK);
+    ASSERT_EQ(msg.topic_id, a);
     ASSERT_EQ(msg.publish_ts, t);
   }
-  ASSERT_EQ(tape_query_next(q, &topic, &msg), TAPE_EOF);
+  ASSERT_EQ(tape_query_next(q, &msg), TAPE_EOF);
   tape_query_close(q);
   tape_reader_close(r);
 
@@ -350,8 +352,8 @@ TEST(Tape, BlockLimits) {
   const uint64_t times[] = {10, 5, 12, 15, 1, 2, UINT64_MAX};
   const size_t chunks[] = {0, 1, 1, 1, 2, 2, 3};
   for (size_t j = 0; j < sizeof times / sizeof times[0]; ++j) {
-    const tape_message msg = {times[j], j % 2 ? UINT64_MAX : 0, {}};
-    ASSERT_EQ(tape_writer_write(w, id, msg), TAPE_OK);
+    const tape_message msg = {id, times[j], j % 2 ? UINT64_MAX : 0, {}};
+    ASSERT_EQ(tape_writer_write(w, &msg), TAPE_OK);
     ASSERT_EQ(index.pos, 16u + chunks[j] * TAPE_INDEX_ENTRY_SIZE);
   }
   ASSERT_EQ(tape_writer_close(w), TAPE_OK);
@@ -393,11 +395,11 @@ TEST(Tape, SegmentLimits) {
         tape_writer_add_topic(w, tape_string_view{"t", 1}, type, TAPE_COMPRESSION_NONE, &id),
         TAPE_OK);
     for (uint64_t t = 0; t < 6; t += 2) {
-      ASSERT_EQ(tape_writer_write(w, id, tape_message{t, 0, {}}), TAPE_OK);
+      ASSERT_EQ(writeMessage(w, {id, t, 0, {}}), TAPE_OK);
     }
     const uint8_t payload[32] = {};
-    const tape_message large = {9, 0, {payload, sizeof payload}};
-    ASSERT_EQ(tape_writer_write(w, id, large), TAPE_OK);
+    const tape_message large = {id, 9, 0, {payload, sizeof payload}};
+    ASSERT_EQ(tape_writer_write(w, &large), TAPE_OK);
     ASSERT_EQ(index.pos, 16u + 3 * TAPE_INDEX_ENTRY_SIZE);
     ASSERT_EQ(tape_writer_close(w), TAPE_OK);
     const tape_meta* snapshot;
@@ -420,7 +422,7 @@ TEST(Tape, Interrupted) {
   ASSERT_EQ(
       tape_writer_add_topic(w, tape_string_view{"t", 1}, type, TAPE_COMPRESSION_NONE, &id),
       TAPE_OK);
-  ASSERT_EQ(tape_writer_write(w, id, tape_message{}), TAPE_OK);
+  ASSERT_EQ(writeMessage(w, {id, 0, 0, {}}), TAPE_OK);
   ASSERT_EQ(tape_writer_close(w), TAPE_IO_ERROR);
   ASSERT_EQ(index.pos, 16u);
 }
@@ -437,9 +439,8 @@ TEST(Tape, IndexBoundaries) {
   ASSERT_EQ(openReader(header, {bytes, sizeof bytes}, header, &r), TAPE_OK);
   tape_query* q;
   ASSERT_EQ(tape_reader_query(r, nullptr, 0, TAPE_PUBLISH_TIME, {0, UINT64_MAX}, &q), TAPE_OK);
-  tape_topic_id topic;
   tape_message message;
-  ASSERT_EQ(tape_query_next(q, &topic, &message), TAPE_CORRUPTED);
+  ASSERT_EQ(tape_query_next(q, &message), TAPE_CORRUPTED);
   tape_query_close(q);
   tape_reader_close(r);
 }
@@ -489,11 +490,10 @@ TEST(Tape, IndexBlocks) {
   ASSERT_EQ(tape_reader_open(&source, nullptr, &r), TAPE_OK);
   tape_query* q;
   ASSERT_EQ(tape_reader_query(r, nullptr, 0, TAPE_PUBLISH_TIME, {count - 1, count - 1}, &q), TAPE_OK);
-  tape_topic_id topic;
   tape_message message;
-  ASSERT_EQ(tape_query_next(q, &topic, &message), TAPE_IO_ERROR);
+  ASSERT_EQ(tape_query_next(q, &message), TAPE_IO_ERROR);
   ASSERT_EQ(last, 16 + 64 * (count - 1));
-  ASSERT_EQ(tape_query_next(q, &topic, &message), TAPE_IO_ERROR);
+  ASSERT_EQ(tape_query_next(q, &message), TAPE_IO_ERROR);
   tape_query_close(q);
   tape_reader_close(r);
 }
@@ -537,7 +537,7 @@ TEST(Tape, SparseSource) {
   ASSERT_NO_FATAL_FAILURE(addTestType(w, &type));
   tape_topic_id id;
   ASSERT_EQ(tape_writer_add_topic(w, {"t", 1}, type, TAPE_COMPRESSION_NONE, &id), TAPE_OK);
-  ASSERT_EQ(tape_writer_write(w, id, {1, 1, {}}), TAPE_OK);
+  ASSERT_EQ(writeMessage(w, {id, 1, 1, {}}), TAPE_OK);
   ASSERT_EQ(tape_writer_close(w), TAPE_OK);
 
   // Skip 100 million entries and read the final chunk beyond 4 GiB.
@@ -558,12 +558,11 @@ TEST(Tape, SparseSource) {
   ASSERT_EQ(tape_reader_query(r, &id, 1, TAPE_PUBLISH_TIME, {1, 1}, &q), TAPE_OK);
   ASSERT_EQ(ix.copied, sizeof(tape_uuid));
   ASSERT_EQ(body.copied, sizeof(tape_uuid));
-  tape_topic_id topic;
   tape_message msg;
-  ASSERT_EQ(tape_query_next(q, &topic, &msg), TAPE_OK);
-  ASSERT_EQ(topic, id);
+  ASSERT_EQ(tape_query_next(q, &msg), TAPE_OK);
+  ASSERT_EQ(msg.topic_id, id);
   ASSERT_EQ(msg.publish_ts, 1u);
-  ASSERT_EQ(tape_query_next(q, &topic, &msg), TAPE_EOF);
+  ASSERT_EQ(tape_query_next(q, &msg), TAPE_EOF);
   ASSERT_EQ(ix.copied, index.pos);
   ASSERT_EQ(body.copied, data.pos);
   tape_query_close(q);
