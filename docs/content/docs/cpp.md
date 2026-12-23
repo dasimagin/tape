@@ -92,19 +92,18 @@ public:
 
 ### Limits
 
-Set limits independently for chunks and index segments in `tape::WriterOptions`.
-The strictest enabled limit wins. The writer ends the chunk or segment
-as soon as it reaches any limit, or before the next item would exceed one.
+Set chunk limits in `tape::WriterOptions`.
+The strictest enabled limit wins. The writer ends the chunk as soon as
+it reaches any limit, or before the next message would exceed one.
 
 - **`bytes`** limits the size of uncompressed messages including their headers
-  in a chunk, or the total size of index entries in a segment.
-- **`count`** limits the number of messages per chunk or index entries per segment.
+  in a chunk.
+- **`count`** limits the number of messages per chunk.
 - **`duration_ns`** limits the span between the earliest and latest
-  `publish_ts` values in a chunk or segment, in nanoseconds.
+  `publish_ts` values in a chunk, in nanoseconds.
 
 `chunk.bytes` must be positive. Zero disables any other limit.
-Setting all segment limits to zero disables index segments.
-A single oversized message or index entry stays intact in its own chunk or segment.
+A single oversized message stays intact in its own chunk.
 
 ### Example
 

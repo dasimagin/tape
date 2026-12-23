@@ -199,10 +199,8 @@ Keep the output contexts alive until `tape_writer_close()` returns.
 
 ### Limits
 
-Chunks and [index segments](../format/meta/#index-segment) have independent
-limits. The first limit reached ends the current chunk or segment.
-Pass `nullptr` for `options` to use the defaults of 1 MiB per chunk and
-256 entries per segment.
+The first limit reached ends the current chunk.
+Pass `nullptr` for `options` to use the default of 1 MiB per chunk.
 
 ```c
 typedef struct {
@@ -212,20 +210,19 @@ typedef struct {
 } tape_block_limits;
 
 typedef struct {
-  tape_block_limits chunk;   // bytes must be positive
-  tape_block_limits segment; // all zeros disable index segments
+  tape_block_limits chunk; // bytes must be positive
 } tape_writer_options;
 ```
 
 - **`bytes`** limits the total size of uncompressed messages, including
-  their headers, or the total size of index entries.
-- **`count`** limits the number of messages per chunk or entries per segment.
+  their headers.
+- **`count`** limits the number of messages per chunk.
 - **`duration_ns`** limits the span between the earliest and latest
   `publish_ts` values in nanoseconds.
 
 `chunk.bytes` must be positive. Zero disables any other limit.
-A topic change ends the current chunk. A single oversized message or
-index entry stays intact in its own chunk or segment.
+A topic change ends the current chunk. A single oversized message stays
+intact in its own chunk.
 
 ### Example
 
@@ -270,9 +267,8 @@ returns.
 ## Reader
 
 Open a complete recording and keep its files unchanged while reading.
-The reader loads `meta` and checks the headers of `index` and `data`.
-Queries read the index in bounded blocks, skip irrelevant index segments
-and fetch matching chunks on demand.
+The reader loads `meta` and `index` and checks the header of `data`.
+Queries fetch matching chunks on demand.
 
 ```c
 typedef struct tape_reader tape_reader;
