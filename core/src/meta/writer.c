@@ -14,17 +14,17 @@ tape_status tape_meta_writer_open(
   return write_header(META_MAGIC, uuid, output);
 }
 
-static tape_status write_type(
-    const tape_output output,
-    const tape_type_descriptor* const type,
-    const uint32_t payload_size) {
+static tape_status write_type(const tape_output output, const tape_type_descriptor* const type) {
+  const uint32_t name_size = (uint32_t)type->name.size;
+  const uint32_t schema_size = (uint32_t)type->schema.size;
+  const size_t strings_size = type->encoding.size + type->name.size + type->schema.size;
+  const size_t payload_size = sizeof(meta_type_record) - sizeof(meta_record_header)
+      + sizeof(name_size) + sizeof(schema_size) + strings_size;
   const meta_type_record record = {
-      .header = {.kind = META_TYPE, .size = payload_size},
+      .header = {.kind = META_TYPE, .size = (uint32_t)payload_size},
       .id = type->id,
       .encoding_size = (uint32_t)type->encoding.size,
   };
-  const uint32_t name_size = (uint32_t)type->name.size;
-  const uint32_t schema_size = (uint32_t)type->schema.size;
   const bool written = loop_write(output, &record, sizeof(record))
       && loop_write(output, type->encoding.data, type->encoding.size)
       && loop_write(output, &name_size, sizeof(name_size))
@@ -44,12 +44,6 @@ tape_status tape_meta_writer_add_type(
       || !valid_string(encoding)
       || memchr(encoding.data, 0, encoding.size)
       || (schema.size && !schema.data)) {
-    return TAPE_INVALID;
-  }
-  constexpr uint64_t FIXED_SIZE =
-      sizeof(meta_type_record) - sizeof(meta_record_header) + 2 * sizeof(uint32_t);
-  const uint64_t payload_size = FIXED_SIZE + encoding.size + name.size + schema.size;
-  if (payload_size > UINT32_MAX) {
     return TAPE_INVALID;
   }
 
@@ -89,7 +83,7 @@ tape_status tape_meta_writer_add_type(
       .encoding = {encoding_copy, encoding.size},
       .schema = {schema.size ? (const uint8_t*)schema_copy : nullptr, schema.size},
   };
-  const tape_status status = write_type(writer->output, &type, (uint32_t)payload_size);
+  const tape_status status = write_type(writer->output, &type);
   if (status != TAPE_OK) {
     free(copy);
     return status;
@@ -123,11 +117,7 @@ tape_status tape_meta_writer_add_topic(
     const tape_compression compression,
     tape_topic_id* const id) {
   tape_meta* const meta = &writer->meta;
-  constexpr size_t FIXED_SIZE = sizeof(meta_topic_record) - sizeof(meta_record_header);
-  if (!valid_string(name)
-      || name.size > UINT32_MAX - FIXED_SIZE
-      || type_id >= meta->type_count
-      || compression > TAPE_COMPRESSION_ZSTD) {
+  if (!valid_string(name) || type_id >= meta->type_count || compression > TAPE_COMPRESSION_ZSTD) {
     return TAPE_INVALID;
   }
   for (size_t i = 0; i < meta->topic_count; ++i) {
