@@ -30,7 +30,7 @@ Each file starts with a 32-byte header.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `magic` | `byte[12]` | File type |
-| `version` | `u32` | Format version in little-endian order, currently `1` |
+| `version` | `u32` | Format version |
 | `uuid` | `byte[16]` | Recording identifier shared by all three files |
 
 | File | `magic` | Bytes |
