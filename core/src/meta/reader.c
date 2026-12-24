@@ -56,7 +56,7 @@ static tape_status read_type(tape_bytes_view cursor, tape_meta* const meta) {
   }
 
   tape_type_descriptor* const types =
-      add_slot(meta->types, meta->type_count, sizeof(tape_type_descriptor));
+      realloc_array(meta->types, meta->type_count + 1, sizeof(tape_type_descriptor));
   if (!types) {
     return TAPE_NO_MEMORY;
   }
@@ -85,7 +85,7 @@ static tape_status read_topic(tape_bytes_view cursor, tape_meta* const meta) {
   }
 
   tape_topic_descriptor* const topics =
-      add_slot(meta->topics, meta->topic_count, sizeof(tape_topic_descriptor));
+      realloc_array(meta->topics, meta->topic_count + 1, sizeof(tape_topic_descriptor));
   if (!topics) {
     return TAPE_NO_MEMORY;
   }
