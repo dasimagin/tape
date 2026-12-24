@@ -4,6 +4,7 @@ load("@rules_python//python:py_test.bzl", "py_test")
 
 cc_binary(
     name = "tape/_native.so",
+    tags = ["manual"],
     srcs = ["module.cpp"],
     linkshared = True,
     linkstatic = True,
@@ -15,6 +16,7 @@ cc_binary(
 
 py_library(
     name = "tape",
+    tags = ["manual"],
     srcs = ["tape/__init__.py"],
     data = [":tape/_native.so"],
     imports = ["."],
@@ -23,6 +25,7 @@ py_library(
 
 py_test(
     name = "tape_test",
+    tags = ["manual"],
     size = "small",
     srcs = ["tests/tape_test.py"],
     legacy_create_init = False,

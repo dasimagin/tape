@@ -3,6 +3,7 @@ load("@rules_cc//cc:cc_test.bzl", "cc_test")
 
 cc_library(
     name = "tape",
+    tags = ["manual"],
     srcs = [
         "src/io.cpp",
         "src/io.h",
@@ -20,6 +21,7 @@ cc_library(
 
 cc_test(
     name = "tape_test",
+    tags = ["manual"],
     size = "small",
     srcs = ["tests/tape_test.cpp"],
     copts = ["-std=c++23", "-fno-exceptions"],

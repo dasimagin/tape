@@ -1,5 +1,6 @@
 genrule(
     name = "examples",
+    tags = ["manual"],
     srcs = ["writer.mts", "reader.mts", "files.mjs", "//ts:tape"],
     outs = [
         "dist/writer.mjs",

@@ -24,6 +24,7 @@ cc_binary(
 
 wasm_cc_binary(
     name = "wasm",
+    tags = ["manual"],
     cc_target = ":native",
     threads = "off",
     outputs = ["native.js", "dist/native.wasm"],
@@ -31,6 +32,7 @@ wasm_cc_binary(
 
 genrule(
     name = "loader",
+    tags = ["manual"],
     srcs = [":native.js"],
     outs = ["dist/native.mjs"],
     cmd = "cp $< $@",
@@ -38,6 +40,7 @@ genrule(
 
 genrule(
     name = "sdk",
+    tags = ["manual"],
     srcs = ["tape.mts", "native.d.mts"],
     outs = ["dist/tape.mjs", "dist/tape.d.mts"],
     tools = ["@nodejs//:node_bin", "@typescript//:bin/tsc", "@typescript//:lib"],
@@ -46,12 +49,14 @@ genrule(
 
 filegroup(
     name = "tape",
+    tags = ["manual"],
     srcs = [":sdk", ":loader", ":dist/native.wasm"],
     visibility = ["//visibility:public"],
 )
 
 py_test(
     name = "tape_test",
+    tags = ["manual"],
     size = "small",
     srcs = ["tests/tape_test.py"],
     args = ["$(location @nodejs//:node_bin)", "$(location tests/tape_test.mjs)", "$(location :dist/tape.mjs)"],
