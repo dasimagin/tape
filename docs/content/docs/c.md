@@ -172,7 +172,7 @@ typedef struct tape_writer tape_writer;
 [[nodiscard]] tape_status tape_writer_add_type(
     tape_writer* const writer,
     const tape_string_view name,
-    tape_string_view encoding,
+    const tape_string_view encoding,
     const tape_bytes_view schema,
     tape_type_id* const id);
 

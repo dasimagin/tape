@@ -31,7 +31,7 @@ typedef struct {
 [[nodiscard]] tape_status tape_writer_add_type(
     tape_writer* const writer,
     const tape_string_view name,
-    tape_string_view encoding,
+    const tape_string_view encoding,
     const tape_bytes_view schema,
     tape_type_id* const id);
 [[nodiscard]] tape_status tape_writer_add_topic(
