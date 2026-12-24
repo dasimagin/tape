@@ -9,6 +9,9 @@
 - Keep commits small and self-contained. Each commit should make one coherent
   change and leave the project in a state that builds and passes all tests.
 - Agents must not mention their co-authorship in commits or pull requests.
+- Agents must edit files explicitly with their edit tool so that the user sees
+  the diffs. Use scripts and other tools only for trivial replacements and
+  refactorings.
 - After editing C sources or headers, run `bazel run //:format` to format
   them and `bazel run //:format -- --dry-run` to verify formatting before
   committing.
