@@ -8,10 +8,8 @@ typedef struct {
   tape_meta view; // first member, returned to the caller
   tape_type_descriptor* types;
   tape_topic_descriptor* topics;
-  tape_index_segment* segments;
   size_t type_capacity;
   size_t topic_capacity;
-  size_t segment_capacity;
 } decoded_meta;
 
 void tape_meta_free(const tape_meta* const meta) {
@@ -21,7 +19,6 @@ void tape_meta_free(const tape_meta* const meta) {
   decoded_meta* const result = (decoded_meta*)meta;
   free(result->types);
   free(result->topics);
-  free(result->segments);
   free(result);
 }
 
@@ -100,27 +97,6 @@ static tape_status parse_record(
     };
     return TAPE_OK;
   }
-  if (kind == META_INDEX_SEGMENT) {
-    if (payload.size != META_SEGMENT_SIZE) {
-      return TAPE_CORRUPTED;
-    }
-    if (meta->index_segment_count == result->segment_capacity) {
-      void* const items =
-          grow(result->segments, &result->segment_capacity, sizeof *result->segments);
-      if (!items) {
-        return TAPE_NO_MEMORY;
-      }
-      result->segments = items;
-    }
-    result->segments[meta->index_segment_count++] = (tape_index_segment){
-        .topic_id = load_u32(p),
-        .offset = load_u64(p + 4),
-        .length = load_u64(p + 12),
-        .publish = {load_u64(p + 20), load_u64(p + 28)},
-        .source = {load_u64(p + 36), load_u64(p + 44)},
-    };
-    return TAPE_OK;
-  }
   return TAPE_CORRUPTED;
 }
 
@@ -131,7 +107,6 @@ static tape_status finish(
   if (status == TAPE_OK) {
     result->view.types = result->types;
     result->view.topics = result->topics;
-    result->view.index_segments = result->segments;
     status = meta_validate(&result->view);
     if (status == TAPE_INVALID) {
       status = TAPE_CORRUPTED;

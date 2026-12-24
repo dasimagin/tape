@@ -73,26 +73,6 @@ tape_status tape_meta_append_topic(
   return encode_topic(topic, write, context);
 }
 
-tape_status tape_meta_append_segment(
-    const tape_index_segment* const s,
-    const tape_write_fn write,
-    void* const context) {
-  if (!write || !valid_segment(s)) {
-    return TAPE_INVALID;
-  }
-  uint8_t record[META_RECORD_HEADER_SIZE + META_SEGMENT_SIZE] = {META_INDEX_SEGMENT};
-  store_u32(record + 1, META_SEGMENT_SIZE);
-  uint8_t* const p = record + META_RECORD_HEADER_SIZE;
-  store_u32(p, s->topic_id);
-  store_u64(p + 4, s->offset);
-  store_u64(p + 12, s->length);
-  store_u64(p + 20, s->publish.min);
-  store_u64(p + 28, s->publish.max);
-  store_u64(p + 36, s->source.min);
-  store_u64(p + 44, s->source.max);
-  return send_all(write, context, record, sizeof record) ? TAPE_OK : TAPE_IO_ERROR;
-}
-
 // All sizes and references have been checked before the first write.
 static tape_status encode(
     const tape_meta* const meta,
@@ -112,12 +92,6 @@ static tape_status encode(
 
   for (size_t i = 0; i < meta->topic_count; ++i) {
     const tape_status status = encode_topic(&meta->topics[i], write, context);
-    if (status != TAPE_OK) {
-      return status;
-    }
-  }
-  for (size_t i = 0; i < meta->index_segment_count; ++i) {
-    const tape_status status = tape_meta_append_segment(&meta->index_segments[i], write, context);
     if (status != TAPE_OK) {
       return status;
     }

@@ -54,14 +54,6 @@ static tape_status check_keys(const tape_meta* const meta) {
     ids[i] = meta->topics[i].id;
   }
   valid = valid && unique_ids(ids, meta->topic_count);
-  for (size_t i = 0; valid && i < meta->index_segment_count; ++i) {
-    valid = bsearch(
-                &meta->index_segments[i].topic_id,
-                ids,
-                meta->topic_count,
-                sizeof *ids,
-                compare_id) != nullptr;
-  }
   free(ids);
   if (!valid) {
     return TAPE_INVALID;
@@ -133,8 +125,7 @@ tape_status meta_add_topic_size(const tape_topic_descriptor* const topic, size_t
 
 tape_status meta_validate(const tape_meta* const meta) {
   if (!meta || !tape_uuid_is_valid(meta->uuid) || (meta->type_count && !meta->types) ||
-      (meta->topic_count && !meta->topics) ||
-      (meta->index_segment_count && (!meta->index_segments || !meta->topic_count))) {
+      (meta->topic_count && !meta->topics)) {
     return TAPE_INVALID;
   }
   size_t total = sizeof(file_header);
@@ -150,67 +141,5 @@ tape_status meta_validate(const tape_meta* const meta) {
       return status;
     }
   }
-  uint64_t end = 0;
-  for (size_t i = 0; i < meta->index_segment_count; ++i) {
-    const tape_index_segment* const s = &meta->index_segments[i];
-    if (!valid_segment(s) || s->offset < end) {
-      return TAPE_INVALID;
-    }
-    end = s->offset + s->length;
-    if (!add_record(&total, META_SEGMENT_SIZE, 0, 0, 0)) {
-      return TAPE_INVALID;
-    }
-  }
   return check_keys(meta);
-}
-
-tape_status tape_meta_plan_index_read(
-    const tape_meta* const meta,
-    const uint64_t index_size,
-    const tape_topic_id topic,
-    const tape_timeline timeline,
-    const tape_time_range time,
-    const tape_range_fn visit,
-    void* const context) {
-  if (!meta || !visit || time.min > time.max ||
-      (timeline != TAPE_PUBLISH_TIME && timeline != TAPE_SOURCE_TIME) ||
-      (meta->index_segment_count && !meta->index_segments)) {
-    return TAPE_INVALID;
-  }
-
-  // Cut out only ranges known to be irrelevant. Adjacent reads stay merged.
-  if (index_size < sizeof(file_header)) {
-    return TAPE_CORRUPTED;
-  }
-  const uint64_t covered = covered_end(meta, topic, index_size);
-  uint64_t start = sizeof(file_header);
-  uint64_t end = start;
-  for (size_t i = 0; i < meta->index_segment_count; ++i) {
-    const tape_index_segment* const s = &meta->index_segments[i];
-    if (!valid_segment(s) || s->offset < end) {
-      return TAPE_INVALID;
-    }
-    const uint64_t previous = end;
-    end = s->offset + s->length;
-    if (end > index_size) {
-      break;
-    }
-    const tape_time_range bounds = timeline == TAPE_PUBLISH_TIME ? s->publish : s->source;
-    const bool match = s->topic_id == topic && bounds.min <= time.max && time.min <= bounds.max;
-    // Before the coverage boundary the gap preceding this segment is
-    // irrelevant.
-    const uint64_t skip = s->offset < covered ? previous : s->offset;
-    const uint64_t until = match ? s->offset : end;
-    if (skip == until) {
-      continue;
-    }
-    if (start < skip) {
-      const tape_status status = visit(context, start, skip - start);
-      if (status != TAPE_OK) {
-        return status;
-      }
-    }
-    start = until;
-  }
-  return start < index_size ? visit(context, start, index_size - start) : TAPE_OK;
 }

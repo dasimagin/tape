@@ -1,6 +1,5 @@
 #include "core/src/data.h"
 #include "core/src/header.h"
-#include "core/src/meta_internal.h"
 #include <tape/core.h>
 
 #include <stdlib.h>
@@ -17,8 +16,6 @@ struct tape_query {
   const tape_reader* reader;
   tape_index_reader index;
   uint64_t index_offset;
-  uint64_t covered;
-  size_t segment;
   uint8_t block[256 * TAPE_INDEX_ENTRY_SIZE];
   tape_data_reader data;
   tape_timeline timeline;
@@ -183,14 +180,6 @@ tape_status tape_reader_query(
   q->data.max_body_size = r->options.max_chunk_bytes;
   q->index.data_end = sizeof(file_header);
   q->index_offset = sizeof(file_header);
-  // A gap is safe to skip only within every selected topic's prefix.
-  q->covered = count ? r->source.index.size : sizeof(file_header);
-  for (size_t i = 0; i < count && q->covered > sizeof(file_header); ++i) {
-    const uint64_t end = covered_end(r->meta, topics[i], r->source.index.size);
-    if (end < q->covered) {
-      q->covered = end;
-    }
-  }
   q->timeline = options->timeline;
   q->time = options->time;
   q->count = count;
@@ -221,41 +210,14 @@ static bool overlaps(
   return bounds.min <= q->time.max && q->time.min <= bounds.max;
 }
 
-// Stop at segment boundaries so a query never fetches a skipped segment.
 static tape_status read_index_block(tape_query* const q) {
-  const tape_meta* const meta = q->data.meta;
   const tape_input* const input = &q->reader->source.index;
-  uint64_t offset = q->index_offset;
-  uint64_t end = input->size;
-  while (q->segment < meta->index_segment_count) {
-    const tape_index_segment* const s = &meta->index_segments[q->segment];
-    const uint64_t segment_end = s->offset + s->length;
-    if (segment_end <= offset) {
-      ++q->segment;
-      continue;
-    }
-    if (segment_end > input->size) {
-      break;
-    }
-    if (offset < s->offset && s->offset > q->covered) {
-      // Inspect the gap before a segment outside the covered prefix.
-      end = s->offset;
-      break;
-    }
-    if (selected(q, s->topic_id) && overlaps(q, s->publish, s->source)) {
-      if (offset < s->offset) {
-        offset = s->offset;
-      }
-      end = segment_end;
-      break;
-    }
-    offset = segment_end;
-    ++q->segment;
-  }
-  if (offset == end) {
+  const uint64_t offset = q->index_offset;
+  const uint64_t remaining = input->size - offset;
+  if (!remaining) {
     return TAPE_EOF;
   }
-  const size_t size = end - offset < sizeof q->block ? (size_t)(end - offset) : sizeof q->block;
+  const size_t size = remaining < sizeof(q->block) ? (size_t)remaining : sizeof(q->block);
   const tape_status status = read_at(input, offset, q->block, size);
   if (status == TAPE_OK) {
     q->index.remaining = (tape_bytes_view){q->block, size};
