@@ -53,9 +53,14 @@ cc_library(
     name = "index",
     srcs = [
         "src/index.c",
+        "src/index/writer.c",
         "src/index_read.c",
     ],
-    hdrs = ["src/index.h"],
+    hdrs = [
+        "src/index.h",
+        "src/index/common.h",
+        "src/index/writer.h",
+    ],
     conlyopts = C23,
     deps = [":common", ":io_internal"],
 )

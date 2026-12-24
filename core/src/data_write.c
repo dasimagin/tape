@@ -136,9 +136,9 @@ tape_status tape_data_append_chunk(
       .topic_id = topic,
       .offset = w->offset,
       .message_count = count,
-      .publish = {UINT64_MAX, 0},
-      .source = {UINT64_MAX, 0},
   };
+  tape_time_range publish = {UINT64_MAX, 0};
+  tape_time_range source = {UINT64_MAX, 0};
   for (size_t i = 0; i < count; ++i) {
     const tape_message* const m = &messages[i];
     if (m->payload.size && !m->payload.data) {
@@ -148,9 +148,11 @@ tape_status tape_data_append_chunk(
       return TAPE_INVALID;
     }
     raw += m->payload.size;
-    include_time(&chunk.publish, m->publish_ts);
-    include_time(&chunk.source, m->source_ts);
+    include_time(&publish, m->publish_ts);
+    include_time(&source, m->source_ts);
   }
+  chunk.publish = publish;
+  chunk.source = source;
 
   size_t stored = raw;
   const uint8_t* compressed = nullptr;

@@ -1,5 +1,6 @@
-#include "core/src/meta/writer.h"
+#include "core/src/index/writer.h"
 #include "core/src/data.h"
+#include "core/src/meta/writer.h"
 #include <tape/core.h>
 
 #include <stdlib.h>
@@ -8,6 +9,7 @@
 struct tape_writer {
   tape_sink sink;
   tape_meta_writer meta_writer;
+  tape_index_writer index_writer;
   tape_data_writer data;
   tape_status status;
   tape_writer_options options;
@@ -21,6 +23,7 @@ struct tape_writer {
 
 static void destroy(tape_writer* const w) {
   tape_data_writer_close(&w->data);
+  tape_index_writer_close(&w->index_writer);
   tape_meta_writer_close(&w->meta_writer);
   free(w->messages);
   free(w->payload);
@@ -51,7 +54,6 @@ tape_status tape_writer_open(
   const tape_writer_options defaults = {.chunk_bytes = 1 << 20};
   w->options = options ? *options : defaults;
   w->sink = *sink;
-  const tape_index empty = {.uuid = uuid};
   tape_status status = tape_meta_writer_open(uuid, w->sink.meta, &w->meta_writer);
   if (status == TAPE_OK) {
     status = tape_data_write_stream(
@@ -61,7 +63,7 @@ tape_status tape_writer_open(
         &w->data);
   }
   if (status == TAPE_OK) {
-    status = tape_index_write_stream(&empty, w->sink.index.write, w->sink.index.context);
+    status = tape_index_writer_open(uuid, w->sink.index, &w->index_writer);
   }
   if (status != TAPE_OK) {
     destroy(w);
@@ -128,7 +130,7 @@ static tape_status commit(
   tape_chunk_descriptor entry;
   tape_status status = tape_data_append_chunk(&w->data, w->topic, messages, count, &entry);
   if (status == TAPE_OK) {
-    status = tape_index_append_entry(&entry, w->sink.index.write, w->sink.index.context);
+    status = tape_index_writer_append(&w->index_writer, &entry);
   }
   return w->status = status;
 }

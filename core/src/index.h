@@ -1,24 +1,6 @@
 #pragma once
 
-#include "core/src/common.h"
-#include <tape/core/uuid.h>
-
-// One chunk in data. Offsets are absolute and time bounds are inclusive.
-typedef struct {
-  tape_topic_id topic_id;
-  uint64_t offset;
-  uint64_t length;
-  tape_time_range publish;
-  tape_time_range source;
-  uint64_t message_count;
-} tape_chunk_descriptor;
-
-// Borrowed input for a batch write. A zero count writes only the UUID.
-typedef struct {
-  tape_uuid uuid;
-  const tape_chunk_descriptor* entries;
-  size_t entry_count;
-} tape_index;
+#include "core/src/index/common.h"
 
 // Caller-owned cursor. Only uuid is intended for inspection.
 typedef struct {
@@ -32,21 +14,11 @@ typedef struct {
 extern "C" {
 #endif
 
-// Decode or encode one entry without a file header. Only the first 60 bytes
+// Decode one entry without a file header. Only the first 60 bytes
 // are accessed. The caller checks cross-entry order for random access.
 [[nodiscard]] tape_status tape_index_decode_entry(
     const tape_bytes_view bytes,
     tape_chunk_descriptor* const out);
-[[nodiscard]] tape_status tape_index_encode_entry(
-    const tape_chunk_descriptor* const entry,
-    uint8_t* const data,
-    const size_t capacity);
-// Inclusive overlap selects candidate chunks. Individual timestamps may differ.
-[[nodiscard]] bool tape_index_matches(
-    const tape_chunk_descriptor* const entry,
-    const tape_topic_id topic,
-    const tape_timeline timeline,
-    const tape_time_range time);
 
 // Read the header only. Keep the buffer alive during iteration.
 [[nodiscard]] tape_status tape_index_read_buffer(
@@ -56,16 +28,6 @@ extern "C" {
 [[nodiscard]] tape_status tape_index_next(
     tape_index_reader* const reader,
     tape_chunk_descriptor* const out);
-
-[[nodiscard]] tape_status tape_index_write_stream(
-    const tape_index* const index,
-    const tape_write_fn write,
-    void* const context);
-// Append at EOF. The caller ensures ordering and persists the chunk first.
-[[nodiscard]] tape_status tape_index_append_entry(
-    const tape_chunk_descriptor* const entry,
-    const tape_write_fn write,
-    void* const context);
 
 #ifdef __cplusplus
 }

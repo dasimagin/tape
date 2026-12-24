@@ -168,30 +168,31 @@ static tape_status read_chunk(
   if (status != TAPE_OK) {
     return status;
   }
-  tape_chunk_descriptor entry = {
-      .topic_id = id,
-      .offset = offset,
-      .length = length,
-      .message_count = count,
-      .publish = {UINT64_MAX, 0},
-      .source = {UINT64_MAX, 0},
-  };
+  tape_time_range publish = {UINT64_MAX, 0};
+  tape_time_range source = {UINT64_MAX, 0};
   tape_bytes_view cursor = body;
   for (uint64_t i = 0; i < count; ++i) {
     tape_message m;
     if (tape_message_next(&cursor, &m) != TAPE_OK) {
       return TAPE_CORRUPTED;
     }
-    include_time(&entry.publish, m.publish_ts);
-    include_time(&entry.source, m.source_ts);
+    include_time(&publish, m.publish_ts);
+    include_time(&source, m.source_ts);
   }
   if (cursor.size) {
     return TAPE_CORRUPTED;
   }
-  if (expected
-      && (!covers(expected->publish, entry.publish) || !covers(expected->source, entry.source))) {
+  if (expected && (!covers(expected->publish, publish) || !covers(expected->source, source))) {
     return TAPE_CORRUPTED;
   }
+  const tape_chunk_descriptor entry = {
+      .topic_id = id,
+      .offset = offset,
+      .length = length,
+      .publish = publish,
+      .source = source,
+      .message_count = count,
+  };
   *out = (tape_chunk){entry, body};
   r->offset = offset + length;
   return TAPE_OK;
