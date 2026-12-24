@@ -1,3 +1,4 @@
+#include "core/src/meta/reader.h"
 #include "core/src/data.h"
 #include "core/src/header.h"
 #include <tape/core.h>
@@ -6,8 +7,7 @@
 #include <string.h>
 
 struct tape_reader {
-  const tape_meta* meta;
-  uint8_t* meta_bytes;
+  tape_meta_reader meta_reader;
   tape_source source;
   tape_reader_options options;
 };
@@ -26,29 +26,6 @@ struct tape_query {
   size_t count;
   tape_topic_id topics[];
 };
-
-static tape_status read_at(
-    const tape_input* const input,
-    uint64_t offset,
-    uint8_t* data,
-    size_t size) {
-  if (offset > input->size || size > input->size - offset) {
-    return TAPE_CORRUPTED;
-  }
-  while (size) {
-    const tape_ssize n = input->read(input->context, offset, data, size);
-    if (n < 0 || (uint64_t)n > size) {
-      return TAPE_IO_ERROR;
-    }
-    if (!n) {
-      return TAPE_CORRUPTED;
-    }
-    data += n;
-    offset += (uint64_t)n;
-    size -= (size_t)n;
-  }
-  return TAPE_OK;
-}
 
 static tape_status check_header(
     const tape_input* const input,
@@ -78,33 +55,19 @@ tape_status tape_reader_open(
   if (!source || !source->meta.read || !source->index.read || !source->data.read) {
     return TAPE_INVALID;
   }
-  if (source->meta.size < sizeof(file_header)) {
-    return TAPE_CORRUPTED;
-  }
-  if (source->meta.size > SIZE_MAX) {
-    return TAPE_TOO_LARGE;
-  }
   tape_reader* const r = calloc(1, sizeof *r);
   if (!r) {
     return TAPE_NO_MEMORY;
   }
   r->source = *source;
   r->options = options ? *options : (tape_reader_options){.max_chunk_bytes = 256 << 20};
-  const size_t size = (size_t)source->meta.size;
-  r->meta_bytes = malloc(size);
-  if (!r->meta_bytes) {
-    tape_reader_close(r);
-    return TAPE_NO_MEMORY;
-  }
-  tape_status status = read_at(&r->source.meta, 0, r->meta_bytes, size);
+  const tape_meta* const meta = &r->meta_reader.meta;
+  tape_status status = tape_meta_reader_open(&r->source.meta, &r->meta_reader);
   if (status == TAPE_OK) {
-    status = tape_meta_read_buffer((tape_bytes_view){r->meta_bytes, size}, &r->meta);
+    status = check_header(&r->source.index, INDEX_MAGIC, meta->uuid);
   }
   if (status == TAPE_OK) {
-    status = check_header(&r->source.index, INDEX_MAGIC, r->meta->uuid);
-  }
-  if (status == TAPE_OK) {
-    status = check_header(&r->source.data, DATA_MAGIC, r->meta->uuid);
+    status = check_header(&r->source.data, DATA_MAGIC, meta->uuid);
   }
   if (status == TAPE_OK && (r->source.index.size - sizeof(file_header)) % TAPE_INDEX_ENTRY_SIZE) {
     status = TAPE_CORRUPTED;
@@ -117,28 +80,29 @@ tape_status tape_reader_open(
   return TAPE_OK;
 }
 
-tape_uuid tape_reader_uuid(const tape_reader* const r) { return r ? r->meta->uuid : (tape_uuid){}; }
+tape_uuid tape_reader_uuid(const tape_reader* const r) {
+  return r ? r->meta_reader.meta.uuid : (tape_uuid){};
+}
 
 tape_topic_view tape_reader_topics(const tape_reader* const r) {
   if (!r) {
     return (tape_topic_view){};
   }
-  return (tape_topic_view){r->meta->topics, r->meta->topic_count};
+  return (tape_topic_view){r->meta_reader.meta.topics, r->meta_reader.meta.topic_count};
 }
 
 tape_type_view tape_reader_types(const tape_reader* const r) {
   if (!r) {
     return (tape_type_view){};
   }
-  return (tape_type_view){r->meta->types, r->meta->type_count};
+  return (tape_type_view){r->meta_reader.meta.types, r->meta_reader.meta.type_count};
 }
 
 void tape_reader_close(tape_reader* const r) {
   if (!r) {
     return;
   }
-  tape_meta_free(r->meta);
-  free(r->meta_bytes);
+  tape_meta_reader_close(&r->meta_reader);
   free(r);
 }
 
@@ -163,11 +127,7 @@ tape_status tape_reader_query(
     return TAPE_INVALID;
   }
   for (size_t i = 0; i < count; ++i) {
-    size_t j = 0;
-    while (j < r->meta->topic_count && topics[i] != r->meta->topics[j].id) {
-      ++j;
-    }
-    if (j == r->meta->topic_count) {
+    if (topics[i] >= r->meta_reader.meta.topic_count) {
       return TAPE_INVALID;
     }
   }
@@ -176,7 +136,7 @@ tape_status tape_reader_query(
     return TAPE_NO_MEMORY;
   }
   q->reader = r;
-  q->data.meta = r->meta;
+  q->data.meta = &r->meta_reader.meta;
   q->data.max_body_size = r->options.max_chunk_bytes;
   q->index.data_end = sizeof(file_header);
   q->index_offset = sizeof(file_header);

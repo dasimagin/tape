@@ -1,5 +1,5 @@
+#include "core/src/meta/writer.h"
 #include "core/src/data.h"
-#include "core/src/meta_internal.h"
 #include <tape/core.h>
 
 #include <stdlib.h>
@@ -7,9 +7,7 @@
 
 struct tape_writer {
   tape_sink sink;
-  tape_meta meta;
-  tape_topic_descriptor* topics;
-  tape_type_descriptor* types;
+  tape_meta_writer meta_writer;
   tape_data_writer data;
   tape_status status;
   tape_writer_options options;
@@ -23,14 +21,7 @@ struct tape_writer {
 
 static void destroy(tape_writer* const w) {
   tape_data_writer_close(&w->data);
-  for (size_t i = 0; i < w->meta.topic_count; ++i) {
-    free((void*)w->topics[i].name.data);
-  }
-  for (size_t i = 0; i < w->meta.type_count; ++i) {
-    free((void*)w->types[i].name.data);
-  }
-  free(w->types);
-  free(w->topics);
+  tape_meta_writer_close(&w->meta_writer);
   free(w->messages);
   free(w->payload);
   free(w);
@@ -53,14 +44,17 @@ tape_status tape_writer_open(
   if (!w) {
     return TAPE_NO_MEMORY;
   }
-  w->meta.uuid = uuid;
   const tape_writer_options defaults = {.chunk_bytes = 1 << 20};
   w->options = options ? *options : defaults;
   w->sink = *sink;
   const tape_index empty = {.uuid = uuid};
-  tape_status status = tape_meta_write_stream(&w->meta, w->sink.meta.write, w->sink.meta.context);
+  tape_status status = tape_meta_writer_open(uuid, w->sink.meta, &w->meta_writer);
   if (status == TAPE_OK) {
-    status = tape_data_write_stream(&w->meta, w->sink.data.write, w->sink.data.context, &w->data);
+    status = tape_data_write_stream(
+        &w->meta_writer.meta,
+        w->sink.data.write,
+        w->sink.data.context,
+        &w->data);
   }
   if (status == TAPE_OK) {
     status = tape_index_write_stream(&empty, w->sink.index.write, w->sink.index.context);
@@ -73,14 +67,10 @@ tape_status tape_writer_open(
   return status;
 }
 
-static bool same_string(const tape_string_view a, const tape_string_view b) {
-  return a.size == b.size && !memcmp(a.data, b.data, a.size);
-}
-
 tape_status tape_writer_add_type(
     tape_writer* const w,
     const tape_string_view name,
-    tape_string_view encoding,
+    const tape_string_view encoding,
     const tape_bytes_view schema,
     tape_type_id* const id) {
   if (!w || !id) {
@@ -89,57 +79,13 @@ tape_status tape_writer_add_type(
   if (w->status != TAPE_OK) {
     return w->status;
   }
-  if (!encoding.size) {
-    encoding = (tape_string_view){"raw", 3};
+  const tape_string_view raw = {"raw", 3};
+  const tape_status status =
+      tape_meta_writer_add_type(&w->meta_writer, name, encoding.size ? encoding : raw, schema, id);
+  if (status == TAPE_IO_ERROR) {
+    w->status = status;
   }
-  tape_type_descriptor type = {.name = name, .encoding = encoding, .schema = schema};
-  size_t size = 0;
-  tape_status status = meta_add_type_size(&type, &size);
-  if (status != TAPE_OK) {
-    return status;
-  }
-  const size_t n = w->meta.type_count;
-  for (size_t i = 0; i < n; ++i) {
-    const tape_type_descriptor* const t = &w->types[i];
-    if (same_string(t->encoding, encoding) && same_string(t->name, name) &&
-        t->schema.size == schema.size &&
-        (!t->schema.size || !memcmp(t->schema.data, schema.data, t->schema.size))) {
-      *id = t->id;
-      return TAPE_ALREADY_EXISTS;
-    }
-  }
-  if (n >= UINT32_MAX || n >= SIZE_MAX / sizeof *w->types) {
-    return TAPE_NO_MEMORY;
-  }
-  tape_type_descriptor* const types = realloc(w->types, (n + 1) * sizeof *types);
-  if (!types) {
-    return TAPE_NO_MEMORY;
-  }
-  w->meta.types = w->types = types;
-  char* const copy = malloc(name.size + encoding.size + schema.size);
-  if (!copy) {
-    return TAPE_NO_MEMORY;
-  }
-  memcpy(copy, name.data, name.size);
-  memcpy(copy + name.size, encoding.data, encoding.size);
-  type.id = (tape_type_id)n;
-  type.name.data = copy;
-  type.encoding.data = copy + name.size;
-  type.schema.data = nullptr;
-  if (schema.size) {
-    uint8_t* const data = (uint8_t*)copy + name.size + encoding.size;
-    memcpy(data, schema.data, schema.size);
-    type.schema.data = data;
-  }
-  status = tape_meta_append_type(&type, w->sink.meta.write, w->sink.meta.context);
-  if (status != TAPE_OK) {
-    free(copy);
-    return w->status = status;
-  }
-  types[n] = type;
-  w->meta.type_count++;
-  *id = type.id;
-  return TAPE_OK;
+  return status;
 }
 
 tape_status tape_writer_add_topic(
@@ -148,54 +94,18 @@ tape_status tape_writer_add_topic(
     const tape_type_id type_id,
     const tape_compression compression,
     tape_topic_id* const id) {
-  if (!w || !id || type_id >= w->meta.type_count) {
+  if (!w || !id) {
     return TAPE_INVALID;
   }
   if (w->status != TAPE_OK) {
     return w->status;
   }
-  const size_t n = w->meta.topic_count;
-  if (n >= UINT32_MAX || n >= SIZE_MAX / sizeof *w->topics) {
-    return TAPE_NO_MEMORY;
+  const tape_status status =
+      tape_meta_writer_add_topic(&w->meta_writer, name, type_id, compression, id);
+  if (status == TAPE_IO_ERROR) {
+    w->status = status;
   }
-  tape_topic_descriptor topic = {
-      .id = (tape_topic_id)n,
-      .name = name,
-      .type_id = type_id,
-      .compression = compression,
-  };
-  size_t size = 0;
-  tape_status status = meta_add_topic_size(&topic, &size);
-  if (status != TAPE_OK) {
-    return status;
-  }
-  for (size_t i = 0; i < n; ++i) {
-    if (same_string(name, w->topics[i].name)) {
-      *id = w->topics[i].id;
-      return TAPE_ALREADY_EXISTS;
-    }
-  }
-
-  tape_topic_descriptor* const topics = realloc(w->topics, (n + 1) * sizeof *topics);
-  if (!topics) {
-    return TAPE_NO_MEMORY;
-  }
-  w->meta.topics = w->topics = topics;
-  char* const copy = malloc(name.size);
-  if (!copy) {
-    return TAPE_NO_MEMORY;
-  }
-  memcpy(copy, name.data, name.size);
-  topic.name.data = copy;
-  status = tape_meta_append_topic(&topic, w->sink.meta.write, w->sink.meta.context);
-  if (status != TAPE_OK) {
-    free(copy);
-    return w->status = status;
-  }
-  topics[n] = topic;
-  w->meta.topic_count++;
-  *id = topic.id;
-  return TAPE_OK;
+  return status;
 }
 
 static void extend(tape_time_range* const range, const tape_time_range next) {
@@ -236,7 +146,7 @@ static tape_status drain(tape_writer* const w) {
 }
 
 tape_status tape_writer_write(tape_writer* const w, const tape_message* const message) {
-  if (!w || !message || message->topic_id >= w->meta.topic_count ||
+  if (!w || !message || message->topic_id >= w->meta_writer.meta.topic_count ||
       (message->payload.size && !message->payload.data)) {
     return TAPE_INVALID;
   }

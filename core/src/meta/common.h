@@ -1,0 +1,51 @@
+#pragma once
+
+#include "core/src/common.h"
+#include "core/src/header.h"
+#include <tape/core/meta.h>
+#include <tape/core/uuid.h>
+
+constexpr uint8_t META_MAGIC[] = u8"\x89TAPE_META\r\n";
+
+static_assert(sizeof(META_MAGIC) == MAGIC_SIZE + 1);
+
+// Types and topics of one recording. An ID is an index in its array.
+typedef struct {
+  tape_uuid uuid;
+  tape_type_descriptor* types;
+  size_t type_count;
+  tape_topic_descriptor* topics;
+  size_t topic_count;
+} tape_meta;
+
+typedef enum : uint8_t {
+  META_TYPE = 1,
+  META_TOPIC = 2,
+} meta_record_kind;
+
+typedef struct [[gnu::packed]] {
+  meta_record_kind kind;
+  uint32_t size; // payload bytes after this header
+} meta_record_header;
+
+static_assert(sizeof(meta_record_header) == 5);
+
+// Followed by the encoding, then the name and the schema with their u32 sizes.
+typedef struct [[gnu::packed]] {
+  meta_record_header header;
+  uint32_t id;
+  uint32_t encoding_size;
+} meta_type_record;
+
+static_assert(sizeof(meta_type_record) == 13);
+
+// Followed by the name.
+typedef struct [[gnu::packed]] {
+  meta_record_header header;
+  uint32_t id;
+  uint32_t type_id;
+  uint16_t compression;
+  uint32_t name_size;
+} meta_topic_record;
+
+static_assert(sizeof(meta_topic_record) == 19);

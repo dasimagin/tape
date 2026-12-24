@@ -4,13 +4,11 @@
 
 #include <string.h>
 
-constexpr uint8_t META_MAGIC[] = u8"\x89TAPE_META\r\n";
 constexpr uint8_t INDEX_MAGIC[] = u8"\x89TAPE_INDX\r\n";
 constexpr uint8_t DATA_MAGIC[] = u8"\x89TAPE_DATA\r\n";
 
 constexpr size_t MAGIC_SIZE = 12;
 
-static_assert(sizeof(META_MAGIC) == MAGIC_SIZE + 1);
 static_assert(sizeof(INDEX_MAGIC) == MAGIC_SIZE + 1);
 static_assert(sizeof(DATA_MAGIC) == MAGIC_SIZE + 1);
 
@@ -21,6 +19,7 @@ typedef struct {
   uint32_t version;
   tape_uuid uuid;
 } file_header;
+
 static_assert(sizeof(file_header) == 32);
 
 static inline tape_status write_header(

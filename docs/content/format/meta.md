@@ -29,7 +29,7 @@ Readers skip records of unknown kinds.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `type_id` | `u32` | Unique among types |
+| `type_id` | `u32` | Position among types, starting at 0 |
 | `encoding` | `bytes` | Nonempty message encoding identifier |
 | `name` | `bytes` | Nonempty type name |
 | `schema` | `bytes` | Zero length if absent |
@@ -48,8 +48,8 @@ Tape stores the identifier as `utf8` without `null` bytes.
 
 | Field | Type | Meaning |
 | --- | --- | --- |
-| `topic_id` | `u32` | Unique among topics |
-| `type_id` | `u32` | One fixed type per topic |
+| `topic_id` | `u32` | Position among topics, starting at 0 |
+| `type_id` | `u32` | Type stored earlier in the file |
 | `compression` | `u16` | Fixed for all chunks of this topic |
 | `name` | `bytes` | Nonempty, unique within the tape |
 

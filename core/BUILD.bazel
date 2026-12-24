@@ -11,7 +11,11 @@ cc_library(
 cc_library(
     name = "common",
     srcs = ["src/uuid.c"],
-    hdrs = ["src/common.h"],
+    hdrs = [
+        "src/array.h",
+        "src/common.h",
+        "src/string.h",
+    ],
     conlyopts = C23,
     linkopts = select({
         "@platforms//os:windows": ["bcrypt.lib"],
@@ -33,12 +37,14 @@ cc_library(
 cc_library(
     name = "meta",
     srcs = [
-        "src/meta.c",
-        "src/meta_internal.h",
-        "src/meta_read.c",
-        "src/meta_write.c",
+        "src/meta/reader.c",
+        "src/meta/writer.c",
     ],
-    hdrs = ["src/meta.h"],
+    hdrs = [
+        "src/meta/common.h",
+        "src/meta/reader.h",
+        "src/meta/writer.h",
+    ],
     conlyopts = C23,
     deps = [":common", ":io_internal"],
 )
