@@ -1,8 +1,6 @@
 #include "core/src/io_internal.h"
 #include "core/src/meta_internal.h"
 
-#include <string.h>
-
 static tape_status encode_type(
     const tape_type_descriptor* const type,
     const tape_write_fn write,
@@ -125,40 +123,6 @@ static tape_status encode(
   return TAPE_OK;
 }
 
-static tape_ssize copy_bytes(void* const context, const uint8_t* const data, const size_t size) {
-  uint8_t** const cursor = context;
-  memcpy(*cursor, data, size);
-  *cursor += size;
-  return size;
-}
-
-tape_status tape_meta_write_buffer(
-    const tape_meta* const meta,
-    uint8_t* data,
-    const size_t capacity,
-    size_t* const written) {
-  if (!written) {
-    return TAPE_INVALID;
-  }
-  *written = 0;
-  size_t size;
-  tape_status status = meta_validate(meta, &size);
-  if (status != TAPE_OK) {
-    return status;
-  }
-  if (capacity < size) {
-    return TAPE_TOO_LARGE;
-  }
-  if (!data) {
-    return TAPE_INVALID;
-  }
-  status = encode(meta, copy_bytes, &data);
-  if (status == TAPE_OK) {
-    *written = size;
-  }
-  return status;
-}
-
 tape_status tape_meta_write_stream(
     const tape_meta* const meta,
     const tape_write_fn write,
@@ -166,8 +130,7 @@ tape_status tape_meta_write_stream(
   if (!write) {
     return TAPE_INVALID;
   }
-  size_t size;
-  const tape_status status = meta_validate(meta, &size);
+  const tape_status status = meta_validate(meta);
   if (status != TAPE_OK) {
     return status;
   }

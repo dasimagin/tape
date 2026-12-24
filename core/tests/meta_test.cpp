@@ -54,6 +54,12 @@ static void sameMeta(const tape_meta* const expected, const tape_meta* const act
   }
 }
 
+static tape_status writeMeta(const tape_meta& meta) {
+  uint8_t bytes[256];
+  Stream s = {.data = bytes, .size = sizeof bytes};
+  return tape_meta_write_stream(&meta, writeTwo, &s);
+}
+
 TEST(Meta, RoundTrip) {
   uint8_t schema[9000] = {0x12, 0, 0xab};
   schema[8999] = 0xfe;
@@ -83,18 +89,10 @@ TEST(Meta, RoundTrip) {
       .index_segments = segments,
       .index_segment_count = 3,
   };
-  size_t size, written;
-  ASSERT_EQ(tape_meta_encoded_size(&original, &size), TAPE_OK);
-  uint8_t* const bytes = static_cast<uint8_t*>(malloc(size));
-  ASSERT_TRUE(bytes);
-  memset(bytes, 0xaa, size);
-  ASSERT_EQ(tape_meta_write_buffer(&original, bytes, size - 1, &written), TAPE_TOO_LARGE);
-  ASSERT_EQ(written, 0u);
-  for (size_t i = 0; i < size; ++i) {
-    ASSERT_EQ(bytes[i], 0xaa);
-  }
-  ASSERT_EQ(tape_meta_write_buffer(&original, bytes, size, &written), TAPE_OK);
-  ASSERT_EQ(written, size);
+  uint8_t bytes[16384], appended[16384];
+  Stream s = {.data = bytes, .size = sizeof bytes};
+  ASSERT_EQ(tape_meta_write_stream(&original, writeTwo, &s), TAPE_OK);
+  const size_t size = s.pos;
   const tape_meta* decoded;
   ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, size}, &decoded), TAPE_OK);
   sameMeta(&original, decoded);
@@ -102,16 +100,11 @@ TEST(Meta, RoundTrip) {
   ASSERT_EQ(decoded->types[0].name.data, (const char*)bytes + 36);
   ASSERT_EQ(decoded->types[0].schema.data, bytes + 49);
   tape_meta_free(decoded);
-
-  Stream s = {.data = static_cast<uint8_t*>(malloc(size)), .size = size};
-  ASSERT_TRUE(s.data);
-  ASSERT_EQ(tape_meta_write_stream(&original, writeTwo, &s), TAPE_OK);
-  ASSERT_EQ(s.pos, size);
-  ASSERT_EQ(memcmp(s.data, bytes, size), 0);
+  s.size = size;
   ASSERT_EQ(tape_meta_write_stream(&original, writeTwo, &s), TAPE_IO_ERROR);
+
   const tape_meta header = {uuid, nullptr, 0, nullptr, 0, nullptr, 0};
-  s.pos = 0;
-  memset(s.data, 0xaa, size);
+  s = Stream{.data = appended, .size = size};
   ASSERT_EQ(tape_meta_write_stream(&header, writeTwo, &s), TAPE_OK);
   for (size_t i = 0; i < original.type_count; ++i) {
     ASSERT_EQ(tape_meta_append_type(&types[i], writeTwo, &s), TAPE_OK);
@@ -123,9 +116,7 @@ TEST(Meta, RoundTrip) {
     ASSERT_EQ(tape_meta_append_segment(&segments[i], writeTwo, &s), TAPE_OK);
   }
   ASSERT_EQ(s.pos, size);
-  ASSERT_EQ(memcmp(s.data, bytes, size), 0);
-  free(s.data);
-  free(bytes);
+  ASSERT_EQ(memcmp(appended, bytes, size), 0);
 }
 
 // Independent wire fixture, including the /imu example from the format page.
@@ -149,10 +140,10 @@ TEST(Meta, WireFormat) {
   ASSERT_EQ(meta->topics[0].compression, TAPE_COMPRESSION_ZSTD);
   sameString(tape_string_view{"/imu", 4}, meta->topics[0].name);
   uint8_t encoded[sizeof bytes];
-  size_t written;
-  ASSERT_EQ(tape_meta_write_buffer(meta, encoded, sizeof encoded, &written), TAPE_OK);
-  ASSERT_EQ(written, sizeof bytes);
-  ASSERT_EQ(memcmp(bytes, encoded, written), 0);
+  Stream s = {.data = encoded, .size = sizeof encoded};
+  ASSERT_EQ(tape_meta_write_stream(meta, writeTwo, &s), TAPE_OK);
+  ASSERT_EQ(s.pos, sizeof bytes);
+  ASSERT_EQ(memcmp(bytes, encoded, sizeof bytes), 0);
 
   // Forward references are resolved after the last record.
   memcpy(encoded + 16, bytes + 41, 23);
@@ -192,9 +183,9 @@ TEST(Meta, WireFormat) {
 TEST(Meta, FileHeader) {
   tape_meta meta = {uuid, nullptr, 0, nullptr, 0, nullptr, 0};
   uint8_t bytes[16];
-  size_t size;
-  ASSERT_EQ(tape_meta_write_buffer(&meta, bytes, sizeof bytes, &size), TAPE_OK);
-  ASSERT_EQ(size, 16u);
+  Stream s = {.data = bytes, .size = sizeof bytes};
+  ASSERT_EQ(tape_meta_write_stream(&meta, writeTwo, &s), TAPE_OK);
+  ASSERT_EQ(s.pos, 16u);
   ASSERT_EQ(memcmp(bytes, uuid.bytes, 16), 0);
   const tape_meta* decoded;
   for (size_t n = 0; n < sizeof bytes; ++n) {
@@ -204,7 +195,7 @@ TEST(Meta, FileHeader) {
   for (size_t i = 6; i <= 8; i += 2) {
     meta.uuid = uuid;
     meta.uuid.bytes[i] = 0;
-    ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_INVALID);
+    ASSERT_EQ(writeMeta(meta), TAPE_INVALID);
     const tape_bytes_view bad = {meta.uuid.bytes, 16};
     ASSERT_EQ(tape_meta_read_buffer(bad, &decoded), TAPE_CORRUPTED);
   }
@@ -263,13 +254,12 @@ TEST(Meta, InvalidDescriptors) {
       .index_segments = nullptr,
       .index_segment_count = 0,
   };
-  size_t size;
-  ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_OK);
+  ASSERT_EQ(writeMeta(meta), TAPE_OK);
   types[1].id = 1;
-  ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_INVALID);
+  ASSERT_EQ(writeMeta(meta), TAPE_INVALID);
   types[1].id = 2;
   topics[1].id = 0;
-  ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_INVALID);
+  ASSERT_EQ(writeMeta(meta), TAPE_INVALID);
   topics[1].id = 1;
   topics[1].name = topics[0].name;
   uint8_t bytes[128];
@@ -277,7 +267,7 @@ TEST(Meta, InvalidDescriptors) {
   ASSERT_EQ(tape_meta_write_stream(&meta, writeTwo, &s), TAPE_INVALID);
   ASSERT_EQ(s.pos, 0u);
   topics[1].name.size = UINT32_MAX;
-  ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_INVALID);
+  ASSERT_EQ(writeMeta(meta), TAPE_INVALID);
 }
 
 struct Ranges {
@@ -400,8 +390,9 @@ TEST(Meta, SegmentFormat) {
       0, 0,  0, 0, 2, 0, 0, 0, 0, 0,   0, 0, 3, 0, 0, 0, 0, 0,  0, 0, 4, 0, 0, 0, 0, 0, 0, 0,
   };
   uint8_t bytes[128];
-  size_t size;
-  ASSERT_EQ(tape_meta_write_buffer(&meta, bytes, sizeof bytes, &size), TAPE_OK);
+  Stream s = {.data = bytes, .size = sizeof bytes};
+  ASSERT_EQ(tape_meta_write_stream(&meta, writeTwo, &s), TAPE_OK);
+  const size_t size = s.pos;
   const size_t prefix = size - sizeof record;
   ASSERT_EQ(memcmp(bytes + prefix, record, sizeof record), 0);
   const tape_meta* decoded;
@@ -412,13 +403,13 @@ TEST(Meta, SegmentFormat) {
   bytes[prefix + 5] = 8;
   ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, size}, &decoded), TAPE_CORRUPTED);
   meta.index_segment_count = 2;
-  ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_INVALID);
+  ASSERT_EQ(writeMeta(meta), TAPE_INVALID);
   meta.index_segment_count = 1;
   segments[0].offset = 17;
-  ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_INVALID);
+  ASSERT_EQ(writeMeta(meta), TAPE_INVALID);
   segments[0].offset = UINT64_MAX - 59;
-  ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_INVALID);
+  ASSERT_EQ(writeMeta(meta), TAPE_INVALID);
   segments[0].offset = 16;
   segments[0].source.min = 5;
-  ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_INVALID);
+  ASSERT_EQ(writeMeta(meta), TAPE_INVALID);
 }

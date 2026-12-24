@@ -1,8 +1,6 @@
 #include "core/src/index.h"
 #include "core/src/io_internal.h"
 
-#include <string.h>
-
 static bool valid_entry(const tape_chunk_descriptor* const e) {
   return e && e->offset >= sizeof(tape_uuid) && e->length && e->length <= UINT64_MAX - e->offset &&
          e->publish.min <= e->publish.max && e->source.min <= e->source.max;
@@ -69,15 +67,8 @@ tape_status tape_index_encode_entry(
   return TAPE_OK;
 }
 
-tape_status tape_index_encoded_size(const tape_index* const index, size_t* const size) {
-  if (!size) {
-    return TAPE_INVALID;
-  }
-  *size = 0;
+static tape_status validate(const tape_index* const index) {
   if (!index || !tape_uuid_is_valid(index->uuid) || (index->entry_count && !index->entries)) {
-    return TAPE_INVALID;
-  }
-  if (index->entry_count > (SIZE_MAX - sizeof(tape_uuid)) / TAPE_INDEX_ENTRY_SIZE) {
     return TAPE_INVALID;
   }
   uint64_t end = sizeof(tape_uuid);
@@ -88,37 +79,6 @@ tape_status tape_index_encoded_size(const tape_index* const index, size_t* const
     }
     end = entry->offset + entry->length;
   }
-  *size = sizeof(tape_uuid) + index->entry_count * TAPE_INDEX_ENTRY_SIZE;
-  return TAPE_OK;
-}
-
-tape_status tape_index_write_buffer(
-    const tape_index* const index,
-    uint8_t* data,
-    const size_t capacity,
-    size_t* const written) {
-  if (!written) {
-    return TAPE_INVALID;
-  }
-  *written = 0;
-  size_t size;
-  const tape_status status = tape_index_encoded_size(index, &size);
-  if (status != TAPE_OK) {
-    return status;
-  }
-  if (capacity < size) {
-    return TAPE_TOO_LARGE;
-  }
-  if (!data) {
-    return TAPE_INVALID;
-  }
-  memcpy(data, index->uuid.bytes, sizeof index->uuid.bytes);
-  data += sizeof index->uuid.bytes;
-  for (size_t i = 0; i < index->entry_count; ++i) {
-    encode_entry(&index->entries[i], data);
-    data += TAPE_INDEX_ENTRY_SIZE;
-  }
-  *written = size;
   return TAPE_OK;
 }
 
@@ -141,8 +101,7 @@ tape_status tape_index_write_stream(
   if (!write) {
     return TAPE_INVALID;
   }
-  size_t size;
-  tape_status status = tape_index_encoded_size(index, &size);
+  tape_status status = validate(index);
   if (status != TAPE_OK) {
     return status;
   }

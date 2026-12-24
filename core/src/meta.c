@@ -131,7 +131,7 @@ tape_status meta_add_topic_size(const tape_topic_descriptor* const topic, size_t
   return add_record(total, META_TOPIC_FIXED, topic->name.size, 0, 0) ? TAPE_OK : TAPE_INVALID;
 }
 
-tape_status meta_validate(const tape_meta* const meta, size_t* const encoded_size) {
+tape_status meta_validate(const tape_meta* const meta) {
   if (!meta || !tape_uuid_is_valid(meta->uuid) || (meta->type_count && !meta->types) ||
       (meta->topic_count && !meta->topics) ||
       (meta->index_segment_count && (!meta->index_segments || !meta->topic_count))) {
@@ -161,19 +161,7 @@ tape_status meta_validate(const tape_meta* const meta, size_t* const encoded_siz
       return TAPE_INVALID;
     }
   }
-  const tape_status status = check_keys(meta);
-  if (status == TAPE_OK) {
-    *encoded_size = total;
-  }
-  return status;
-}
-
-tape_status tape_meta_encoded_size(const tape_meta* const meta, size_t* const size) {
-  if (!size) {
-    return TAPE_INVALID;
-  }
-  *size = 0;
-  return meta_validate(meta, size);
+  return check_keys(meta);
 }
 
 tape_status tape_meta_plan_index_read(

@@ -1,26 +1,5 @@
 #include "core/src/data_internal.h"
 
-tape_status tape_data_write_buffer(
-    const tape_meta* const meta,
-    uint8_t* const data,
-    const size_t capacity,
-    tape_data_writer* const writer) {
-  if (!writer || !data || !data_valid_meta(meta)) {
-    return TAPE_INVALID;
-  }
-  if (capacity < sizeof meta->uuid.bytes) {
-    return TAPE_TOO_LARGE;
-  }
-  memcpy(data, meta->uuid.bytes, sizeof meta->uuid.bytes);
-  *writer = (tape_data_writer){
-      .meta = meta,
-      .buffer = data,
-      .capacity = capacity,
-      .offset = sizeof meta->uuid.bytes,
-  };
-  return TAPE_OK;
-}
-
 tape_status tape_data_write_stream(
     const tape_meta* const meta,
     const tape_write_fn write,
@@ -192,19 +171,8 @@ tape_status tape_data_append_chunk(
   store_u64(header + 4, count);
   store_u64(header + 12, stored);
   store_u64(header + 20, raw);
-  if (w->buffer) {
-    if (chunk.length > w->capacity - w->offset) {
-      return TAPE_TOO_LARGE;
-    }
-    uint8_t* const p = w->buffer + w->offset;
-    memcpy(p, header, sizeof header);
-    if (compressed) {
-      memcpy(p + sizeof header, compressed, stored);
-    } else {
-      pack_messages(p + sizeof header, messages, count);
-    }
-  } else if (!send_all(w->write, w->context, header, sizeof header) ||
-             !send_body(w, messages, count, compressed, stored)) {
+  if (!send_all(w->write, w->context, header, sizeof header) ||
+      !send_body(w, messages, count, compressed, stored)) {
     w->status = TAPE_IO_ERROR;
     return w->status;
   }

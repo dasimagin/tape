@@ -63,19 +63,12 @@ static void checkReader(tape_index_reader* const reader) {
 
 TEST(Index, RoundTrip) {
   const tape_index index = {uuid, chunks, 3};
-  size_t size, written;
-  ASSERT_EQ(tape_index_encoded_size(&index, &size), TAPE_OK);
-  ASSERT_EQ(size, 196u);
-  uint8_t storage[197], streamed[196];
+  constexpr size_t size = 196;
+  uint8_t storage[size + 1];
   uint8_t* const bytes = storage + 1;
-  memset(bytes, 0xaa, size);
-  ASSERT_EQ(tape_index_write_buffer(&index, bytes, size - 1, &written), TAPE_TOO_LARGE);
-  ASSERT_EQ(written, 0u);
-  for (size_t i = 0; i < size; ++i) {
-    ASSERT_EQ(bytes[i], 0xaa);
-  }
-  ASSERT_EQ(tape_index_write_buffer(&index, bytes, size, &written), TAPE_OK);
-  ASSERT_EQ(written, size);
+  Stream s = {bytes, size, 0};
+  ASSERT_EQ(tape_index_write_stream(&index, writeTwo, &s), TAPE_OK);
+  ASSERT_EQ(s.pos, size);
   tape_index_reader reader;
   ASSERT_EQ(tape_index_read_buffer(tape_bytes_view{bytes, size}, &reader), TAPE_OK);
   checkReader(&reader);
@@ -83,10 +76,6 @@ TEST(Index, RoundTrip) {
   ASSERT_EQ(tape_index_decode_entry(tape_bytes_view{bytes + 136, 60}, &out), TAPE_OK);
   sameChunk(out, chunks[2]);
 
-  Stream s = {streamed, size, 0};
-  ASSERT_EQ(tape_index_write_stream(&index, writeTwo, &s), TAPE_OK);
-  ASSERT_EQ(s.pos, size);
-  ASSERT_EQ(memcmp(bytes, streamed, size), 0);
   ASSERT_EQ(tape_index_append_entry(chunks, writeTwo, &s), TAPE_IO_ERROR);
 }
 
@@ -127,10 +116,11 @@ static void checkTail(
 }
 
 TEST(Index, TruncatedAndInvalidEntries) {
-  uint8_t bytes[196];
-  size_t size;
+  constexpr size_t size = 196;
+  uint8_t bytes[size];
   const tape_index index = {uuid, chunks, 3};
-  ASSERT_EQ(tape_index_write_buffer(&index, bytes, sizeof bytes, &size), TAPE_OK);
+  Stream s = {bytes, size, 0};
+  ASSERT_EQ(tape_index_write_stream(&index, writeTwo, &s), TAPE_OK);
   for (size_t n = 0; n <= size; ++n) {
     const size_t payload = n < 16 ? 0 : n - 16;
     checkTail(bytes, n, payload / 60, payload % 60 ? TAPE_CORRUPTED : TAPE_EOF);
@@ -150,9 +140,6 @@ TEST(Index, InvalidInput) {
   Stream s = {bytes, sizeof bytes, 0};
   ASSERT_EQ(tape_index_write_stream(&index, writeTwo, &s), TAPE_INVALID);
   ASSERT_EQ(s.pos, 0u);
-  size_t size;
-  index.entry_count = SIZE_MAX;
-  ASSERT_EQ(tape_index_encoded_size(&index, &size), TAPE_INVALID);
   bad[0].offset = UINT64_MAX;
   ASSERT_EQ(tape_index_append_entry(bad, writeTwo, &s), TAPE_INVALID);
   bad[0].offset = 15;

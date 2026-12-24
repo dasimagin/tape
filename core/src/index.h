@@ -57,15 +57,6 @@ extern "C" {
     tape_index_reader* const reader,
     tape_chunk_descriptor* const out);
 
-[[nodiscard]] tape_status tape_index_encoded_size(
-    const tape_index* const index,
-    size_t* const size);
-// The output buffer must not overlap the input. A short buffer stays unchanged.
-[[nodiscard]] tape_status tape_index_write_buffer(
-    const tape_index* const index,
-    uint8_t* data,
-    const size_t capacity,
-    size_t* const written);
 [[nodiscard]] tape_status tape_index_write_stream(
     const tape_index* const index,
     const tape_write_fn write,

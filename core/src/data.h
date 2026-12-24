@@ -37,8 +37,6 @@ typedef struct {
   const tape_meta* meta;
   tape_write_fn write;
   void* context;
-  uint8_t* buffer;
-  size_t capacity;
   uint64_t offset;
   tape_workspace raw;
   tape_workspace stored;
@@ -59,12 +57,7 @@ typedef struct {
 extern "C" {
 #endif
 
-// Start a file by writing the UUID. Input payloads must not overlap output.
-[[nodiscard]] tape_status tape_data_write_buffer(
-    const tape_meta* const meta,
-    uint8_t* const data,
-    const size_t capacity,
-    tape_data_writer* const writer);
+// Start a file by writing the UUID.
 [[nodiscard]] tape_status tape_data_write_stream(
     const tape_meta* const meta,
     const tape_write_fn write,

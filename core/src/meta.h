@@ -40,13 +40,6 @@ extern "C" {
     const tape_meta** const out);
 void tape_meta_free(const tape_meta* const meta);
 
-[[nodiscard]] tape_status tape_meta_encoded_size(const tape_meta* const meta, size_t* const size);
-// The destination must not overlap the input. A short buffer stays unchanged.
-[[nodiscard]] tape_status tape_meta_write_buffer(
-    const tape_meta* const meta,
-    uint8_t* data,
-    const size_t capacity,
-    size_t* const written);
 [[nodiscard]] tape_status tape_meta_write_stream(
     const tape_meta* const meta,
     const tape_write_fn write,

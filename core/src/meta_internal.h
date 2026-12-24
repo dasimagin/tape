@@ -38,4 +38,4 @@ tape_status meta_add_type_size(const tape_type_descriptor* const type, size_t* c
 tape_status meta_add_topic_size(const tape_topic_descriptor* const topic, size_t* const total);
 
 // Validate the entire descriptor set before exposing or writing any records.
-tape_status meta_validate(const tape_meta* const meta, size_t* const encoded_size);
+tape_status meta_validate(const tape_meta* const meta);

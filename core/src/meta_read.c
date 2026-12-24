@@ -132,8 +132,7 @@ static tape_status finish(
     result->view.types = result->types;
     result->view.topics = result->topics;
     result->view.index_segments = result->segments;
-    size_t size;
-    status = meta_validate(&result->view, &size);
+    status = meta_validate(&result->view);
     if (status == TAPE_INVALID) {
       status = TAPE_CORRUPTED;
     }

@@ -58,8 +58,9 @@ TEST(Data, WireFormat) {
   };
   const tape_meta meta = metadata();
   uint8_t bytes[16 + sizeof expected];
+  Stream s = {bytes, sizeof bytes, 0};
   tape_data_writer w;
-  ASSERT_EQ(tape_data_write_buffer(&meta, bytes, sizeof bytes, &w), TAPE_OK);
+  ASSERT_EQ(tape_data_write_stream(&meta, writeTwo, &s, &w), TAPE_OK);
   tape_chunk_descriptor entry;
   ASSERT_EQ(tape_data_append_chunk(&w, 7, messages + 2, 1, &entry), TAPE_OK);
   ASSERT_EQ(entry.offset, 16u);
@@ -83,12 +84,14 @@ class DataRoundTrip : public testing::TestWithParam<tape_topic_id> {};
 TEST_P(DataRoundTrip, RoundTrip) {
   const auto topic = GetParam();
   const tape_meta meta = metadata();
-  uint8_t buffer[8192], streamed[8192];
+  uint8_t buffer[8192];
+  Stream s = {buffer, sizeof buffer, 0};
   tape_data_writer w;
   tape_chunk_descriptor entry;
-  ASSERT_EQ(tape_data_write_buffer(&meta, buffer, sizeof buffer, &w), TAPE_OK);
+  ASSERT_EQ(tape_data_write_stream(&meta, writeTwo, &s, &w), TAPE_OK);
   ASSERT_EQ(tape_data_append_chunk(&w, topic, messages, 3, &entry), TAPE_OK);
   const size_t size = w.offset;
+  ASSERT_EQ(s.pos, size);
   ASSERT_EQ(entry.offset, 16u);
   ASSERT_EQ(entry.length, size - 16);
   ASSERT_EQ(entry.topic_id, topic);
@@ -114,22 +117,6 @@ TEST_P(DataRoundTrip, RoundTrip) {
   checkChunk(chunk, entry);
   tape_data_reader_close(&r);
 
-  Stream s = {streamed, size, 0};
-  ASSERT_EQ(tape_data_write_stream(&meta, writeTwo, &s, &w), TAPE_OK);
-  ASSERT_EQ(tape_data_append_chunk(&w, topic, messages, 3, &entry), TAPE_OK);
-  ASSERT_EQ(s.pos, size);
-  ASSERT_EQ(memcmp(buffer, streamed, size), 0);
-  tape_data_writer_close(&w);
-
-  // A short destination cannot publish even the chunk header.
-  memset(streamed, 0xaa, size);
-  ASSERT_EQ(tape_data_write_buffer(&meta, streamed, size - 1, &w), TAPE_OK);
-  ASSERT_EQ(tape_data_append_chunk(&w, topic, messages, 3, &entry), TAPE_TOO_LARGE);
-  ASSERT_EQ(w.offset, 16u);
-  for (size_t i = 16; i < size; ++i) {
-    ASSERT_EQ(streamed[i], 0xaa);
-  }
-  tape_data_writer_close(&w);
 
   for (size_t n = 0; n < size; ++n) {
     const tape_status status =
@@ -186,14 +173,13 @@ TEST(Data, CompressedFixtures) {
 TEST(Data, MixedRecording) {
   const tape_meta original = metadata();
   uint8_t metadata_bytes[512], index_bytes[272], bytes[16384];
-  size_t written;
-  ASSERT_EQ(
-      tape_meta_write_buffer(&original, metadata_bytes, sizeof metadata_bytes, &written),
-      TAPE_OK);
+  Stream ms = {metadata_bytes, sizeof metadata_bytes, 0};
+  ASSERT_EQ(tape_meta_write_stream(&original, writeTwo, &ms), TAPE_OK);
   const tape_meta* meta;
-  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{metadata_bytes, written}, &meta), TAPE_OK);
+  ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{metadata_bytes, ms.pos}, &meta), TAPE_OK);
+  Stream ds = {bytes, sizeof bytes, 0};
   tape_data_writer w;
-  ASSERT_EQ(tape_data_write_buffer(meta, bytes, sizeof bytes, &w), TAPE_OK);
+  ASSERT_EQ(tape_data_write_stream(meta, writeTwo, &ds, &w), TAPE_OK);
   tape_chunk_descriptor entries[4];
   const tape_topic_id ids[] = {8, 7, 9, 8};
   for (size_t i = 0; i < 4; ++i) {
@@ -202,9 +188,10 @@ TEST(Data, MixedRecording) {
   const tape_bytes_view data = {bytes, w.offset};
   tape_data_writer_close(&w);
   const tape_index index = {meta->uuid, entries, 4};
-  ASSERT_EQ(tape_index_write_buffer(&index, index_bytes, sizeof index_bytes, &written), TAPE_OK);
+  Stream is = {index_bytes, sizeof index_bytes, 0};
+  ASSERT_EQ(tape_index_write_stream(&index, writeTwo, &is), TAPE_OK);
   tape_index_reader ir;
-  ASSERT_EQ(tape_index_read_buffer(tape_bytes_view{index_bytes, written}, &ir), TAPE_OK);
+  ASSERT_EQ(tape_index_read_buffer(tape_bytes_view{index_bytes, is.pos}, &ir), TAPE_OK);
   tape_data_reader r;
   ASSERT_EQ(tape_data_read_buffer(meta, data, sizeof bytes, &r), TAPE_OK);
   tape_chunk chunk;
@@ -237,7 +224,8 @@ TEST(Data, InvalidData) {
   tape_data_writer w;
   uint8_t bytes[256];
   tape_chunk_descriptor entry;
-  ASSERT_EQ(tape_data_write_buffer(&meta, bytes, sizeof bytes, &w), TAPE_OK);
+  Stream s = {bytes, sizeof bytes, 0};
+  ASSERT_EQ(tape_data_write_stream(&meta, writeTwo, &s, &w), TAPE_OK);
   ASSERT_EQ(tape_data_append_chunk(&w, 6, messages, 1, &entry), TAPE_INVALID);
   ASSERT_EQ(tape_data_append_chunk(&w, 7, messages, 0, &entry), TAPE_INVALID);
   const tape_message invalid = {0, 0, 0, {payload.data(), SIZE_MAX}};
@@ -264,7 +252,7 @@ TEST(Data, InvalidData) {
     tape_data_reader_close(&r);
     bytes[fields[i]] ^= 1;
   }
-  Stream s = {bytes, 50, 0};
+  s = {bytes, 50, 0};
   ASSERT_EQ(tape_data_write_stream(&meta, writeTwo, &s, &w), TAPE_OK);
   ASSERT_EQ(tape_data_append_chunk(&w, 7, messages, 1, &entry), TAPE_IO_ERROR);
   ASSERT_EQ(w.offset, 16u);
