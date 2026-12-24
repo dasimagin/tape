@@ -82,6 +82,7 @@ open returns no handle. Closing a writer always consumes it.
 | `TAPE_IO_ERROR` | No | 5 | An I/O operation failed. |
 | `TAPE_EOF` | Depends | 6 | No more results are available for this operation. |
 | `TAPE_ALREADY_EXISTS` | Yes | 7 | The type or topic is already registered. |
+| `TAPE_UNSUPPORTED` | No | 8 | The format version is unknown. |
 
 During **type or topic registration**, invalid arguments and allocation
 failures leave the writer usable. You can also correct an unknown topic

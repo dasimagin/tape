@@ -57,7 +57,7 @@ typedef struct {
 extern "C" {
 #endif
 
-// Start a file by writing the UUID.
+// Start a file by writing the file header.
 [[nodiscard]] tape_status tape_data_write_stream(
     const tape_meta* const meta,
     const tape_write_fn write,

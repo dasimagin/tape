@@ -23,6 +23,8 @@ void check(const tape_status status) {
     throw nb::stop_iteration();
   case TAPE_CORRUPTED:
     throw nb::value_error("Corrupted tape");
+  case TAPE_UNSUPPORTED:
+    throw nb::value_error("Unsupported format version");
   case TAPE_INVALID:
     throw nb::value_error("Invalid argument");
   case TAPE_TOO_LARGE:

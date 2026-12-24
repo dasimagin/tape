@@ -1,24 +1,19 @@
+#include "core/src/header.h"
 #include "core/src/index.h"
-#include "core/src/io_internal.h"
-
-#include <string.h>
 
 tape_status tape_index_read_buffer(const tape_bytes_view buffer, tape_index_reader* const reader) {
   if (!reader || (!buffer.data && buffer.size)) {
     return TAPE_INVALID;
   }
   tape_uuid uuid;
-  if (buffer.size < sizeof uuid.bytes) {
-    return TAPE_CORRUPTED;
-  }
-  memcpy(uuid.bytes, buffer.data, sizeof uuid.bytes);
-  if (!tape_uuid_is_valid(uuid)) {
-    return TAPE_CORRUPTED;
+  const tape_status status = read_header(INDEX_MAGIC, buffer, &uuid);
+  if (status != TAPE_OK) {
+    return status;
   }
   *reader = (tape_index_reader){
       .uuid = uuid,
-      .remaining = {buffer.data + sizeof uuid.bytes, buffer.size - sizeof uuid.bytes},
-      .data_end = sizeof(tape_uuid),
+      .remaining = {buffer.data + sizeof(file_header), buffer.size - sizeof(file_header)},
+      .data_end = sizeof(file_header),
   };
   return TAPE_OK;
 }

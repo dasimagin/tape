@@ -1,5 +1,6 @@
 build --incompatible_default_to_explicit_init_py
 build --per_file_copt=^//@-Wall,-Wextra,-Werror
+build --features=external_include_paths
 test --build_tests_only
 test --test_output=errors
 

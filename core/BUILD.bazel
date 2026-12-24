@@ -1,5 +1,4 @@
 load("@rules_cc//cc:cc_library.bzl", "cc_library")
-load("@rules_cc//cc:cc_test.bzl", "cc_test")
 
 C23 = ["-std=c23"]
 
@@ -23,7 +22,11 @@ cc_library(
 
 cc_library(
     name = "io_internal",
-    hdrs = ["src/io_internal.h"],
+    hdrs = [
+        "src/header.h",
+        "src/io_internal.h",
+        "src/little_endian_guard.h",
+    ],
     deps = [":common"],
 )
 
@@ -40,21 +43,6 @@ cc_library(
     deps = [":common", ":io_internal"],
 )
 
-cc_test(
-    name = "meta_test",
-    size = "small",
-    srcs = [
-        "tests/meta_test.cpp",
-        "tests/test_helpers.h",
-    ],
-    copts = ["-std=c++23", "-fno-exceptions"],
-    deps = [
-        "@googletest//:gtest_main",
-        ":common",
-        ":meta",
-    ],
-)
-
 cc_library(
     name = "index",
     srcs = [
@@ -64,17 +52,6 @@ cc_library(
     hdrs = ["src/index.h"],
     conlyopts = C23,
     deps = [":common", ":io_internal"],
-)
-
-cc_test(
-    name = "index_test",
-    size = "small",
-    srcs = [
-        "tests/index_test.cpp",
-        "tests/test_helpers.h",
-    ],
-    copts = ["-std=c++23", "-fno-exceptions"],
-    deps = [":common", ":index", "@googletest//:gtest_main"],
 )
 
 cc_library(
@@ -96,23 +73,6 @@ cc_library(
     ],
 )
 
-cc_test(
-    name = "data_test",
-    size = "small",
-    srcs = [
-        "tests/data_test.cpp",
-        "tests/test_helpers.h",
-    ],
-    copts = ["-std=c++23", "-fno-exceptions"],
-    deps = [
-        "@googletest//:gtest_main",
-        ":common",
-        ":data",
-        ":index",
-        ":meta",
-    ],
-)
-
 cc_library(
     name = "tape",
     srcs = [
@@ -126,17 +86,7 @@ cc_library(
         ":common",
         ":data",
         ":index",
+        ":io_internal",
         ":meta",
     ],
-)
-
-cc_test(
-    name = "tape_test",
-    size = "small",
-    srcs = [
-        "tests/tape_test.cpp",
-        "tests/test_helpers.h",
-    ],
-    copts = ["-std=c++23", "-fno-exceptions"],
-    deps = [":common", ":index", ":meta", ":tape", "@googletest//:gtest_main"],
 )

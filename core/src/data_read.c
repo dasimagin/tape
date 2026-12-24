@@ -10,17 +10,19 @@ tape_status tape_data_read_buffer(
   if (!reader || !data_valid_meta(meta) || (buffer.size && !buffer.data)) {
     return TAPE_INVALID;
   }
-  if (buffer.size < sizeof meta->uuid.bytes) {
-    return TAPE_CORRUPTED;
+  tape_uuid uuid;
+  const tape_status status = read_header(DATA_MAGIC, buffer, &uuid);
+  if (status != TAPE_OK) {
+    return status;
   }
-  if (memcmp(buffer.data, meta->uuid.bytes, sizeof meta->uuid.bytes)) {
+  if (memcmp(uuid.bytes, meta->uuid.bytes, sizeof(uuid.bytes))) {
     return TAPE_CORRUPTED;
   }
   *reader = (tape_data_reader){
       .meta = meta,
       .buffer = buffer,
       .max_body_size = max_body_size,
-      .offset = sizeof meta->uuid.bytes,
+      .offset = sizeof(file_header),
   };
   return TAPE_OK;
 }
@@ -111,7 +113,7 @@ static tape_status read_chunk(
     tape_chunk* const out,
     const bool range) {
   const uint64_t offset = expected ? expected->offset : r->offset;
-  if (offset < sizeof(tape_uuid)) {
+  if (offset < sizeof(file_header)) {
     return TAPE_CORRUPTED;
   }
   const uint64_t pos = range ? 0 : offset;

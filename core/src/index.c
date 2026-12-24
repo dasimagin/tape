@@ -1,9 +1,11 @@
 #include "core/src/index.h"
+#include "core/src/header.h"
 #include "core/src/io_internal.h"
 
 static bool valid_entry(const tape_chunk_descriptor* const e) {
-  return e && e->offset >= sizeof(tape_uuid) && e->length && e->length <= UINT64_MAX - e->offset &&
-         e->publish.min <= e->publish.max && e->source.min <= e->source.max;
+  return e && e->offset >= sizeof(file_header) && e->length &&
+         e->length <= UINT64_MAX - e->offset && e->publish.min <= e->publish.max &&
+         e->source.min <= e->source.max;
 }
 
 tape_status tape_index_decode_entry(const tape_bytes_view bytes, tape_chunk_descriptor* const out) {
@@ -71,7 +73,7 @@ static tape_status validate(const tape_index* const index) {
   if (!index || !tape_uuid_is_valid(index->uuid) || (index->entry_count && !index->entries)) {
     return TAPE_INVALID;
   }
-  uint64_t end = sizeof(tape_uuid);
+  uint64_t end = sizeof(file_header);
   for (size_t i = 0; i < index->entry_count; ++i) {
     const tape_chunk_descriptor* const entry = &index->entries[i];
     if (!valid_entry(entry) || entry->offset < end) {
@@ -105,8 +107,9 @@ tape_status tape_index_write_stream(
   if (status != TAPE_OK) {
     return status;
   }
-  if (!send_all(write, context, index->uuid.bytes, sizeof index->uuid.bytes)) {
-    return TAPE_IO_ERROR;
+  status = write_header(INDEX_MAGIC, index->uuid, write, context);
+  if (status != TAPE_OK) {
+    return status;
   }
   for (size_t i = 0; i < index->entry_count; ++i) {
     status = tape_index_append_entry(&index->entries[i], write, context);

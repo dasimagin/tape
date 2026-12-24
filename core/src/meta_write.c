@@ -1,3 +1,4 @@
+#include "core/src/header.h"
 #include "core/src/io_internal.h"
 #include "core/src/meta_internal.h"
 
@@ -97,8 +98,9 @@ static tape_status encode(
     const tape_meta* const meta,
     const tape_write_fn write,
     void* const context) {
-  if (!send_all(write, context, meta->uuid.bytes, sizeof meta->uuid.bytes)) {
-    return TAPE_IO_ERROR;
+  const tape_status header_status = write_header(META_MAGIC, meta->uuid, write, context);
+  if (header_status != TAPE_OK) {
+    return header_status;
   }
 
   for (size_t i = 0; i < meta->type_count; ++i) {

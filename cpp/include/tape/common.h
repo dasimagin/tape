@@ -27,6 +27,7 @@ enum class Status {
   IoError = TAPE_IO_ERROR,
   Eof = TAPE_EOF,
   AlreadyExists = TAPE_ALREADY_EXISTS,
+  Unsupported = TAPE_UNSUPPORTED,
 };
 
 template <class T> using Result = std::expected<T, Status>;

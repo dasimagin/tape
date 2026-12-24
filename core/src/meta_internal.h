@@ -1,5 +1,6 @@
 #pragma once
 
+#include "core/src/header.h"
 #include "core/src/meta.h"
 
 enum {
@@ -13,8 +14,8 @@ enum {
 };
 
 static inline bool valid_segment(const tape_index_segment* const s) {
-  return s && s->offset >= sizeof(tape_uuid) && s->length &&
-         (s->offset - sizeof(tape_uuid)) % TAPE_INDEX_ENTRY_SIZE == 0 &&
+  return s && s->offset >= sizeof(file_header) && s->length &&
+         (s->offset - sizeof(file_header)) % TAPE_INDEX_ENTRY_SIZE == 0 &&
          s->length % TAPE_INDEX_ENTRY_SIZE == 0 && s->length <= UINT64_MAX - s->offset &&
          s->publish.min <= s->publish.max && s->source.min <= s->source.max;
 }
@@ -30,7 +31,7 @@ static inline uint64_t covered_end(
       return s->offset + s->length;
     }
   }
-  return sizeof(tape_uuid);
+  return sizeof(file_header);
 }
 
 // Validate one record and add its encoded size to the running total.

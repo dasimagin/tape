@@ -1,8 +1,8 @@
+#include "core/src/header.h"
 #include "core/src/io_internal.h"
 #include "core/src/meta_internal.h"
 
 #include <stdlib.h>
-#include <string.h>
 
 typedef struct {
   tape_meta view; // first member, returned to the caller
@@ -154,21 +154,17 @@ tape_status tape_meta_read_buffer(tape_bytes_view buffer, const tape_meta** cons
     return TAPE_INVALID;
   }
   tape_uuid uuid;
-  if (buffer.size < sizeof uuid.bytes) {
-    return TAPE_CORRUPTED;
+  tape_status status = read_header(META_MAGIC, buffer, &uuid);
+  if (status != TAPE_OK) {
+    return status;
   }
-  memcpy(uuid.bytes, buffer.data, sizeof uuid.bytes);
-  if (!tape_uuid_is_valid(uuid)) {
-    return TAPE_CORRUPTED;
-  }
-  buffer.data += sizeof uuid.bytes;
-  buffer.size -= sizeof uuid.bytes;
+  buffer.data += sizeof(file_header);
+  buffer.size -= sizeof(file_header);
   decoded_meta* const result = calloc(1, sizeof *result);
   if (!result) {
     return TAPE_NO_MEMORY;
   }
   result->view.uuid = uuid;
-  tape_status status = TAPE_OK;
   while (buffer.size) {
     if (buffer.size < META_RECORD_HEADER_SIZE) {
       status = TAPE_CORRUPTED;

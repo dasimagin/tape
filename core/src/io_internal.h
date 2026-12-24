@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/src/common.h"
+#include "core/src/little_endian_guard.h"
 
 static inline uint16_t load_u16(const uint8_t* const p) { return (uint16_t)(p[0] | p[1] << 8); }
 

@@ -137,7 +137,7 @@ tape_status meta_validate(const tape_meta* const meta) {
       (meta->index_segment_count && (!meta->index_segments || !meta->topic_count))) {
     return TAPE_INVALID;
   }
-  size_t total = sizeof meta->uuid.bytes;
+  size_t total = sizeof(file_header);
   for (size_t i = 0; i < meta->type_count; ++i) {
     const tape_status status = meta_add_type_size(&meta->types[i], &total);
     if (status != TAPE_OK) {
@@ -179,11 +179,11 @@ tape_status tape_meta_plan_index_read(
   }
 
   // Cut out only ranges known to be irrelevant. Adjacent reads stay merged.
-  if (index_size < sizeof(tape_uuid)) {
+  if (index_size < sizeof(file_header)) {
     return TAPE_CORRUPTED;
   }
   const uint64_t covered = covered_end(meta, topic, index_size);
-  uint64_t start = sizeof(tape_uuid);
+  uint64_t start = sizeof(file_header);
   uint64_t end = start;
   for (size_t i = 0; i < meta->index_segment_count; ++i) {
     const tape_index_segment* const s = &meta->index_segments[i];

@@ -8,14 +8,15 @@ tape_status tape_data_write_stream(
   if (!writer || !write || !data_valid_meta(meta)) {
     return TAPE_INVALID;
   }
-  if (!send_all(write, context, meta->uuid.bytes, sizeof meta->uuid.bytes)) {
-    return TAPE_IO_ERROR;
+  const tape_status status = write_header(DATA_MAGIC, meta->uuid, write, context);
+  if (status != TAPE_OK) {
+    return status;
   }
   *writer = (tape_data_writer){
       .meta = meta,
       .write = write,
       .context = context,
-      .offset = sizeof meta->uuid.bytes,
+      .offset = sizeof(file_header),
   };
   return TAPE_OK;
 }

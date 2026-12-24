@@ -1,4 +1,5 @@
 #include "core/src/data.h"
+#include "core/src/header.h"
 #include "core/src/meta_internal.h"
 #include <tape/core.h>
 
@@ -52,13 +53,21 @@ static tape_status read_at(
   return TAPE_OK;
 }
 
-static tape_status check_header(const tape_input* const input, const tape_uuid uuid) {
-  tape_uuid header;
-  const tape_status status = read_at(input, 0, header.bytes, sizeof header.bytes);
+static tape_status check_header(
+    const tape_input* const input,
+    const uint8_t* const magic,
+    const tape_uuid expected) {
+  uint8_t bytes[sizeof(file_header)];
+  tape_status status = read_at(input, 0, bytes, sizeof(bytes));
   if (status != TAPE_OK) {
     return status;
   }
-  return memcmp(header.bytes, uuid.bytes, sizeof header.bytes) ? TAPE_CORRUPTED : TAPE_OK;
+  tape_uuid uuid;
+  status = read_header(magic, (tape_bytes_view){bytes, sizeof(bytes)}, &uuid);
+  if (status != TAPE_OK) {
+    return status;
+  }
+  return memcmp(uuid.bytes, expected.bytes, sizeof(uuid.bytes)) ? TAPE_CORRUPTED : TAPE_OK;
 }
 
 tape_status tape_reader_open(
@@ -72,9 +81,7 @@ tape_status tape_reader_open(
   if (!source || !source->meta.read || !source->index.read || !source->data.read) {
     return TAPE_INVALID;
   }
-  if (source->meta.size < sizeof(tape_uuid) || source->index.size < sizeof(tape_uuid) ||
-      source->data.size < sizeof(tape_uuid) ||
-      (source->index.size - sizeof(tape_uuid)) % TAPE_INDEX_ENTRY_SIZE) {
+  if (source->meta.size < sizeof(file_header)) {
     return TAPE_CORRUPTED;
   }
   if (source->meta.size > SIZE_MAX) {
@@ -97,10 +104,13 @@ tape_status tape_reader_open(
     status = tape_meta_read_buffer((tape_bytes_view){r->meta_bytes, size}, &r->meta);
   }
   if (status == TAPE_OK) {
-    status = check_header(&r->source.index, r->meta->uuid);
+    status = check_header(&r->source.index, INDEX_MAGIC, r->meta->uuid);
   }
   if (status == TAPE_OK) {
-    status = check_header(&r->source.data, r->meta->uuid);
+    status = check_header(&r->source.data, DATA_MAGIC, r->meta->uuid);
+  }
+  if (status == TAPE_OK && (r->source.index.size - sizeof(file_header)) % TAPE_INDEX_ENTRY_SIZE) {
+    status = TAPE_CORRUPTED;
   }
   if (status != TAPE_OK) {
     tape_reader_close(r);
@@ -171,11 +181,11 @@ tape_status tape_reader_query(
   q->reader = r;
   q->data.meta = r->meta;
   q->data.max_body_size = r->options.max_chunk_bytes;
-  q->index.data_end = sizeof(tape_uuid);
-  q->index_offset = sizeof(tape_uuid);
+  q->index.data_end = sizeof(file_header);
+  q->index_offset = sizeof(file_header);
   // A gap is safe to skip only within every selected topic's prefix.
-  q->covered = count ? r->source.index.size : sizeof(tape_uuid);
-  for (size_t i = 0; i < count && q->covered > sizeof(tape_uuid); ++i) {
+  q->covered = count ? r->source.index.size : sizeof(file_header);
+  for (size_t i = 0; i < count && q->covered > sizeof(file_header); ++i) {
     const uint64_t end = covered_end(r->meta, topics[i], r->source.index.size);
     if (end < q->covered) {
       q->covered = end;

@@ -38,6 +38,7 @@ typedef enum : uint32_t {
   TAPE_IO_ERROR = 5,
   TAPE_EOF = 6,
   TAPE_ALREADY_EXISTS = 7,
+  TAPE_UNSUPPORTED = 8, // unknown format version
 } tape_status;
 
 typedef struct {
