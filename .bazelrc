@@ -3,6 +3,10 @@ build --per_file_copt=^//@-Wall,-Wextra,-Werror
 test --build_tests_only
 test --test_output=errors
 
+# Optimize build and run. Keep assertions in tests.
+build --compilation_mode=opt
+test --compilation_mode=fastbuild
+
 test:asserts --conlyopt=-UNDEBUG
 
 test:asan --copt=-fsanitize=address
