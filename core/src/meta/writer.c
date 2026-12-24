@@ -46,16 +46,11 @@ tape_status tape_meta_writer_add_type(
       || (schema.size && !schema.data)) {
     return TAPE_INVALID;
   }
-  // Subtract one part at a time so that the sum cannot overflow.
-  constexpr size_t FIXED_SIZE =
+  constexpr uint64_t FIXED_SIZE =
       sizeof(meta_type_record) - sizeof(meta_record_header) + 2 * sizeof(uint32_t);
-  size_t available = UINT32_MAX - FIXED_SIZE;
-  const size_t sizes[] = {encoding.size, name.size, schema.size};
-  for (size_t i = 0; i < 3; ++i) {
-    if (sizes[i] > available) {
-      return TAPE_INVALID;
-    }
-    available -= sizes[i];
+  const uint64_t payload_size = FIXED_SIZE + encoding.size + name.size + schema.size;
+  if (payload_size > UINT32_MAX) {
+    return TAPE_INVALID;
   }
 
   tape_meta* const meta = &writer->meta;
@@ -94,7 +89,7 @@ tape_status tape_meta_writer_add_type(
       .encoding = {encoding_copy, encoding.size},
       .schema = {schema.size ? (const uint8_t*)schema_copy : nullptr, schema.size},
   };
-  const tape_status status = write_type(writer->output, &type, UINT32_MAX - (uint32_t)available);
+  const tape_status status = write_type(writer->output, &type, (uint32_t)payload_size);
   if (status != TAPE_OK) {
     free(copy);
     return status;
