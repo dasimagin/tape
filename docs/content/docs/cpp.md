@@ -41,8 +41,7 @@ struct TopicDescriptor {
 };
 ```
 
-Reusing a topic name or registering the same type name, encoding and
-schema bytes again returns `tape::Status::AlreadyExists`.
+Reusing a topic or type name returns `tape::Status::AlreadyExists`.
 
 ## Writer
 

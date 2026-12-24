@@ -53,11 +53,8 @@ tape_status tape_meta_writer_add_type(
 
   tape_meta* const meta = &writer->meta;
   for (size_t i = 0; i < meta->type_count; ++i) {
-    const tape_type_descriptor* const type = &meta->types[i];
-    if (same_string(type->name, name)
-        && same_string(type->encoding, encoding)
-        && same_bytes(type->schema, schema)) {
-      *id = type->id;
+    if (same_string(meta->types[i].name, name)) {
+      *id = meta->types[i].id;
       return TAPE_ALREADY_EXISTS;
     }
   }

@@ -13,10 +13,6 @@ static inline void* realloc_array(void* const items, const size_t count, const s
   return realloc(items, count * item_size);
 }
 
-static inline bool same_bytes(const tape_bytes_view a, const tape_bytes_view b) {
-  return a.size == b.size && (!a.size || !memcmp(a.data, b.data, a.size));
-}
-
 // Return a copy to free. Its data is nullptr on failure or if there are no bytes.
 static inline tape_bytes_view copy_bytes(const tape_bytes_view bytes) {
   uint8_t* const data = bytes.size ? malloc(bytes.size) : nullptr;

@@ -33,7 +33,7 @@ Readers skip records of unknown kinds.
 | `name_size` | `u32` | Size of `name` |
 | `schema_size` | `u32` | Size of `schema`, zero if absent |
 | `encoding` | `byte[encoding_size]` | Nonempty message encoding identifier |
-| `name` | `byte[name_size]` | Nonempty type name |
+| `name` | `byte[name_size]` | Nonempty, unique within the tape |
 | `schema` | `byte[schema_size]` | Message schema |
 
 The writer defaults to `raw` for an omitted or empty encoding.

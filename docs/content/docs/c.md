@@ -151,9 +151,8 @@ typedef struct {
 } tape_topic_descriptor;
 ```
 
-Reusing a topic name or registering the same type name, encoding and
-schema bytes again returns `TAPE_ALREADY_EXISTS` and sets the output ID
-to the existing topic or type ID.
+Reusing a topic or type name returns `TAPE_ALREADY_EXISTS` and sets the
+output ID to the existing topic or type ID.
 
 ## Writer
 
