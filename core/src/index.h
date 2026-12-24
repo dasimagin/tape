@@ -23,8 +23,6 @@ typedef struct {
 // Caller-owned cursor. Only uuid is intended for inspection.
 typedef struct {
   tape_uuid uuid;
-  tape_stream_read_fn read;
-  void* context;
   tape_bytes_view remaining;
   uint64_t data_end;
   tape_status status;
@@ -50,13 +48,9 @@ extern "C" {
     const tape_timeline timeline,
     const tape_time_range time);
 
-// Read the header only. Keep the buffer or stream alive during iteration.
+// Read the header only. Keep the buffer alive during iteration.
 [[nodiscard]] tape_status tape_index_read_buffer(
     const tape_bytes_view buffer,
-    tape_index_reader* const reader);
-[[nodiscard]] tape_status tape_index_read_stream(
-    const tape_stream_read_fn read,
-    void* const context,
     tape_index_reader* const reader);
 // TAPE_EOF and errors are terminal.
 [[nodiscard]] tape_status tape_index_next(

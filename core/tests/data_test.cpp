@@ -120,13 +120,6 @@ TEST_P(DataRoundTrip, RoundTrip) {
   ASSERT_EQ(s.pos, size);
   ASSERT_EQ(memcmp(buffer, streamed, size), 0);
   tape_data_writer_close(&w);
-  s.pos = 0;
-  ASSERT_EQ(tape_data_read_stream(&meta, readOne, &s, sizeof buffer, &r), TAPE_OK);
-  ASSERT_EQ(s.pos, 16u);
-  ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_OK);
-  checkChunk(chunk, entry);
-  ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_EOF);
-  tape_data_reader_close(&r);
 
   // A short destination cannot publish even the chunk header.
   memset(streamed, 0xaa, size);
@@ -149,12 +142,6 @@ TEST_P(DataRoundTrip, RoundTrip) {
     ASSERT_EQ(tape_data_next(&r, &chunk), (n == 16 ? TAPE_EOF : TAPE_CORRUPTED));
     tape_data_reader_close(&r);
   }
-  s.data = buffer;
-  s.size = size - 1;
-  s.pos = 0;
-  ASSERT_EQ(tape_data_read_stream(&meta, readOne, &s, sizeof buffer, &r), TAPE_OK);
-  ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_CORRUPTED);
-  tape_data_reader_close(&r);
   if (topic != 7) {
     memset(buffer + 44, 0, size - 44);
     ASSERT_EQ(
@@ -282,7 +269,6 @@ TEST(Data, InvalidData) {
   ASSERT_EQ(tape_data_append_chunk(&w, 7, messages, 1, &entry), TAPE_IO_ERROR);
   ASSERT_EQ(w.offset, 16u);
   tape_data_writer_close(&w);
-  ASSERT_EQ(tape_data_read_stream(&meta, failRead, nullptr, 256, &r), TAPE_IO_ERROR);
 }
 
 INSTANTIATE_TEST_SUITE_P(Compression, DataRoundTrip, testing::Values(7u, 8u, 9u));

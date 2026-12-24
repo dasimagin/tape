@@ -25,33 +25,6 @@ tape_status tape_data_read_buffer(
   return TAPE_OK;
 }
 
-tape_status tape_data_read_stream(
-    const tape_meta* const meta,
-    const tape_stream_read_fn read,
-    void* const context,
-    const size_t max_body_size,
-    tape_data_reader* const reader) {
-  if (!reader || !read || !data_valid_meta(meta)) {
-    return TAPE_INVALID;
-  }
-  tape_uuid uuid;
-  const tape_status status = read_exact(read, context, uuid.bytes, sizeof uuid.bytes, nullptr);
-  if (status != TAPE_OK) {
-    return status;
-  }
-  if (memcmp(uuid.bytes, meta->uuid.bytes, sizeof uuid.bytes)) {
-    return TAPE_CORRUPTED;
-  }
-  *reader = (tape_data_reader){
-      .meta = meta,
-      .read = read,
-      .context = context,
-      .max_body_size = max_body_size,
-      .offset = sizeof uuid.bytes,
-  };
-  return TAPE_OK;
-}
-
 void tape_data_reader_close(tape_data_reader* const reader) {
   if (!reader) {
     return;
@@ -143,24 +116,13 @@ static tape_status read_chunk(
   }
   const uint64_t pos = range ? 0 : offset;
   uint8_t header[TAPE_CHUNK_HEADER_SIZE];
-  if (r->read) {
-    bool eof = false;
-    const tape_status status = read_exact(r->read, r->context, header, sizeof header, &eof);
-    if (status != TAPE_OK) {
-      return status;
-    }
-    if (eof) {
-      return expected ? TAPE_CORRUPTED : TAPE_EOF;
-    }
-  } else {
-    if (!expected && offset == r->buffer.size) {
-      return TAPE_EOF;
-    }
-    if (pos > r->buffer.size || r->buffer.size - pos < sizeof header) {
-      return TAPE_CORRUPTED;
-    }
-    memcpy(header, r->buffer.data + pos, sizeof header);
+  if (!expected && offset == r->buffer.size) {
+    return TAPE_EOF;
   }
+  if (pos > r->buffer.size || r->buffer.size - pos < sizeof header) {
+    return TAPE_CORRUPTED;
+  }
+  memcpy(header, r->buffer.data + pos, sizeof header);
 
   const tape_topic_id id = load_u32(header);
   const tape_topic_descriptor* const topic = find_topic(r->meta, id);
@@ -192,23 +154,10 @@ static tape_status read_chunk(
     return TAPE_CORRUPTED;
   }
 
-  tape_bytes_view bytes;
-  if (r->read) {
-    if (!reserve_bytes(&r->stored, (size_t)stored)) {
-      return TAPE_NO_MEMORY;
-    }
-    const tape_status status =
-        read_exact(r->read, r->context, r->stored.data, (size_t)stored, nullptr);
-    if (status != TAPE_OK) {
-      return status;
-    }
-    bytes = (tape_bytes_view){r->stored.data, (size_t)stored};
-  } else {
-    if (length > r->buffer.size - pos) {
-      return TAPE_CORRUPTED;
-    }
-    bytes = (tape_bytes_view){r->buffer.data + pos + sizeof header, (size_t)stored};
+  if (length > r->buffer.size - pos) {
+    return TAPE_CORRUPTED;
   }
+  const tape_bytes_view bytes = {r->buffer.data + pos + sizeof header, (size_t)stored};
 
   tape_bytes_view body;
   const tape_status status = decode_body(r, topic->compression, bytes, (size_t)raw, &body);
@@ -270,8 +219,7 @@ tape_status tape_data_read_range(
     const tape_chunk_descriptor* const entry,
     const tape_bytes_view bytes,
     tape_chunk* const out) {
-  if (!reader || !reader->meta || reader->read || !entry || !out || !bytes.data ||
-      bytes.size != entry->length) {
+  if (!reader || !reader->meta || !entry || !out || !bytes.data || bytes.size != entry->length) {
     return TAPE_INVALID;
   }
   if (reader->status != TAPE_OK) {

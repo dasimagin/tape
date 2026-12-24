@@ -12,30 +12,6 @@ static inline uint64_t load_u64(const uint8_t* const p) {
   return load_u32(p) | (uint64_t)load_u32(p + 4) << 32;
 }
 
-static inline tape_status read_exact(
-    const tape_stream_read_fn read,
-    void* const context,
-    uint8_t* const dst,
-    const size_t size,
-    bool* const eof) {
-  size_t offset = 0;
-  while (offset < size) {
-    const size_t n = read(context, dst + offset, size - offset);
-    if (n == SIZE_MAX || n > size - offset) {
-      return TAPE_IO_ERROR;
-    }
-    if (!n) {
-      if (!eof || offset) {
-        return TAPE_CORRUPTED;
-      }
-      *eof = true;
-      break;
-    }
-    offset += n;
-  }
-  return TAPE_OK;
-}
-
 static inline void store_u16(uint8_t* const p, const uint16_t value) {
   p[0] = (uint8_t)value;
   p[1] = (uint8_t)(value >> 8);

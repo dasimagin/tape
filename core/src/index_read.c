@@ -23,44 +23,7 @@ tape_status tape_index_read_buffer(const tape_bytes_view buffer, tape_index_read
   return TAPE_OK;
 }
 
-tape_status tape_index_read_stream(
-    const tape_stream_read_fn read,
-    void* const context,
-    tape_index_reader* const reader) {
-  if (!reader || !read) {
-    return TAPE_INVALID;
-  }
-  tape_uuid uuid;
-  const tape_status status = read_exact(read, context, uuid.bytes, sizeof uuid.bytes, nullptr);
-  if (status != TAPE_OK) {
-    return status;
-  }
-  if (!tape_uuid_is_valid(uuid)) {
-    return TAPE_CORRUPTED;
-  }
-  *reader = (tape_index_reader){
-      .uuid = uuid,
-      .read = read,
-      .context = context,
-      .data_end = sizeof(tape_uuid),
-  };
-  return TAPE_OK;
-}
-
 static tape_status read_entry(tape_index_reader* const reader, tape_chunk_descriptor* const entry) {
-  if (reader->read) {
-    uint8_t record[TAPE_INDEX_ENTRY_SIZE];
-    bool eof = false;
-    const tape_status status =
-        read_exact(reader->read, reader->context, record, sizeof record, &eof);
-    if (status != TAPE_OK) {
-      return status;
-    }
-    if (eof) {
-      return TAPE_EOF;
-    }
-    return tape_index_decode_entry((tape_bytes_view){record, sizeof record}, entry);
-  }
   tape_bytes_view* const bytes = &reader->remaining;
   if (!bytes->size) {
     return TAPE_EOF;

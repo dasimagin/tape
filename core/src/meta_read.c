@@ -4,15 +4,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-// Only stream input needs owned payloads. Buffer reads borrow all field data.
-typedef struct block {
-  struct block* next;
-  uint8_t bytes[];
-} block;
-
 typedef struct {
   tape_meta view; // first member, returned to the caller
-  block* blocks;
   tape_type_descriptor* types;
   tape_topic_descriptor* topics;
   tape_index_segment* segments;
@@ -26,11 +19,6 @@ void tape_meta_free(const tape_meta* const meta) {
     return;
   }
   decoded_meta* const result = (decoded_meta*)meta;
-  while (result->blocks) {
-    block* const next = result->blocks->next;
-    free(result->blocks);
-    result->blocks = next;
-  }
   free(result->types);
   free(result->topics);
   free(result->segments);
@@ -199,95 +187,6 @@ tape_status tape_meta_read_buffer(tape_bytes_view buffer, const tape_meta** cons
     }
     buffer.data += META_RECORD_HEADER_SIZE + size;
     buffer.size -= META_RECORD_HEADER_SIZE + size;
-  }
-  return finish(result, status, out);
-}
-
-// Grow with bytes received instead of allocating a full untrusted record up
-// front.
-static tape_status read_payload(
-    decoded_meta* const result,
-    const tape_stream_read_fn read,
-    void* const context,
-    const uint8_t kind,
-    const size_t size) {
-  if (!size || kind < META_TYPE || kind > META_INDEX_SEGMENT) {
-    return TAPE_CORRUPTED;
-  }
-  if (kind == META_INDEX_SEGMENT) {
-    uint8_t bytes[META_SEGMENT_SIZE];
-    if (size != sizeof bytes) {
-      return TAPE_CORRUPTED;
-    }
-    const tape_status status = read_exact(read, context, bytes, size, nullptr);
-    if (status != TAPE_OK) {
-      return status;
-    }
-    return parse_record(result, kind, (tape_bytes_view){bytes, size});
-  }
-  if (size > SIZE_MAX - sizeof(block)) {
-    return TAPE_TOO_LARGE;
-  }
-  block* payload = nullptr;
-  size_t offset = 0;
-  while (offset < size) {
-    size_t step = offset ? offset : 4096;
-    if (step > size - offset) {
-      step = size - offset;
-    }
-    block* const next = realloc(payload, sizeof(block) + offset + step);
-    if (!next) {
-      free(payload);
-      return TAPE_NO_MEMORY;
-    }
-    payload = next;
-    const tape_status status = read_exact(read, context, payload->bytes + offset, step, nullptr);
-    if (status != TAPE_OK) {
-      free(payload);
-      return status;
-    }
-    offset += step;
-  }
-  payload->next = result->blocks;
-  result->blocks = payload;
-  return parse_record(result, kind, (tape_bytes_view){payload->bytes, size});
-}
-
-tape_status tape_meta_read_stream(
-    const tape_stream_read_fn read,
-    void* const context,
-    const tape_meta** const out) {
-  if (!out) {
-    return TAPE_INVALID;
-  }
-  *out = nullptr;
-  if (!read) {
-    return TAPE_INVALID;
-  }
-  tape_uuid uuid;
-  tape_status status = read_exact(read, context, uuid.bytes, sizeof uuid.bytes, nullptr);
-  if (status != TAPE_OK) {
-    return status;
-  }
-  if (!tape_uuid_is_valid(uuid)) {
-    return TAPE_CORRUPTED;
-  }
-  decoded_meta* const result = calloc(1, sizeof *result);
-  if (!result) {
-    return TAPE_NO_MEMORY;
-  }
-  result->view.uuid = uuid;
-  while (true) {
-    uint8_t header[META_RECORD_HEADER_SIZE];
-    bool eof = false;
-    status = read_exact(read, context, header, sizeof header, &eof);
-    if (status != TAPE_OK || eof) {
-      break;
-    }
-    status = read_payload(result, read, context, header[0], load_u32(header + 1));
-    if (status != TAPE_OK) {
-      break;
-    }
   }
   return finish(result, status, out);
 }

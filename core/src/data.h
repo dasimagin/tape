@@ -47,8 +47,6 @@ typedef struct {
 
 typedef struct {
   const tape_meta* meta;
-  tape_stream_read_fn read;
-  void* context;
   tape_bytes_view buffer;
   size_t max_body_size;
   uint64_t offset;
@@ -89,17 +87,10 @@ void tape_data_writer_close(tape_data_writer* const writer);
     const tape_bytes_view buffer,
     const size_t max_body_size,
     tape_data_reader* const reader);
-[[nodiscard]] tape_status tape_data_read_stream(
-    const tape_meta* const meta,
-    const tape_stream_read_fn read,
-    void* const context,
-    const size_t max_body_size,
-    tape_data_reader* const reader);
 // Physical iteration includes complete chunks even if not committed. Use
 // read_indexed for committed reads. Views expire on the next read or close.
 [[nodiscard]] tape_status tape_data_next(tape_data_reader* const reader, tape_chunk* const out);
-// Buffers use the absolute entry offset. Position a stream at the chunk
-// before this call. Subsequent iteration continues after the selected chunk.
+// Subsequent iteration continues after the selected chunk.
 [[nodiscard]] tape_status tape_data_read_indexed(
     tape_data_reader* const reader,
     const tape_chunk_descriptor* const entry,

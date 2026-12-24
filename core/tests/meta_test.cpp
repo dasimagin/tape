@@ -124,11 +124,7 @@ TEST(Meta, RoundTrip) {
   }
   ASSERT_EQ(s.pos, size);
   ASSERT_EQ(memcmp(s.data, bytes, size), 0);
-  s.pos = 0;
-  ASSERT_EQ(tape_meta_read_stream(readOne, &s, &decoded), TAPE_OK);
   free(s.data);
-  sameMeta(&original, decoded);
-  tape_meta_free(decoded);
   free(bytes);
 }
 
@@ -173,20 +169,12 @@ TEST(Meta, WireFormat) {
     ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, n}, &meta), expected);
     ASSERT_EQ((meta != nullptr), (expected == TAPE_OK));
     tape_meta_free(meta);
-    Stream s = {.data = bytes, .size = n};
-    ASSERT_EQ(tape_meta_read_stream(readOne, &s, &meta), expected);
-    ASSERT_EQ((meta != nullptr), (expected == TAPE_OK));
-    tape_meta_free(meta);
   }
-  ASSERT_EQ(tape_meta_read_stream(failRead, nullptr, &meta), TAPE_IO_ERROR);
-  ASSERT_FALSE(meta);
   bytes[50] = 9; // missing type
   ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_CORRUPTED);
   bytes[50] = 5;
   bytes[55] = 1; // unknown compression with a valid low byte
   ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_CORRUPTED);
-  Stream invalid = {.data = bytes, .size = sizeof bytes};
-  ASSERT_EQ(tape_meta_read_stream(readOne, &invalid, &meta), TAPE_CORRUPTED);
   bytes[55] = 0;
   bytes[56] = 0xff; // name extends past the record
   ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &meta), TAPE_CORRUPTED);
@@ -210,9 +198,6 @@ TEST(Meta, FileHeader) {
   ASSERT_EQ(memcmp(bytes, uuid.bytes, 16), 0);
   const tape_meta* decoded;
   for (size_t n = 0; n < sizeof bytes; ++n) {
-    Stream s = {.data = bytes, .size = n};
-    ASSERT_EQ(tape_meta_read_stream(readOne, &s, &decoded), TAPE_CORRUPTED);
-    ASSERT_FALSE(decoded);
     ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, n}, &decoded), TAPE_CORRUPTED);
     ASSERT_FALSE(decoded);
   }
@@ -222,8 +207,6 @@ TEST(Meta, FileHeader) {
     ASSERT_EQ(tape_meta_encoded_size(&meta, &size), TAPE_INVALID);
     const tape_bytes_view bad = {meta.uuid.bytes, 16};
     ASSERT_EQ(tape_meta_read_buffer(bad, &decoded), TAPE_CORRUPTED);
-    Stream s = {.data = meta.uuid.bytes, .size = 16};
-    ASSERT_EQ(tape_meta_read_stream(readOne, &s, &decoded), TAPE_CORRUPTED);
   }
 }
 
@@ -424,9 +407,6 @@ TEST(Meta, SegmentFormat) {
   const tape_meta* decoded;
   for (size_t n = prefix + 1; n < size; ++n) {
     ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, n}, &decoded), TAPE_CORRUPTED);
-    ASSERT_FALSE(decoded);
-    Stream s = {.data = bytes, .size = n};
-    ASSERT_EQ(tape_meta_read_stream(readOne, &s, &decoded), TAPE_CORRUPTED);
     ASSERT_FALSE(decoded);
   }
   bytes[prefix + 5] = 8;

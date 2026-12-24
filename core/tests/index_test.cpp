@@ -50,18 +50,12 @@ TEST(Index, WireFormat) {
   sameChunk(out, large);
 }
 
-static void checkReader(tape_index_reader* const reader, Stream* const s) {
+static void checkReader(tape_index_reader* const reader) {
   ASSERT_EQ(memcmp(reader->uuid.bytes, uuid.bytes, 16), 0);
-  if (s) {
-    ASSERT_EQ(s->pos, 16u);
-  }
   tape_chunk_descriptor out;
   for (size_t i = 0; i < 3; ++i) {
     ASSERT_EQ(tape_index_next(reader, &out), TAPE_OK);
     sameChunk(out, chunks[i]);
-    if (s) {
-      ASSERT_EQ(s->pos, 16 + 60 * (i + 1));
-    }
   }
   ASSERT_EQ(tape_index_next(reader, &out), TAPE_EOF);
   ASSERT_EQ(tape_index_next(reader, &out), TAPE_EOF);
@@ -84,7 +78,7 @@ TEST(Index, RoundTrip) {
   ASSERT_EQ(written, size);
   tape_index_reader reader;
   ASSERT_EQ(tape_index_read_buffer(tape_bytes_view{bytes, size}, &reader), TAPE_OK);
-  checkReader(&reader, nullptr);
+  checkReader(&reader);
   tape_chunk_descriptor out;
   ASSERT_EQ(tape_index_decode_entry(tape_bytes_view{bytes + 136, 60}, &out), TAPE_OK);
   sameChunk(out, chunks[2]);
@@ -94,9 +88,6 @@ TEST(Index, RoundTrip) {
   ASSERT_EQ(s.pos, size);
   ASSERT_EQ(memcmp(bytes, streamed, size), 0);
   ASSERT_EQ(tape_index_append_entry(chunks, writeTwo, &s), TAPE_IO_ERROR);
-  s.pos = 0;
-  ASSERT_EQ(tape_index_read_stream(readOne, &s, &reader), TAPE_OK);
-  checkReader(&reader, &s);
 }
 
 TEST(Index, Timelines) {
@@ -116,25 +107,21 @@ static void checkTail(
     const size_t size,
     const size_t count,
     const tape_status expected) {
-  for (unsigned mode = 0; mode < 2; ++mode) {
-    tape_index_reader reader;
-    Stream s = {bytes, size, 0};
-    tape_status status = mode ? tape_index_read_stream(readOne, &s, &reader)
-                              : tape_index_read_buffer(tape_bytes_view{bytes, size}, &reader);
-    if (size < 16) {
-      ASSERT_EQ(status, TAPE_CORRUPTED);
-      continue;
-    }
-    ASSERT_EQ(status, TAPE_OK);
-    tape_chunk_descriptor out;
-    for (size_t i = 0; i <= count; ++i) {
-      status = tape_index_next(&reader, &out);
-      if (i == count) {
-        ASSERT_EQ(status, expected);
-      } else {
-        ASSERT_EQ(status, TAPE_OK);
-        sameChunk(out, chunks[i]);
-      }
+  tape_index_reader reader;
+  tape_status status = tape_index_read_buffer(tape_bytes_view{bytes, size}, &reader);
+  if (size < 16) {
+    ASSERT_EQ(status, TAPE_CORRUPTED);
+    return;
+  }
+  ASSERT_EQ(status, TAPE_OK);
+  tape_chunk_descriptor out;
+  for (size_t i = 0; i <= count; ++i) {
+    status = tape_index_next(&reader, &out);
+    if (i == count) {
+      ASSERT_EQ(status, expected);
+    } else {
+      ASSERT_EQ(status, TAPE_OK);
+      sameChunk(out, chunks[i]);
     }
   }
 }
@@ -156,7 +143,6 @@ TEST(Index, TruncatedAndInvalidEntries) {
 
 TEST(Index, InvalidInput) {
   tape_index_reader reader;
-  ASSERT_EQ(tape_index_read_stream(failRead, nullptr, &reader), TAPE_IO_ERROR);
   uint8_t bytes[196] = {};
   ASSERT_EQ(tape_index_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &reader), TAPE_CORRUPTED);
   tape_chunk_descriptor bad[] = {chunks[0], chunks[0]};

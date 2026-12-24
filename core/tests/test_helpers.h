@@ -36,19 +36,6 @@ struct Stream {
   size_t pos = 0;
 };
 
-inline size_t readOne(void* const context, uint8_t* const data, const size_t size) {
-  Stream* const s = static_cast<Stream*>(context);
-  EXPECT_GT(size, 0u);
-  if (!size) {
-    return SIZE_MAX;
-  }
-  if (s->pos == s->size) {
-    return 0;
-  }
-  *data = s->data[s->pos++];
-  return 1;
-}
-
 inline tape_ssize writeTwo(void* const context, const uint8_t* const data, size_t size) {
   Stream* const s = static_cast<Stream*>(context);
   if (size > 2) {
@@ -61,5 +48,3 @@ inline tape_ssize writeTwo(void* const context, const uint8_t* const data, size_
   s->pos += size;
   return static_cast<tape_ssize>(size);
 }
-
-inline size_t failRead(void*, uint8_t*, size_t) { return SIZE_MAX; }

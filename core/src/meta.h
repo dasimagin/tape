@@ -38,10 +38,6 @@ extern "C" {
 [[nodiscard]] tape_status tape_meta_read_buffer(
     const tape_bytes_view buffer,
     const tape_meta** const out);
-[[nodiscard]] tape_status tape_meta_read_stream(
-    const tape_stream_read_fn read,
-    void* const context,
-    const tape_meta** const out);
 void tape_meta_free(const tape_meta* const meta);
 
 [[nodiscard]] tape_status tape_meta_encoded_size(const tape_meta* const meta, size_t* const size);
