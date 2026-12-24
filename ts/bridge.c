@@ -106,7 +106,7 @@ API tape_reader* open_reader(
       .index = {(void*)1, read_bytes, index_size},
       .data = {(void*)2, read_bytes, data_size},
   };
-  const tape_reader_options options = {.max_body_size = limit};
+  const tape_reader_options options = {.max_chunk_bytes = limit};
   if (tape_reader_open(&source, &options, &r) != TAPE_OK) {
     return nullptr;
   }

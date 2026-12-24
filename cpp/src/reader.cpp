@@ -56,7 +56,7 @@ static tape_input input(detail::Mapping& mapping) {
   };
 }
 
-Result<Reader> Reader::open(const std::filesystem::path& path, const size_t max_body_size) {
+Result<Reader> Reader::open(const std::filesystem::path& path, const size_t max_chunk_bytes) {
   auto s = std::make_shared<Impl>();
   if (const auto result = s->index.open(path / "index"); !result) {
     return std::unexpected(result.error());
@@ -68,7 +68,7 @@ Result<Reader> Reader::open(const std::filesystem::path& path, const size_t max_
     return std::unexpected(result.error());
   }
   const tape_source source{input(s->meta), input(s->index), input(s->data)};
-  const tape_reader_options options{max_body_size};
+  const tape_reader_options options{max_chunk_bytes};
   const auto status = tape_reader_open(&source, &options, &s->reader);
   if (status != TAPE_OK) {
     return std::unexpected(static_cast<Status>(status));

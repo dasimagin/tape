@@ -37,7 +37,7 @@ class Reader {
 public:
   [[nodiscard]] static Result<Reader> open(
       const std::filesystem::path& path,
-      const size_t max_body_size = 256 << 20);
+      const size_t max_chunk_bytes = 256 << 20);
   [[nodiscard]] Uuid uuid() const;
 
   [[nodiscard]] std::vector<TopicDescriptor> topics() const;

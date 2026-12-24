@@ -12,7 +12,7 @@ typedef struct tape_reader tape_reader;
 typedef struct tape_query tape_query;
 
 typedef struct {
-  size_t max_body_size; // limit for both stored and decoded chunk bodies
+  size_t max_chunk_bytes; // limit for both stored and decoded chunk bodies
 } tape_reader_options;
 
 [[nodiscard]] tape_status tape_reader_open(

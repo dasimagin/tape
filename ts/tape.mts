@@ -183,8 +183,8 @@ export class Reader {
         this.#limit = limit;
     }
 
-    static async open(files: Files, options: { maxBodySize?: number; signal?: AbortSignal } = {}) {
-        const limit = size(options.maxBodySize ?? 256 << 20, 1);
+    static async open(files: Files, options: { maxChunkBytes?: number; signal?: AbortSignal } = {}) {
+        const limit = size(options.maxChunkBytes ?? 256 << 20, 1);
         return new Reader(await openReader(files, limit, options.signal), files, limit);
     }
 

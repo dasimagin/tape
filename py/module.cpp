@@ -26,7 +26,7 @@ void check(const tape_status status) {
   case TAPE_INVALID:
     throw nb::value_error("Invalid argument");
   case TAPE_TOO_LARGE:
-    throw nb::value_error("Chunk exceeds max_body_size");
+    throw nb::value_error("Chunk exceeds max_chunk_bytes");
   case TAPE_NO_MEMORY:
     throw std::bad_alloc();
   case TAPE_IO_ERROR:

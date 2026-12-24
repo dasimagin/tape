@@ -262,7 +262,7 @@ Queries fetch matching chunks on demand.
 typedef struct tape_reader tape_reader;
 
 typedef struct {
-  size_t max_body_size;
+  size_t max_chunk_bytes;
 } tape_reader_options;
 
 [[nodiscard]] tape_status tape_reader_open(
@@ -275,7 +275,7 @@ void tape_reader_close(tape_reader* const reader);
 
 The reader copies the [source](#source) and options. Pass `nullptr` for
 `options` to use the default limit of 256 MiB. Both the stored and decoded
-body of each chunk must fit within `max_body_size`. Close all queries
+body of each chunk must fit within `max_chunk_bytes`. Close all queries
 before closing the reader.
 
 ### Source

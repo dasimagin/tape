@@ -136,10 +136,10 @@ def _map(path):
 class Reader(_Handle):
     """Read a complete recording. Keep the files unchanged while reading."""
 
-    def __init__(self, path: str | os.PathLike, *, max_body_size: int = 256 << 20):
+    def __init__(self, path: str | os.PathLike, *, max_chunk_bytes: int = 256 << 20):
         root = Path(path).absolute()
         index = _map(root / "index")
-        self._handle = _native.Reader(_map(root / "meta"), index, _map(root / "data"), max_body_size)
+        self._handle = _native.Reader(_map(root / "meta"), index, _map(root / "data"), max_chunk_bytes)
         self.topics = _Topics()
         for key, name, typ, enc, codec, schema in self._handle.topics():
             self.topics._insert(Topic(key, name, typ, enc, Compression(codec), schema))

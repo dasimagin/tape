@@ -85,7 +85,7 @@ tape_status tape_reader_open(
     return TAPE_NO_MEMORY;
   }
   r->source = *source;
-  r->options = options ? *options : (tape_reader_options){.max_body_size = 256 << 20};
+  r->options = options ? *options : (tape_reader_options){.max_chunk_bytes = 256 << 20};
   const size_t size = (size_t)source->meta.size;
   r->meta_bytes = malloc(size);
   if (!r->meta_bytes) {
@@ -168,7 +168,7 @@ tape_status tape_reader_query(
   }
   q->reader = r;
   q->data.meta = r->meta;
-  q->data.max_body_size = r->options.max_body_size;
+  q->data.max_body_size = r->options.max_chunk_bytes;
   q->index.data_end = sizeof(tape_uuid);
   q->index_offset = sizeof(tape_uuid);
   // A gap is safe to skip only within every selected topic's prefix.
