@@ -1,4 +1,4 @@
-#include "core/src/data_file.h"
+#include "core/src/data.h"
 #include "core/tests/test_helpers.h"
 #include <array>
 
@@ -127,19 +127,6 @@ TEST_P(DataRoundTrip, RoundTrip) {
   checkChunk(chunk, entry);
   ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_EOF);
   tape_data_reader_close(&r);
-
-  FILE* const file = tmpfile();
-  ASSERT_TRUE(file);
-  ASSERT_EQ(tape_data_write_file(&meta, file, &w), TAPE_OK);
-  ASSERT_EQ(tape_data_append_chunk(&w, topic, messages, 3, &entry), TAPE_OK);
-  tape_data_writer_close(&w);
-  ASSERT_EQ(fseek(file, 0, SEEK_SET), 0);
-  ASSERT_EQ(tape_data_read_file(&meta, file, sizeof buffer, &r), TAPE_OK);
-  ASSERT_EQ(tape_data_read_indexed(&r, &entry, &chunk), TAPE_OK);
-  checkChunk(chunk, entry);
-  ASSERT_EQ(tape_data_next(&r, &chunk), TAPE_EOF);
-  tape_data_reader_close(&r);
-  ASSERT_EQ(fclose(file), 0);
 
   // A short destination cannot publish even the chunk header.
   memset(streamed, 0xaa, size);

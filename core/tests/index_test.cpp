@@ -1,5 +1,4 @@
 #include "core/src/index.h"
-#include "core/src/index_file.h"
 
 #include "core/tests/test_helpers.h"
 
@@ -98,22 +97,6 @@ TEST(Index, RoundTrip) {
   s.pos = 0;
   ASSERT_EQ(tape_index_read_stream(readOne, &s, &reader), TAPE_OK);
   checkReader(&reader, &s);
-
-  FILE* const file = tmpfile();
-  ASSERT_TRUE(file);
-  const tape_index header = {uuid, nullptr, 0};
-  ASSERT_EQ(tape_index_write_file(&header, file), TAPE_OK);
-  for (size_t i = 0; i < 3; ++i) {
-    ASSERT_EQ(tape_index_append_entry_file(&chunks[i], file), TAPE_OK);
-  }
-  ASSERT_EQ(fseek(file, 0, SEEK_SET), 0);
-  ASSERT_EQ(tape_index_read_file(file, &reader), TAPE_OK);
-  checkReader(&reader, nullptr);
-  ASSERT_EQ(fseek(file, 136, SEEK_SET), 0);
-  ASSERT_EQ(tape_index_read_entry_file(file, &out), TAPE_OK);
-  sameChunk(out, chunks[2]);
-  ASSERT_EQ(tape_index_read_entry_file(file, &out), TAPE_EOF);
-  ASSERT_EQ(fclose(file), 0);
 }
 
 TEST(Index, Timelines) {
@@ -174,7 +157,6 @@ TEST(Index, TruncatedAndInvalidEntries) {
 TEST(Index, InvalidInput) {
   tape_index_reader reader;
   ASSERT_EQ(tape_index_read_stream(failRead, nullptr, &reader), TAPE_IO_ERROR);
-  ASSERT_EQ(tape_index_read_file(nullptr, &reader), TAPE_INVALID);
   uint8_t bytes[196] = {};
   ASSERT_EQ(tape_index_read_buffer(tape_bytes_view{bytes, sizeof bytes}, &reader), TAPE_CORRUPTED);
   tape_chunk_descriptor bad[] = {chunks[0], chunks[0]};

@@ -1,5 +1,4 @@
 #include "core/src/meta.h"
-#include "core/src/meta_file.h"
 
 #include "core/tests/test_helpers.h"
 
@@ -130,28 +129,6 @@ TEST(Meta, RoundTrip) {
   free(s.data);
   sameMeta(&original, decoded);
   tape_meta_free(decoded);
-
-  FILE* const file = tmpfile();
-  ASSERT_TRUE(file);
-  // Register a second type and its topics after publishing the first segment.
-  ASSERT_EQ(tape_meta_write_file(&header, file), TAPE_OK);
-  ASSERT_EQ(tape_meta_append_type_file(&types[0], file), TAPE_OK);
-  ASSERT_EQ(tape_meta_append_topic_file(&topics[0], file), TAPE_OK);
-  ASSERT_EQ(tape_meta_append_segment_file(&segments[0], file), TAPE_OK);
-  for (size_t i = 1; i < original.type_count; ++i) {
-    ASSERT_EQ(tape_meta_append_type_file(&types[i], file), TAPE_OK);
-  }
-  for (size_t i = 1; i < original.topic_count; ++i) {
-    ASSERT_EQ(tape_meta_append_topic_file(&topics[i], file), TAPE_OK);
-  }
-  for (size_t i = 1; i < original.index_segment_count; ++i) {
-    ASSERT_EQ(tape_meta_append_segment_file(&segments[i], file), TAPE_OK);
-  }
-  ASSERT_EQ(fseek(file, 0, SEEK_SET), 0);
-  ASSERT_EQ(tape_meta_read_file(file, &decoded), TAPE_OK);
-  ASSERT_EQ(fclose(file), 0);
-  sameMeta(&original, decoded);
-  tape_meta_free(decoded);
   free(bytes);
 }
 
@@ -279,8 +256,6 @@ TEST(Meta, AppendErrors) {
   ASSERT_EQ(tape_meta_append_topic(&topic, writeTwo, &s), TAPE_INVALID);
   ASSERT_EQ(s.pos, 0u);
   topic.compression = TAPE_COMPRESSION_NONE;
-  ASSERT_EQ(tape_meta_append_type_file(&type, nullptr), TAPE_INVALID);
-  ASSERT_EQ(tape_meta_append_topic_file(&topic, nullptr), TAPE_INVALID);
   s.size = 2;
   ASSERT_EQ(tape_meta_append_type(&type, writeTwo, &s), TAPE_IO_ERROR);
   s.pos = 0;
@@ -454,13 +429,6 @@ TEST(Meta, SegmentFormat) {
     ASSERT_EQ(tape_meta_read_stream(readOne, &s, &decoded), TAPE_CORRUPTED);
     ASSERT_FALSE(decoded);
   }
-  FILE* const file = tmpfile();
-  ASSERT_TRUE(file);
-  ASSERT_EQ(fwrite(bytes, 1, size - 1, file), size - 1);
-  ASSERT_EQ(fseek(file, 0, SEEK_SET), 0);
-  ASSERT_EQ(tape_meta_read_file(file, &decoded), TAPE_CORRUPTED);
-  ASSERT_FALSE(decoded);
-  ASSERT_EQ(fclose(file), 0);
   bytes[prefix + 5] = 8;
   ASSERT_EQ(tape_meta_read_buffer(tape_bytes_view{bytes, size}, &decoded), TAPE_CORRUPTED);
   meta.index_segment_count = 2;

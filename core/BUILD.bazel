@@ -28,12 +28,6 @@ cc_library(
 )
 
 cc_library(
-    name = "file_internal",
-    hdrs = ["src/file_internal.h"],
-    deps = [":common"],
-)
-
-cc_library(
     name = "meta",
     srcs = [
         "src/meta.c",
@@ -44,14 +38,6 @@ cc_library(
     hdrs = ["src/meta.h"],
     conlyopts = C23,
     deps = [":common", ":io_internal"],
-)
-
-cc_library(
-    name = "meta_file",
-    srcs = ["src/meta_file.c"],
-    hdrs = ["src/meta_file.h"],
-    conlyopts = C23,
-    deps = [":file_internal", ":meta"],
 )
 
 cc_test(
@@ -66,7 +52,6 @@ cc_test(
         "@googletest//:gtest_main",
         ":common",
         ":meta",
-        ":meta_file",
     ],
 )
 
@@ -81,14 +66,6 @@ cc_library(
     deps = [":common", ":io_internal"],
 )
 
-cc_library(
-    name = "index_file",
-    srcs = ["src/index_file.c"],
-    hdrs = ["src/index_file.h"],
-    conlyopts = C23,
-    deps = [":file_internal", ":index"],
-)
-
 cc_test(
     name = "index_test",
     size = "small",
@@ -97,7 +74,7 @@ cc_test(
         "tests/test_helpers.h",
     ],
     copts = ["-std=c++23", "-fno-exceptions"],
-    deps = [":common", ":index", ":index_file", "@googletest//:gtest_main"],
+    deps = [":common", ":index", "@googletest//:gtest_main"],
 )
 
 cc_library(
@@ -119,14 +96,6 @@ cc_library(
     ],
 )
 
-cc_library(
-    name = "data_file",
-    srcs = ["src/data_file.c"],
-    hdrs = ["src/data_file.h"],
-    conlyopts = C23,
-    deps = [":data", ":file_internal"],
-)
-
 cc_test(
     name = "data_test",
     size = "small",
@@ -139,7 +108,6 @@ cc_test(
         "@googletest//:gtest_main",
         ":common",
         ":data",
-        ":data_file",
         ":index",
         ":meta",
     ],
