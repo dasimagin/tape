@@ -90,13 +90,12 @@ struct Writer {
       const nb::bytes i,
       const nb::bytes d,
       const size_t bytes,
-      const size_t messages,
-      const size_t segments)
+      const size_t messages)
       : meta(openFile(m)), index(openFile(i)), data(openFile(d)) {
     tape_uuid id;
     check(tape_uuid_generate(&id));
     const tape_sink sink{fileStream(meta.get()), fileStream(index.get()), fileStream(data.get())};
-    const tape_writer_options options{{bytes, messages, 0}, {0, segments, 0}};
+    const tape_writer_options options{{bytes, messages, 0}};
     check(tape_writer_open(id, &sink, &options, &writer));
   }
 
@@ -252,7 +251,7 @@ struct Reader {
 
 NB_MODULE(_native, m) {
   nb::class_<Writer>(m, "Writer")
-      .def(nb::init<nb::bytes, nb::bytes, nb::bytes, size_t, size_t, size_t>())
+      .def(nb::init<nb::bytes, nb::bytes, nb::bytes, size_t, size_t>())
       .def("add", &Writer::add)
       .def("write", &Writer::write)
       .def("flush", &Writer::flush)

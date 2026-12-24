@@ -16,7 +16,7 @@ static tape_ssize append(void* const ctx, const uint8_t* const p, const size_t s
   return (tape_ssize)size;
 }
 
-API tape_writer* create(const size_t bytes, const size_t messages, const size_t segments) {
+API tape_writer* create(const size_t bytes, const size_t messages) {
   tape_uuid id;
   if (tape_uuid_generate(&id) != TAPE_OK) {
     return nullptr;
@@ -29,7 +29,6 @@ API tape_writer* create(const size_t bytes, const size_t messages, const size_t 
   };
   const tape_writer_options opts = {
       .chunk = {.bytes = bytes, .count = messages},
-      .segment.count = segments,
   };
   return tape_writer_open(id, &sink, &opts, &w) == TAPE_OK ? w : nullptr;
 }

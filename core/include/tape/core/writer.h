@@ -11,7 +11,7 @@ extern "C" {
 typedef struct tape_writer tape_writer;
 
 // Zero disables a limit.
-// A single message or index entry may exceed a limit.
+// A single message may exceed a limit.
 typedef struct {
   size_t bytes;
   size_t count;
@@ -19,12 +19,11 @@ typedef struct {
 } tape_block_limits;
 
 typedef struct {
-  tape_block_limits chunk;   // bytes must be positive
-  tape_block_limits segment; // all zeros disable index segments
+  tape_block_limits chunk; // bytes must be positive
 } tape_writer_options;
 
 // The writer copies the sink and options. Keep the output contexts alive until close.
-// Pass nullptr for options to use 1 MiB per chunk and 256 entries per segment.
+// Pass nullptr for options to use 1 MiB per chunk.
 [[nodiscard]] tape_status tape_writer_open(
     const tape_uuid uuid,
     const tape_sink* const sink,

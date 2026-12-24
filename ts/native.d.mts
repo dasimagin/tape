@@ -6,7 +6,7 @@ export interface Native {
     topic(id: number, name: string, type: string, encoding: string, compression: number, schema: Uint8Array): void;
     message(id: number, pub: bigint, src: bigint, payload: Uint8Array): boolean;
     read(file: number, offset: bigint, ptr: number, size: number): Promise<number>;
-    _create(bytes: number, messages: number, segments: number): number;
+    _create(bytes: number, messages: number): number;
     _add(w: number, name: number, type: number, encoding: number, compression: number, schema: number, size: number): bigint;
     _put(w: number, id: number, payload: number, size: number, pub: bigint, src: bigint): number;
     _tape_writer_flush(w: number): number;

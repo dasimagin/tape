@@ -13,7 +13,7 @@ namespace tape {
 using BlockLimits = tape_block_limits;
 using WriterOptions = tape_writer_options;
 
-inline constexpr WriterOptions default_writer_options{{1 << 20, 0, 0}, {0, 256, 0}};
+inline constexpr WriterOptions default_writer_options{{1 << 20, 0, 0}};
 
 class Writer {
 public:

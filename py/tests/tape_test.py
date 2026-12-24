@@ -48,25 +48,23 @@ class TapeTest(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             tape.Writer(self.path)
 
-    def test_flush_and_segments(self):
-        with tape.Writer(self.path, chunk_messages=2, segment_entries=2) as w:
+    def test_flush(self):
+        with tape.Writer(self.path, chunk_messages=2) as w:
             t = w.topics.add("a", "bytes", compression=tape.Compression.LZ4)
             for i in range(2):
                 w.write(t, b"abc", i)
             w.flush()
             self.assertEqual((self.path / "index").stat().st_size, 16 + 60)
-            before = (self.path / "meta").stat().st_size
             for i in range(2, 5):
                 w.write(t, b"d", i)
             w.flush()
-            self.assertEqual((self.path / "meta").stat().st_size - before, 57)
             self.assertEqual((self.path / "index").stat().st_size, 16 + 3 * 60)
         with tape.Reader(self.path) as r:
             self.assertEqual([m.publish_ts for m in r.read(start=3)], [3, 4])
         self.assertEqual((self.path / "index").stat().st_size, 16 + 3 * 60)
 
     def test_limits(self):
-        with tape.Writer(self.path, chunk_bytes=50, segment_entries=0) as w:
+        with tape.Writer(self.path, chunk_bytes=50) as w:
             t = w.topics.add("x", "bytes")
             w.flush()
             before = (self.path / "meta").stat().st_size

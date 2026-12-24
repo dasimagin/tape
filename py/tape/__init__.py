@@ -108,14 +108,13 @@ class Writer(_Handle):
     """Create a new recording. Size limits use uncompressed bytes."""
 
     def __init__(self, path: str | os.PathLike, *, chunk_bytes: int = 1 << 20,
-                 chunk_messages: int = 0, segment_entries: int = 256):
-        if chunk_bytes <= 0 or chunk_messages < 0 or segment_entries < 0:
-            raise ValueError("Invalid chunk or segment limits")
+                 chunk_messages: int = 0):
+        if chunk_bytes <= 0 or chunk_messages < 0:
+            raise ValueError("Invalid chunk limits")
         root = Path(path)
         root.mkdir()
         paths = [os.fsencode(root / name) for name in _FILES]
-        self._handle = _native.Writer(*paths, chunk_bytes, chunk_messages,
-                                      segment_entries)
+        self._handle = _native.Writer(*paths, chunk_bytes, chunk_messages)
         self.topics = _WriterTopics(self._handle)
 
     def write(self, topic: Topic | str, payload, publish_ts: int, source_ts: int | None = None):

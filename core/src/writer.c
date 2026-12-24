@@ -13,8 +13,6 @@ struct tape_writer {
   tape_data_writer data;
   tape_status status;
   tape_writer_options options;
-  tape_index_segment segment;
-  uint64_t index_offset;
   tape_topic_id topic;
   tape_time_range publish;
   tape_message* messages;
@@ -56,23 +54,8 @@ tape_status tape_writer_open(
     return TAPE_NO_MEMORY;
   }
   w->meta.uuid = uuid;
-  const tape_writer_options defaults = {
-      .chunk = {.bytes = 1 << 20},
-      .segment = {.count = 256},
-  };
+  const tape_writer_options defaults = {.chunk = {.bytes = 1 << 20}};
   w->options = options ? *options : defaults;
-  // Index entries have a fixed size. A segment holds at least one entry.
-  tape_block_limits* const segment = &w->options.segment;
-  if (segment->bytes) {
-    size_t entries = segment->bytes / TAPE_INDEX_ENTRY_SIZE;
-    if (!entries) {
-      entries = 1;
-    }
-    if (!segment->count || entries < segment->count) {
-      segment->count = entries;
-    }
-  }
-  w->index_offset = sizeof(tape_uuid);
   w->sink = *sink;
   const tape_index empty = {.uuid = uuid};
   tape_status status = tape_meta_write_stream(&w->meta, w->sink.meta.write, w->sink.meta.context);
@@ -215,16 +198,6 @@ tape_status tape_writer_add_topic(
   return TAPE_OK;
 }
 
-static tape_status publish_segment(tape_writer* const w) {
-  if (!w->segment.length) {
-    return TAPE_OK;
-  }
-  const tape_status status =
-      tape_meta_append_segment(&w->segment, w->sink.meta.write, w->sink.meta.context);
-  w->segment.length = 0;
-  return w->status = status;
-}
-
 static void extend(tape_time_range* const range, const tape_time_range next) {
   if (next.min < range->min) {
     range->min = next.min;
@@ -238,53 +211,12 @@ static tape_status commit(
     tape_writer* const w,
     const tape_message* const messages,
     const size_t count) {
-  if (w->index_offset > UINT64_MAX - TAPE_INDEX_ENTRY_SIZE) {
-    return w->status = TAPE_INVALID;
-  }
-  // Close short runs before committing the next topic's first entry.
-  if (w->segment.length && w->segment.topic_id != w->topic && publish_segment(w) != TAPE_OK) {
-    return w->status;
-  }
   tape_chunk_descriptor entry;
   tape_status status = tape_data_append_chunk(&w->data, w->topic, messages, count, &entry);
-  if (status != TAPE_OK) {
-    return w->status = status;
+  if (status == TAPE_OK) {
+    status = tape_index_append_entry(&entry, w->sink.index.write, w->sink.index.context);
   }
-  status = tape_index_append_entry(&entry, w->sink.index.write, w->sink.index.context);
-  if (status != TAPE_OK) {
-    return w->status = status;
-  }
-  const uint64_t offset = w->index_offset;
-  w->index_offset += TAPE_INDEX_ENTRY_SIZE;
-  const tape_block_limits* const limits = &w->options.segment;
-  if (!limits->count && !limits->duration_ns) {
-    return TAPE_OK;
-  }
-
-  tape_index_segment* const s = &w->segment;
-  if (s->length && limits->duration_ns) {
-    tape_time_range combined = s->publish;
-    extend(&combined, entry.publish);
-    if (combined.max - combined.min > limits->duration_ns && publish_segment(w) != TAPE_OK) {
-      return w->status;
-    }
-  }
-  if (!s->length) {
-    *s = (tape_index_segment){
-        .topic_id = entry.topic_id,
-        .offset = offset,
-        .publish = entry.publish,
-        .source = entry.source,
-    };
-  }
-  extend(&s->publish, entry.publish);
-  extend(&s->source, entry.source);
-  s->length += TAPE_INDEX_ENTRY_SIZE;
-  if ((limits->count && s->length / TAPE_INDEX_ENTRY_SIZE >= limits->count) ||
-      (limits->duration_ns && s->publish.max - s->publish.min >= limits->duration_ns)) {
-    return publish_segment(w);
-  }
-  return TAPE_OK;
+  return w->status = status;
 }
 
 static tape_status drain(tape_writer* const w) {
@@ -375,10 +307,7 @@ tape_status tape_writer_flush(tape_writer* const w) {
   if (!w) {
     return TAPE_INVALID;
   }
-  if (drain(w) != TAPE_OK) {
-    return w->status;
-  }
-  return publish_segment(w);
+  return drain(w);
 }
 
 tape_status tape_writer_close(tape_writer* const w) {

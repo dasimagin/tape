@@ -126,7 +126,7 @@ TEST(Tape, WriterOptions) {
   ASSERT_EQ(tape_writer_open(uuid, nullptr, nullptr, &w), TAPE_INVALID);
   ASSERT_EQ(w, nullptr);
 
-  tape_writer_options options = {.chunk = {1024, 1, 0}, .segment = {}};
+  tape_writer_options options = {.chunk = {1024, 1, 0}};
   ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
   outputs = {};
   options.chunk.count = 0;
@@ -193,7 +193,7 @@ TEST(Tape, Recording) {
   uint8_t m[1024], i[512], d[2048];
   Stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
   tape_writer* w;
-  const tape_writer_options options = {.chunk = {1024, 2, 0}, .segment = {0, 2, 0}};
+  const tape_writer_options options = {.chunk = {1024, 2, 0}};
   const tape_sink outputs = sink(&meta, &index, &data);
   ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
   tape_topic_id a, b;
@@ -217,8 +217,6 @@ TEST(Tape, Recording) {
   ASSERT_EQ(index.pos, sizeof(tape_uuid) + 3 * TAPE_INDEX_ENTRY_SIZE);
   tape_reader* r;
   ASSERT_EQ(openReader(view(meta), view(index), view(data), &r), TAPE_OK);
-  const tape_meta* snapshot;
-  ASSERT_EQ(tape_meta_read_buffer(view(meta), &snapshot), TAPE_OK);
   const tape_uuid id = tape_reader_uuid(r);
   ASSERT_EQ(memcmp(id.bytes, uuid.bytes, sizeof id.bytes), 0);
   const tape_topic_view topics = tape_reader_topics(r);
@@ -230,12 +228,6 @@ TEST(Tape, Recording) {
   ASSERT_EQ(topics.data[0].type_id, types.data[0].id);
   ASSERT_EQ(types.data[0].encoding.size, 3u);
   ASSERT_EQ(memcmp(types.data[0].encoding.data, "raw", 3), 0);
-  ASSERT_EQ(snapshot->index_segment_count, 2u);
-  ASSERT_EQ(snapshot->index_segments[0].offset, 16u);
-  ASSERT_EQ(snapshot->index_segments[0].length, 120u);
-  ASSERT_EQ(snapshot->index_segments[0].publish.min, 1u);
-  ASSERT_EQ(snapshot->index_segments[0].publish.max, 4u);
-  tape_meta_free(snapshot);
   tape_query* q;
   ASSERT_EQ(tape_reader_query(r, &a, 1, TAPE_SOURCE_TIME, tape_time_range{6, 7}, &q), TAPE_OK);
   tape_message msg;
@@ -258,79 +250,6 @@ TEST(Tape, Recording) {
   ASSERT_EQ(openReader(view(meta), view(index), view(data), &r), TAPE_CORRUPTED);
 }
 
-TEST(Tape, SegmentCoverage) {
-  uint8_t m[1024], i[512], d[1024];
-  Stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
-  tape_writer* w;
-  const tape_sink outputs = sink(&meta, &index, &data);
-  const tape_writer_options options = {.chunk = {1024, 1, 0}, .segment = {0, 2, 0}};
-  ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
-  tape_type_id type;
-  ASSERT_NO_FATAL_FAILURE(addTestType(w, &type));
-  tape_topic_id a, b;
-  ASSERT_EQ(
-      tape_writer_add_topic(w, tape_string_view{"a", 1}, type, TAPE_COMPRESSION_NONE, &a),
-      TAPE_OK);
-  ASSERT_EQ(
-      tape_writer_add_topic(w, tape_string_view{"b", 1}, type, TAPE_COMPRESSION_NONE, &b),
-      TAPE_OK);
-  const size_t descriptors = meta.pos;
-  // Two interrupted runs, a full segment and a tail with an earlier timestamp.
-  const tape_topic_id ids[] = {a, b, a, a, a};
-  for (size_t j = 0; j < 5; ++j) {
-    ASSERT_EQ(writeMessage(w, {ids[j], 5 - j, j, {}}), TAPE_OK);
-  }
-  tape_reader* r;
-  ASSERT_EQ(openReader(view(meta), view(index), view(data), &r), TAPE_OK);
-  const tape_meta* snapshot;
-  ASSERT_EQ(tape_meta_read_buffer(view(meta), &snapshot), TAPE_OK);
-  ASSERT_EQ(snapshot->index_segment_count, 3u);
-  const tape_index_segment* const segments = snapshot->index_segments;
-  ASSERT_EQ(segments[0].topic_id, a);
-  ASSERT_EQ(segments[0].length, 60u);
-  ASSERT_EQ(segments[1].topic_id, b);
-  ASSERT_EQ(segments[1].length, 60u);
-  ASSERT_EQ(segments[2].topic_id, a);
-  ASSERT_EQ(segments[2].length, 120u);
-
-  // Omit B's segment. A's prefix is complete, but a combined query needs B.
-  uint8_t buf[1024];
-  Stream partial = {buf, sizeof buf, descriptors};
-  memcpy(buf, m, descriptors);
-  ASSERT_EQ(tape_meta_append_segment(&segments[0], writeTwo, &partial), TAPE_OK);
-  ASSERT_EQ(tape_meta_append_segment(&segments[2], writeTwo, &partial), TAPE_OK);
-  tape_meta_free(snapshot);
-  tape_reader_close(r);
-  ASSERT_EQ(openReader(view(partial), view(index), view(data), &r), TAPE_OK);
-  tape_query* q;
-  tape_message msg;
-  const tape_time_range all = {0, UINT64_MAX};
-  ASSERT_EQ(tape_reader_query(r, ids, 2, TAPE_PUBLISH_TIME, all, &q), TAPE_OK);
-  for (size_t j = 0; j < 5; ++j) {
-    ASSERT_EQ(tape_query_next(q, &msg), TAPE_OK);
-    ASSERT_EQ(msg.topic_id, ids[j]);
-    ASSERT_EQ(msg.source_ts, j);
-  }
-  ASSERT_EQ(tape_query_next(q, &msg), TAPE_EOF);
-  tape_query_close(q);
-  tape_reader_close(r);
-
-  // A filtered query must not even decode the gap. Invalidate B's offset.
-  memset(i + 16 + TAPE_INDEX_ENTRY_SIZE + 4, 0, 8);
-  ASSERT_EQ(openReader(view(partial), view(index), view(data), &r), TAPE_OK);
-  ASSERT_EQ(tape_reader_query(r, &a, 1, TAPE_PUBLISH_TIME, tape_time_range{1, 3}, &q), TAPE_OK);
-  for (uint64_t t = 3; t; --t) {
-    ASSERT_EQ(tape_query_next(q, &msg), TAPE_OK);
-    ASSERT_EQ(msg.topic_id, a);
-    ASSERT_EQ(msg.publish_ts, t);
-  }
-  ASSERT_EQ(tape_query_next(q, &msg), TAPE_EOF);
-  tape_query_close(q);
-  tape_reader_close(r);
-
-  ASSERT_EQ(tape_writer_close(w), TAPE_OK);
-}
-
 TEST(Tape, BlockLimits) {
   uint8_t m[1024], i[512], d[1024];
   Stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
@@ -338,10 +257,7 @@ TEST(Tape, BlockLimits) {
   const tape_sink outputs = sink(&meta, &index, &data);
   const tape_writer_options invalid = {};
   ASSERT_EQ(tape_writer_open(uuid, &outputs, &invalid, &w), TAPE_INVALID);
-  const tape_writer_options options = {
-      .chunk = {1024, 0, 5},
-      .segment = {0, 0, 10},
-  };
+  const tape_writer_options options = {.chunk = {1024, 0, 5}};
   ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
   tape_type_id type;
   ASSERT_NO_FATAL_FAILURE(addTestType(w, &type));
@@ -357,56 +273,29 @@ TEST(Tape, BlockLimits) {
     ASSERT_EQ(index.pos, 16u + chunks[j] * TAPE_INDEX_ENTRY_SIZE);
   }
   ASSERT_EQ(tape_writer_close(w), TAPE_OK);
-  const tape_meta* snapshot;
-  ASSERT_EQ(tape_meta_read_buffer(view(meta), &snapshot), TAPE_OK);
-  ASSERT_EQ(snapshot->index_segment_count, 3u);
-  const tape_index_segment* const segments = snapshot->index_segments;
-  ASSERT_EQ(segments[0].length, 2u * TAPE_INDEX_ENTRY_SIZE);
-  ASSERT_EQ(segments[0].publish.min, 5u);
-  ASSERT_EQ(segments[0].publish.max, 15u);
-  ASSERT_EQ(segments[0].source.min, 0u);
-  ASSERT_EQ(segments[0].source.max, UINT64_MAX);
-  ASSERT_EQ(segments[1].publish.min, 1u);
-  ASSERT_EQ(segments[1].publish.max, 2u);
-  ASSERT_EQ(segments[2].publish.min, UINT64_MAX);
-  tape_meta_free(snapshot);
 }
 
-TEST(Tape, SegmentLimits) {
-  const tape_block_limits limits[] = {
-      {},
-      {1, 0, 0},
-      {125, 0, 0},
-      {180, 1, 0},
-      {0, 0, 1},
-  };
-  const size_t expected[] = {0, 3, 2, 3, 3};
-  for (size_t j = 0; j < sizeof limits / sizeof limits[0]; ++j) {
-    uint8_t m[512], i[256], d[512];
-    Stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
-    const tape_writer_options options = {.chunk = {48, 0, 0}, .segment = limits[j]};
-    tape_writer* w;
-    const tape_sink outputs = sink(&meta, &index, &data);
-    ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
-    tape_type_id type;
-    ASSERT_NO_FATAL_FAILURE(addTestType(w, &type));
-    tape_topic_id id;
-    ASSERT_EQ(
-        tape_writer_add_topic(w, tape_string_view{"t", 1}, type, TAPE_COMPRESSION_NONE, &id),
-        TAPE_OK);
-    for (uint64_t t = 0; t < 6; t += 2) {
-      ASSERT_EQ(writeMessage(w, {id, t, 0, {}}), TAPE_OK);
-    }
-    const uint8_t payload[32] = {};
-    const tape_message large = {id, 9, 0, {payload, sizeof payload}};
-    ASSERT_EQ(tape_writer_write(w, &large), TAPE_OK);
-    ASSERT_EQ(index.pos, 16u + 3 * TAPE_INDEX_ENTRY_SIZE);
-    ASSERT_EQ(tape_writer_close(w), TAPE_OK);
-    const tape_meta* snapshot;
-    ASSERT_EQ(tape_meta_read_buffer(view(meta), &snapshot), TAPE_OK);
-    ASSERT_EQ(snapshot->index_segment_count, expected[j]);
-    tape_meta_free(snapshot);
+TEST(Tape, ChunkBytes) {
+  uint8_t m[512], i[256], d[512];
+  Stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
+  const tape_writer_options options = {.chunk = {48, 0, 0}};
+  tape_writer* w;
+  const tape_sink outputs = sink(&meta, &index, &data);
+  ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
+  tape_type_id type;
+  ASSERT_NO_FATAL_FAILURE(addTestType(w, &type));
+  tape_topic_id id;
+  ASSERT_EQ(
+      tape_writer_add_topic(w, tape_string_view{"t", 1}, type, TAPE_COMPRESSION_NONE, &id),
+      TAPE_OK);
+  for (uint64_t t = 0; t < 6; t += 2) {
+    ASSERT_EQ(writeMessage(w, {id, t, 0, {}}), TAPE_OK);
   }
+  const uint8_t payload[32] = {};
+  const tape_message large = {id, 9, 0, {payload, sizeof payload}};
+  ASSERT_EQ(tape_writer_write(w, &large), TAPE_OK);
+  ASSERT_EQ(index.pos, 16u + 3 * TAPE_INDEX_ENTRY_SIZE);
+  ASSERT_EQ(tape_writer_close(w), TAPE_OK);
 }
 
 TEST(Tape, Interrupted) {
@@ -414,7 +303,7 @@ TEST(Tape, Interrupted) {
   Stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
   tape_writer* w;
   const tape_sink outputs = sink(&meta, &index, &data);
-  const tape_writer_options options = {.chunk = {1024, 0, 0}, .segment = {0, 1, 0}};
+  const tape_writer_options options = {.chunk = {1024, 0, 0}};
   ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
   tape_type_id type;
   ASSERT_NO_FATAL_FAILURE(addTestType(w, &type));
@@ -530,7 +419,7 @@ TEST(Tape, SparseSource) {
   uint8_t m[256], i[128], d[128];
   Stream meta = {m, sizeof m}, index = {i, sizeof i}, data = {d, sizeof d};
   const tape_sink outputs = sink(&meta, &index, &data);
-  const tape_writer_options options = {.chunk = {1024, 0, 0}, .segment = {}};
+  const tape_writer_options options = {.chunk = {1024, 0, 0}};
   tape_writer* w;
   ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
   tape_type_id type;

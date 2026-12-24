@@ -30,7 +30,7 @@ const [a, b] = await Promise.all(r.topics.slice(0, 2).map(t => collect(r.read({ 
 assert.equal(a[0].topic.name, "NONE");
 assert.equal(b[0].topic.name, "LZ4");
 
-const w = await Writer.create({ chunkMessages: 2, segmentEntries: 1 });
+const w = await Writer.create({ chunkMessages: 2 });
 for (const t of r.topics) w.addTopic(t.name, t.messageType, t);
 for await (const msg of r.read()) w.write(msg.topic.name, msg.payload, msg.publishTs, msg.sourceTs);
 r.close();

@@ -31,7 +31,7 @@ export type ReadRange = (offset: bigint, length: number, signal?: AbortSignal) =
 type Bytes = Blob | Uint8Array;
 export interface Files { meta: Bytes; index: Bytes; data: Bytes | ReadRange }
 export interface Recording { meta: Blob; index: Blob; data: Blob }
-export interface WriterOptions { chunkBytes?: number; chunkMessages?: number; segmentEntries?: number }
+export interface WriterOptions { chunkBytes?: number; chunkMessages?: number }
 export interface TopicOptions { encoding?: string; compression?: Compression; schema?: Uint8Array }
 
 const maxU64 = (1n << 64n) - 1n;
@@ -76,7 +76,7 @@ export class Writer {
         this.#m = m;
         m.emit = (i, bytes) => this.#parts[i].push(bytes as Uint8Array<ArrayBuffer>);
         this.#handle = m._create(size(opts.chunkBytes ?? 1 << 20, 1),
-            size(opts.chunkMessages ?? 0), size(opts.segmentEntries ?? 256));
+            size(opts.chunkMessages ?? 0));
         if (!this.#handle) throw new Error("Cannot create writer");
     }
 
