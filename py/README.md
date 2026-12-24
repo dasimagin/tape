@@ -35,10 +35,10 @@ directory for reading. The public API uses messages and topics.
   one UUIDv7. Existing recordings are never overwritten.
 - A topic has a unique name and a fixed type, encoding, optional schema and
   compression setting. Encoding defaults to `raw` and compression to NONE.
-- Consecutive messages for one topic form a chunk. A topic change, the
-  raw byte limit (including 24 bytes per message), the message count
-  limit or close ends a chunk. A larger message occupies its own
-  chunk. Set chunk_messages to zero to disable the count limit.
+- Messages for one topic form chunks. The raw byte limit (including
+  24 bytes per message), the message count limit or close ends a chunk.
+  A larger message occupies its own chunk. Set chunk_messages to zero to
+  disable the count limit.
 - Each committed chunk adds one index entry.
 - The writer appends the index entry after the corresponding chunk.
 - Timestamps are unsigned 64-bit integers. A missing source timestamp

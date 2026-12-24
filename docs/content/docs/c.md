@@ -213,8 +213,7 @@ typedef struct {
   `publish_ts` values in nanoseconds.
 
 `chunk_bytes` must be positive. Zero disables any other limit.
-A topic change ends the current chunk. A single oversized message stays
-intact in its own chunk.
+A single oversized message stays intact in its own chunk.
 
 ### Example
 
