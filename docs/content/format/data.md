@@ -9,7 +9,7 @@ description: Per-topic chunks, timestamped messages and compression.
 `Data` stores chunks in write order after the
 [file header](../#file-header). Each chunk holds messages from one topic
 and uses its [compression setting](../meta/#compression).
-All integers are unsigned and little-endian. Fields have no padding.
+Fields have no padding.
 
 ```text
 data    = file_header[32] chunk*

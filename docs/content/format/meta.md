@@ -15,8 +15,8 @@ record = kind:u8 payload_size:u32 payload[payload_size]
 bytes  = size:u32 data[size]
 ```
 
-All integers are unsigned and little-endian. Sizes and offsets are in
-bytes. Fields have no padding. Names use `utf8` without a trailing `null` byte.
+Sizes and offsets are in bytes. Fields have no padding.
+Names use `utf8` without a trailing `null` byte.
 
 | Kind | Payload |
 | --- | --- |

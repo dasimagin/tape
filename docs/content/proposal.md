@@ -92,6 +92,10 @@ bindings. Compile the same core to WebAssembly for browser support.
 Use a little-endian binary layout with fixed field offsets for fast decoding
 of record headers into C structs.
 
+For now, support only little-endian platforms to keep the code simple. The core
+checks the byte order at compile time and does not convert values. Big-endian
+support can be added later without changing the format.
+
 ### Metadata section
 
 [{{< badge "Topic model" >}}](#req-topic-model)

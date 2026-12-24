@@ -9,7 +9,7 @@ description: Binary layout and chunk descriptors.
 
 `Index` uses one 60-byte entry per chunk, in
 `data` write order. Entries follow the [file header](../#file-header)
-without padding. All integers are unsigned and little-endian.
+without padding.
 
 ```text
 index = file_header[32] entry[60]*

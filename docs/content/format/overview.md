@@ -17,6 +17,8 @@ files unchanged while reading.
 - [`data`](data/) stores timestamped messages in chunks. Each chunk
   contains messages from a single topic.
 
+All integers are unsigned and little-endian unless stated otherwise.
+
 {{< tape-layout >}}
 
 To plot `/imu`, the reader looks up topic `id` 7 in `meta` and locates
