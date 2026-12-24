@@ -26,6 +26,19 @@ tape_uuid tape_reader_uuid(const tape_reader* const reader);
 tape_topic_view tape_reader_topics(const tape_reader* const reader);
 tape_type_view tape_reader_types(const tape_reader* const reader);
 
+typedef struct {
+  tape_time_range publish;
+  tape_time_range source;
+  uint64_t message_count;
+} tape_stats;
+
+// Zero count selects all topics. Ranges are zero if there are no messages.
+[[nodiscard]] tape_status tape_reader_stats(
+    const tape_reader* const reader,
+    const tape_topic_id* const topics,
+    const size_t count,
+    tape_stats* const out);
+
 void tape_reader_close(tape_reader* const reader);
 
 // Zero count selects all topics.

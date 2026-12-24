@@ -311,6 +311,26 @@ The caller owns the inputs and keeps their contexts alive until
 `tape_reader_close()` returns. Queries on separate threads may call
 the same input concurrently.
 
+### Statistics
+
+Get the time ranges on both timelines and the number of messages without
+reading `data`. An empty topic list selects all topics. The ranges are zero
+if there are no messages.
+
+```c
+typedef struct {
+  tape_time_range publish;
+  tape_time_range source;
+  uint64_t message_count;
+} tape_stats;
+
+[[nodiscard]] tape_status tape_reader_stats(
+    const tape_reader* const reader,
+    const tape_topic_id* const topics,
+    const size_t count,
+    tape_stats* const out);
+```
+
 ### Queries
 
 Create a query with `tape_reader_query()`. An empty topic list selects all
