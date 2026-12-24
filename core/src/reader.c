@@ -7,7 +7,7 @@
 #include <string.h>
 
 struct tape_reader {
-  tape_meta_reader meta_reader;
+  tape_meta meta;
   tape_source source;
   tape_reader_options options;
 };
@@ -61,13 +61,12 @@ tape_status tape_reader_open(
   }
   r->source = *source;
   r->options = options ? *options : (tape_reader_options){.max_chunk_bytes = 256 << 20};
-  const tape_meta* const meta = &r->meta_reader.meta;
-  tape_status status = tape_meta_reader_open(&r->source.meta, &r->meta_reader);
+  tape_status status = tape_meta_read(&r->source.meta, &r->meta);
   if (status == TAPE_OK) {
-    status = check_header(&r->source.index, INDEX_MAGIC, meta->uuid);
+    status = check_header(&r->source.index, INDEX_MAGIC, r->meta.uuid);
   }
   if (status == TAPE_OK) {
-    status = check_header(&r->source.data, DATA_MAGIC, meta->uuid);
+    status = check_header(&r->source.data, DATA_MAGIC, r->meta.uuid);
   }
   if (status == TAPE_OK && (r->source.index.size - sizeof(file_header)) % TAPE_INDEX_ENTRY_SIZE) {
     status = TAPE_CORRUPTED;
@@ -80,29 +79,27 @@ tape_status tape_reader_open(
   return TAPE_OK;
 }
 
-tape_uuid tape_reader_uuid(const tape_reader* const r) {
-  return r ? r->meta_reader.meta.uuid : (tape_uuid){};
-}
+tape_uuid tape_reader_uuid(const tape_reader* const r) { return r ? r->meta.uuid : (tape_uuid){}; }
 
 tape_topic_view tape_reader_topics(const tape_reader* const r) {
   if (!r) {
     return (tape_topic_view){};
   }
-  return (tape_topic_view){r->meta_reader.meta.topics, r->meta_reader.meta.topic_count};
+  return (tape_topic_view){r->meta.topics, r->meta.topic_count};
 }
 
 tape_type_view tape_reader_types(const tape_reader* const r) {
   if (!r) {
     return (tape_type_view){};
   }
-  return (tape_type_view){r->meta_reader.meta.types, r->meta_reader.meta.type_count};
+  return (tape_type_view){r->meta.types, r->meta.type_count};
 }
 
 void tape_reader_close(tape_reader* const r) {
   if (!r) {
     return;
   }
-  tape_meta_reader_close(&r->meta_reader);
+  tape_meta_free(&r->meta);
   free(r);
 }
 
@@ -129,7 +126,7 @@ tape_status tape_reader_query(
     return TAPE_INVALID;
   }
   for (size_t i = 0; i < count; ++i) {
-    if (topics[i] >= r->meta_reader.meta.topic_count) {
+    if (topics[i] >= r->meta.topic_count) {
       return TAPE_INVALID;
     }
   }
@@ -138,7 +135,7 @@ tape_status tape_reader_query(
     return TAPE_NO_MEMORY;
   }
   q->reader = r;
-  q->data.meta = &r->meta_reader.meta;
+  q->data.meta = &r->meta;
   q->data.max_body_size = r->options.max_chunk_bytes;
   q->index.data_end = sizeof(file_header);
   q->index_offset = sizeof(file_header);

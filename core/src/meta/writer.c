@@ -32,12 +32,6 @@ static tape_status write_type(const tape_output output, const tape_type_descript
   return written ? TAPE_OK : TAPE_IO_ERROR;
 }
 
-static void free_type(const tape_type_descriptor* const type) {
-  free((void*)type->name.data);
-  free((void*)type->encoding.data);
-  free((void*)type->schema.data);
-}
-
 tape_status tape_meta_writer_add_type(
     tape_meta_writer* const writer,
     const tape_string_view name,
@@ -73,12 +67,12 @@ tape_status tape_meta_writer_add_type(
       .schema = copy_bytes(schema),
   };
   if (!type.name.data || !type.encoding.data || (schema.size && !type.schema.data)) {
-    free_type(&type);
+    tape_type_free(&type);
     return TAPE_NO_MEMORY;
   }
   const tape_status status = write_type(writer->output, &type);
   if (status != TAPE_OK) {
-    free_type(&type);
+    tape_type_free(&type);
     return status;
   }
   types[meta->type_count++] = type;
@@ -147,14 +141,6 @@ tape_status tape_meta_writer_add_topic(
 }
 
 void tape_meta_writer_close(tape_meta_writer* const writer) {
-  tape_meta* const meta = &writer->meta;
-  for (size_t i = 0; i < meta->type_count; ++i) {
-    free_type(&meta->types[i]);
-  }
-  for (size_t i = 0; i < meta->topic_count; ++i) {
-    free((void*)meta->topics[i].name.data);
-  }
-  free(meta->types);
-  free(meta->topics);
+  tape_meta_free(&writer->meta);
   *writer = (tape_meta_writer){};
 }
