@@ -122,10 +122,6 @@ class Writer(_Handle):
         self._handle.write(self.topics._resolve(topic), payload, publish_ts,
                            publish_ts if source_ts is None else source_ts)
 
-    def flush(self):
-        self._check_open()
-        self._handle.flush()
-
     def close(self):
         if self._handle is not None:
             handle, self._handle = self._handle, None

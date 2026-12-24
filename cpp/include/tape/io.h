@@ -27,7 +27,6 @@ class Output {
 public:
   virtual ~Output() = default;
   [[nodiscard]] virtual Result<void> write(const Bytes bytes) = 0;
-  [[nodiscard]] virtual Result<void> flush() = 0;
   [[nodiscard]] virtual Result<void> close() = 0;
 };
 

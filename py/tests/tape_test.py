@@ -48,17 +48,11 @@ class TapeTest(unittest.TestCase):
         with self.assertRaises(FileExistsError):
             tape.Writer(self.path)
 
-    def test_flush(self):
+    def test_chunk_messages(self):
         with tape.Writer(self.path, chunk_messages=2) as w:
             t = w.topics.add("a", "bytes", compression=tape.Compression.LZ4)
-            for i in range(2):
+            for i in range(5):
                 w.write(t, b"abc", i)
-            w.flush()
-            self.assertEqual((self.path / "index").stat().st_size, 16 + 60)
-            for i in range(2, 5):
-                w.write(t, b"d", i)
-            w.flush()
-            self.assertEqual((self.path / "index").stat().st_size, 16 + 3 * 60)
         with tape.Reader(self.path) as r:
             self.assertEqual([m.publish_ts for m in r.read(start=3)], [3, 4])
         self.assertEqual((self.path / "index").stat().st_size, 16 + 3 * 60)
@@ -66,11 +60,8 @@ class TapeTest(unittest.TestCase):
     def test_limits(self):
         with tape.Writer(self.path, chunk_bytes=50) as w:
             t = w.topics.add("x", "bytes")
-            w.flush()
-            before = (self.path / "meta").stat().st_size
             for item in [b"x", b"y", b"a" * 60, b""]:
                 w.write(t, item, 0)
-        self.assertEqual((self.path / "meta").stat().st_size, before)
         index = (self.path / "index").read_bytes()
         self.assertEqual(len(index), 16 + 3 * 60)
         self.assertEqual(struct.unpack_from("<Q", index, 16 + 52)[0], 2)
@@ -82,7 +73,6 @@ class TapeTest(unittest.TestCase):
 
     def test_empty_recording(self):
         with tape.Writer(self.path) as w:
-            w.flush()
             w.close()
             w.close()
         for name in ("meta", "index", "data"):

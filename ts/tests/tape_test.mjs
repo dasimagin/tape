@@ -43,12 +43,10 @@ for (const [k, blob] of Object.entries(w.close())) {
     await writeFile(dir + "/output/" + k, bytes);
 }
 
-const writer = await Writer.create();
+const writer = await Writer.create({ chunkMessages: 1 });
 const t = writer.addTopic("a", "bytes", { compression: Compression.LZ4 });
 writer.write(t, new Uint8Array([1]), 8n);
-writer.flush();
 writer.write(t, new Uint8Array([2]), 8n);
-writer.flush();
 writer.write(writer.addTopic("b", "bytes"), new Uint8Array(), 1n);
 const recording = writer.close();
 assert.equal(recording.index.size, 16 + 3 * 60);
@@ -64,10 +62,9 @@ await assert.rejects(collect(reader.read()));
 await assert.rejects(Reader.open({ ...files, data: new Uint8Array(16) }));
 
 // Exercise multiple batches within one chunk and a second chunk on demand.
-const many = await Writer.create();
+const many = await Writer.create({ chunkMessages: 300 });
 const stream = many.addTopic("samples", "bytes", { compression: Compression.ZSTD });
 for (let i = 0; i < 300; ++i) many.write(stream, new Uint8Array([i]), BigInt(i));
-many.flush();
 many.write(stream, new Uint8Array([7]), 300n);
 const sample = many.close();
 const ranges = [];

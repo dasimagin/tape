@@ -31,6 +31,6 @@ int main(const int argc, char** const argv) {
     }
   }
 
-  // Close explicitly to catch errors while flushing the last chunk.
+  // Close explicitly to catch errors while writing the last chunk.
   return writer->close() ? 0 : 1;
 }

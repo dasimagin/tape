@@ -9,7 +9,6 @@ export interface Native {
     _create(bytes: number, messages: number): number;
     _add(w: number, name: number, type: number, encoding: number, compression: number, schema: number, size: number): bigint;
     _put(w: number, id: number, payload: number, size: number, pub: bigint, src: bigint): number;
-    _tape_writer_flush(w: number): number;
     _tape_writer_close(w: number): number;
     _open_reader(metaSize: bigint, indexSize: bigint, dataSize: bigint, limit: number): Promise<number>;
     _tape_reader_close(r: number): void;

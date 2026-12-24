@@ -13,7 +13,7 @@ cc_binary(
         "-sALLOW_MEMORY_GROWTH=1",
         "-sJSPI",
         "-sJSPI_EXPORTS=open_reader,read_query",
-        "-sEXPORTED_FUNCTIONS=_malloc,_free,_tape_writer_flush,_tape_writer_close,_tape_reader_close,_tape_query_close",
+        "-sEXPORTED_FUNCTIONS=_malloc,_free,_tape_writer_close,_tape_reader_close,_tape_query_close",
         "-sEXPORTED_RUNTIME_METHODS=HEAPU8,UTF8ToString",
         "-sFILESYSTEM=0",
         "-sENVIRONMENT=web,worker,node",

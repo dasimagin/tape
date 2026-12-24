@@ -186,14 +186,12 @@ typedef struct tape_writer tape_writer;
     tape_writer* const writer,
     const tape_message* const message);
 
-[[nodiscard]] tape_status tape_writer_flush(tape_writer* const writer);
-
 [[nodiscard]] tape_status tape_writer_close(tape_writer* const writer);
 ```
 
 `tape_writer_open()` copies the required sink and the optional settings.
 Keep the output contexts alive until `tape_writer_close()` returns.
-`tape_writer_close()` consumes the writer even if the final flush fails.
+`tape_writer_close()` consumes the writer even if writing the last chunk fails.
 
 ### Limits
 
@@ -252,8 +250,8 @@ Each output starts empty. The writer passes its `context` to `write`, which
 returns the number of bytes written. The writer retries short writes.
 Zero or a negative value signals failure.
 
-The caller owns the outputs, including flushing them, and closes them after
-`tape_writer_close()` returns.
+The caller owns the outputs and closes them after `tape_writer_close()`
+returns.
 
 ## Reader
 

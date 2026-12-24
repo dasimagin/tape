@@ -51,8 +51,6 @@ public:
       const Timestamp publish_ts,
       const Timestamp source_ts);
 
-  [[nodiscard]] Result<void> flush();
-
   [[nodiscard]] Result<void> close();
 
 private:

@@ -52,6 +52,6 @@ input. Messages are delivered in batches of up to 128 within a chunk.
 Overlapping iterators use separate WASM instances and each loads metadata.
 Read uses inclusive bounds and preserves write order.
 
-Writer buffers output in memory. Flush commits pending chunks. Close returns
+Writer buffers output in memory. Close returns
 the complete recording as three Blobs. Keep the input files unchanged while
 reading.

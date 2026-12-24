@@ -27,13 +27,6 @@ public:
     return {};
   }
 
-  Result<void> flush() override {
-    if (!file.is_open() || !file.flush()) {
-      return std::unexpected(Status::IoError);
-    }
-    return {};
-  }
-
   Result<void> close() override {
     if (!file.is_open()) {
       return {};

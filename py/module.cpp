@@ -141,15 +141,6 @@ struct Writer {
     check(tape_writer_write(writer, &message));
   }
 
-  void flush() const {
-    check(tape_writer_flush(writer));
-    for (FILE* const file : {data.get(), meta.get(), index.get()}) {
-      if (std::fflush(file)) {
-        check(TAPE_IO_ERROR);
-      }
-    }
-  }
-
   void close() {
     if (!writer) {
       return;
@@ -254,7 +245,6 @@ NB_MODULE(_native, m) {
       .def(nb::init<nb::bytes, nb::bytes, nb::bytes, size_t, size_t>())
       .def("add", &Writer::add)
       .def("write", &Writer::write)
-      .def("flush", &Writer::flush)
       .def("close", &Writer::close);
   nb::class_<Query>(m, "Query").def("__next__", &Query::next);
   nb::class_<Reader>(m, "Reader")

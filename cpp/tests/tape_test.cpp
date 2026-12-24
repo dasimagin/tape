@@ -17,8 +17,6 @@ public:
 
   tape::Result<void> write(const tape::Bytes) override { return {}; }
 
-  tape::Result<void> flush() override { return {}; }
-
   tape::Result<void> close() override {
     closed += id;
     if (fail) {
@@ -39,7 +37,6 @@ TEST(Writer, CloseOrder) {
     };
     auto writer = tape::Writer::open(std::move(sink));
     ASSERT_TRUE(writer);
-    ASSERT_TRUE(writer->flush());
     ASSERT_TRUE(closed.empty());
     const auto result = writer->close();
     if (fail) {
@@ -71,11 +68,10 @@ TEST(Tape, RoundTrip) {
   ASSERT_TRUE(b);
   const uint8_t bytes[] = {42, 0, 12};
   ASSERT_TRUE(w->write(*a, bytes, 100, 90));
-  ASSERT_TRUE(w->flush());
   ASSERT_TRUE(w->write(*b, {}, 80));
   ASSERT_TRUE(w->close());
   ASSERT_TRUE(w->close());
-  ASSERT_EQ(w->flush(), std::unexpected(tape::Status::Invalid));
+  ASSERT_EQ(w->write(*b, {}, 80), std::unexpected(tape::Status::Invalid));
 
   const auto r = tape::Reader::open(path);
   ASSERT_TRUE(r);

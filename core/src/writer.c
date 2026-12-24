@@ -303,18 +303,11 @@ tape_status tape_writer_write(tape_writer* const w, const tape_message* const me
   return TAPE_OK;
 }
 
-tape_status tape_writer_flush(tape_writer* const w) {
-  if (!w) {
-    return TAPE_INVALID;
-  }
-  return drain(w);
-}
-
 tape_status tape_writer_close(tape_writer* const w) {
   if (!w) {
     return TAPE_INVALID;
   }
-  const tape_status status = tape_writer_flush(w);
+  const tape_status status = drain(w);
   destroy(w);
   return status;
 }

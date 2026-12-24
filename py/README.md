@@ -37,11 +37,10 @@ directory for reading. The public API uses messages and topics.
   compression setting. Encoding defaults to `raw` and compression to NONE.
 - Consecutive messages for one topic form a chunk. A topic change, the
   raw byte limit (including 24 bytes per message), the message count
-  limit, flush or close ends a chunk. A larger message occupies its own
+  limit or close ends a chunk. A larger message occupies its own
   chunk. Set chunk_messages to zero to disable the count limit.
 - Each committed chunk adds one index entry.
 - The writer appends the index entry after the corresponding chunk.
-  Flush makes writes visible but does not guarantee power-loss durability.
 - Timestamps are unsigned 64-bit integers. A missing source timestamp
   defaults to the publication timestamp. Duplicates and decreasing times
   are allowed. Reads preserve write order and include both endpoints.

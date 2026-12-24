@@ -109,30 +109,14 @@ export class Writer {
             timestamp(publishTs), timestamp(sourceTs))));
     }
 
-    flush() {
-        if (!this.#handle) throw new Error("Writer closed");
-        check(this.#m._tape_writer_flush(this.#handle));
-    }
-
-    snapshot(): Recording {
-        // Reuse immutable Blob prefixes across snapshots of a growing tape.
-        const [meta, index, data] = this.#parts.map(parts => {
-            if (parts.length === 1 && parts[0] instanceof Blob) return parts[0];
-            const file = new Blob(parts);
-            parts.length = 0;
-            parts.push(file);
-            return file;
-        });
-        return { meta, index, data };
-    }
-
     close(): Recording {
         if (this.#handle) {
             const status = this.#m._tape_writer_close(this.#handle);
             this.#handle = 0;
             check(status);
         }
-        return this.snapshot();
+        const [meta, index, data] = this.#parts.map(parts => new Blob(parts));
+        return { meta, index, data };
     }
 }
 

@@ -128,18 +128,6 @@ Result<void> Writer::write(
   return detail::check(tape_writer_write(impl_->writer, &message));
 }
 
-Result<void> Writer::flush() {
-  auto result = detail::check(tape_writer_flush(impl_->writer));
-  const auto& sink = impl_->sink;
-  for (auto* const output : {sink.data.get(), sink.meta.get(), sink.index.get()}) {
-    if (!result) {
-      break;
-    }
-    result = output->flush();
-  }
-  return result;
-}
-
 Result<void> Writer::close() { return impl_->close(); }
 
 } // namespace tape
