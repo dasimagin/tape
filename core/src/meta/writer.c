@@ -34,6 +34,12 @@ static tape_status write_type(const tape_output output, const tape_type_descript
   return written ? TAPE_OK : TAPE_IO_ERROR;
 }
 
+static void free_type(const tape_type_descriptor* const type) {
+  free((void*)type->name.data);
+  free((void*)type->encoding.data);
+  free((void*)type->schema.data);
+}
+
 tape_status tape_meta_writer_add_type(
     tape_meta_writer* const writer,
     const tape_string_view name,
@@ -65,27 +71,19 @@ tape_status tape_meta_writer_add_type(
   }
   meta->types = types;
 
-  // One allocation holds the name, the encoding and the schema.
-  char* const copy = malloc(name.size + encoding.size + schema.size);
-  if (!copy) {
-    return TAPE_NO_MEMORY;
-  }
-  char* const encoding_copy = copy + name.size;
-  char* const schema_copy = encoding_copy + encoding.size;
-  memcpy(copy, name.data, name.size);
-  memcpy(encoding_copy, encoding.data, encoding.size);
-  if (schema.size) {
-    memcpy(schema_copy, schema.data, schema.size);
-  }
   const tape_type_descriptor type = {
       .id = (tape_type_id)meta->type_count,
-      .name = {copy, name.size},
-      .encoding = {encoding_copy, encoding.size},
-      .schema = {schema.size ? (const uint8_t*)schema_copy : nullptr, schema.size},
+      .name = copy_string(name),
+      .encoding = copy_string(encoding),
+      .schema = copy_bytes(schema),
   };
+  if (!type.name.data || !type.encoding.data || (schema.size && !type.schema.data)) {
+    free_type(&type);
+    return TAPE_NO_MEMORY;
+  }
   const tape_status status = write_type(writer->output, &type);
   if (status != TAPE_OK) {
-    free(copy);
+    free_type(&type);
     return status;
   }
   types[meta->type_count++] = type;
@@ -134,20 +132,18 @@ tape_status tape_meta_writer_add_topic(
   }
   meta->topics = topics;
 
-  char* const copy = malloc(name.size);
-  if (!copy) {
-    return TAPE_NO_MEMORY;
-  }
-  memcpy(copy, name.data, name.size);
   const tape_topic_descriptor topic = {
       .id = (tape_topic_id)meta->topic_count,
-      .name = {copy, name.size},
+      .name = copy_string(name),
       .type_id = type_id,
       .compression = compression,
   };
+  if (!topic.name.data) {
+    return TAPE_NO_MEMORY;
+  }
   const tape_status status = write_topic(writer->output, &topic);
   if (status != TAPE_OK) {
-    free(copy);
+    free((void*)topic.name.data);
     return status;
   }
   topics[meta->topic_count++] = topic;
@@ -158,7 +154,7 @@ tape_status tape_meta_writer_add_topic(
 void tape_meta_writer_close(tape_meta_writer* const writer) {
   tape_meta* const meta = &writer->meta;
   for (size_t i = 0; i < meta->type_count; ++i) {
-    free((void*)meta->types[i].name.data);
+    free_type(&meta->types[i]);
   }
   for (size_t i = 0; i < meta->topic_count; ++i) {
     free((void*)meta->topics[i].name.data);
