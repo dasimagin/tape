@@ -126,10 +126,10 @@ TEST(Tape, WriterOptions) {
   ASSERT_EQ(tape_writer_open(uuid, nullptr, nullptr, &w), TAPE_INVALID);
   ASSERT_EQ(w, nullptr);
 
-  tape_writer_options options = {.chunk = {1024, 1, 0}};
+  tape_writer_options options = {1024, 1, 0};
   ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
   outputs = {};
-  options.chunk.count = 0;
+  options.chunk_messages = 0;
   tape_type_id type;
   ASSERT_NO_FATAL_FAILURE(addTestType(w, &type));
   tape_topic_id topic;
@@ -193,7 +193,7 @@ TEST(Tape, Recording) {
   uint8_t m[1024], i[512], d[2048];
   Stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
   tape_writer* w;
-  const tape_writer_options options = {.chunk = {1024, 2, 0}};
+  const tape_writer_options options = {1024, 2, 0};
   const tape_sink outputs = sink(&meta, &index, &data);
   ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
   tape_topic_id a, b;
@@ -250,14 +250,14 @@ TEST(Tape, Recording) {
   ASSERT_EQ(openReader(view(meta), view(index), view(data), &r), TAPE_CORRUPTED);
 }
 
-TEST(Tape, BlockLimits) {
+TEST(Tape, ChunkDuration) {
   uint8_t m[1024], i[512], d[1024];
   Stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
   tape_writer* w;
   const tape_sink outputs = sink(&meta, &index, &data);
   const tape_writer_options invalid = {};
   ASSERT_EQ(tape_writer_open(uuid, &outputs, &invalid, &w), TAPE_INVALID);
-  const tape_writer_options options = {.chunk = {1024, 0, 5}};
+  const tape_writer_options options = {1024, 0, 5};
   ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
   tape_type_id type;
   ASSERT_NO_FATAL_FAILURE(addTestType(w, &type));
@@ -278,7 +278,7 @@ TEST(Tape, BlockLimits) {
 TEST(Tape, ChunkBytes) {
   uint8_t m[512], i[256], d[512];
   Stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
-  const tape_writer_options options = {.chunk = {48, 0, 0}};
+  const tape_writer_options options = {48, 0, 0};
   tape_writer* w;
   const tape_sink outputs = sink(&meta, &index, &data);
   ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
@@ -303,7 +303,7 @@ TEST(Tape, Interrupted) {
   Stream meta = {m, sizeof m, 0}, index = {i, sizeof i, 0}, data = {d, sizeof d, 0};
   tape_writer* w;
   const tape_sink outputs = sink(&meta, &index, &data);
-  const tape_writer_options options = {.chunk = {1024, 0, 0}};
+  const tape_writer_options options = {1024, 0, 0};
   ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
   tape_type_id type;
   ASSERT_NO_FATAL_FAILURE(addTestType(w, &type));
@@ -419,7 +419,7 @@ TEST(Tape, SparseSource) {
   uint8_t m[256], i[128], d[128];
   Stream meta = {m, sizeof m}, index = {i, sizeof i}, data = {d, sizeof d};
   const tape_sink outputs = sink(&meta, &index, &data);
-  const tape_writer_options options = {.chunk = {1024, 0, 0}};
+  const tape_writer_options options = {1024, 0, 0};
   tape_writer* w;
   ASSERT_EQ(tape_writer_open(uuid, &outputs, &options, &w), TAPE_OK);
   tape_type_id type;

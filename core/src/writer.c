@@ -46,7 +46,7 @@ tape_status tape_writer_open(
   }
   *out = nullptr;
   if (!tape_uuid_is_valid(uuid) || !sink || !sink->meta.write || !sink->index.write ||
-      !sink->data.write || (options && !options->chunk.bytes)) {
+      !sink->data.write || (options && !options->chunk_bytes)) {
     return TAPE_INVALID;
   }
   tape_writer* const w = calloc(1, sizeof *w);
@@ -54,7 +54,7 @@ tape_status tape_writer_open(
     return TAPE_NO_MEMORY;
   }
   w->meta.uuid = uuid;
-  const tape_writer_options defaults = {.chunk = {.bytes = 1 << 20}};
+  const tape_writer_options defaults = {.chunk_bytes = 1 << 20};
   w->options = options ? *options : defaults;
   w->sink = *sink;
   const tape_index empty = {.uuid = uuid};
@@ -247,15 +247,15 @@ tape_status tape_writer_write(tape_writer* const w, const tape_message* const me
     return TAPE_INVALID;
   }
   const size_t size = TAPE_MESSAGE_HEADER_SIZE + message->payload.size;
-  const tape_block_limits* const limits = &w->options.chunk;
+  const tape_writer_options* const options = &w->options;
   const size_t pending = w->used + w->count * TAPE_MESSAGE_HEADER_SIZE;
   tape_time_range publish = {message->publish_ts, message->publish_ts};
   if (w->count) {
-    if (limits->duration_ns) {
+    if (options->chunk_duration_ns) {
       extend(&publish, w->publish);
     }
-    if (message->topic_id != w->topic || size > limits->bytes - pending ||
-        (limits->duration_ns && publish.max - publish.min > limits->duration_ns)) {
+    if (message->topic_id != w->topic || size > options->chunk_bytes - pending ||
+        (options->chunk_duration_ns && publish.max - publish.min > options->chunk_duration_ns)) {
       if (drain(w) != TAPE_OK) {
         return w->status;
       }
@@ -263,7 +263,7 @@ tape_status tape_writer_write(tape_writer* const w, const tape_message* const me
     }
   }
   w->topic = message->topic_id;
-  if (size >= limits->bytes) {
+  if (size >= options->chunk_bytes) {
     return commit(w, message, 1);
   }
   if (w->count == w->capacity) {
@@ -280,7 +280,7 @@ tape_status tape_writer_write(tape_writer* const w, const tape_message* const me
   }
   const size_t need = w->used + message->payload.size;
   if (need > w->allocated) {
-    const size_t capacity = need > limits->bytes / 2 ? limits->bytes : 2 * need;
+    const size_t capacity = need > options->chunk_bytes / 2 ? options->chunk_bytes : 2 * need;
     void* const next = realloc(w->payload, capacity);
     if (!next) {
       return TAPE_NO_MEMORY;
@@ -295,9 +295,9 @@ tape_status tape_writer_write(tape_writer* const w, const tape_message* const me
   w->messages[w->count] = *message;
   w->messages[w->count++].payload.data = nullptr;
   w->publish = publish;
-  if (w->count == limits->count ||
-      (limits->duration_ns && publish.max - publish.min == limits->duration_ns) ||
-      w->used + w->count * TAPE_MESSAGE_HEADER_SIZE == limits->bytes) {
+  if (w->count == options->chunk_messages ||
+      (options->chunk_duration_ns && publish.max - publish.min == options->chunk_duration_ns) ||
+      w->used + w->count * TAPE_MESSAGE_HEADER_SIZE == options->chunk_bytes) {
     return drain(w);
   }
   return TAPE_OK;

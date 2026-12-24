@@ -10,16 +10,12 @@ extern "C" {
 
 typedef struct tape_writer tape_writer;
 
-// Zero disables a limit.
+// Zero disables a limit, but chunk_bytes must be positive.
 // A single message may exceed a limit.
 typedef struct {
-  size_t bytes;
-  size_t count;
-  uint64_t duration_ns; // publish timeline
-} tape_block_limits;
-
-typedef struct {
-  tape_block_limits chunk; // bytes must be positive
+  size_t chunk_bytes;
+  size_t chunk_messages;
+  uint64_t chunk_duration_ns; // publish timeline
 } tape_writer_options;
 
 // The writer copies the sink and options. Keep the output contexts alive until close.

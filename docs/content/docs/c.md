@@ -202,23 +202,19 @@ Pass `nullptr` for `options` to use the default of 1 MiB per chunk.
 
 ```c
 typedef struct {
-  size_t bytes;
-  size_t count;
-  uint64_t duration_ns; // publish timeline
-} tape_block_limits;
-
-typedef struct {
-  tape_block_limits chunk; // bytes must be positive
+  size_t chunk_bytes;
+  size_t chunk_messages;
+  uint64_t chunk_duration_ns; // publish timeline
 } tape_writer_options;
 ```
 
-- **`bytes`** limits the total size of uncompressed messages, including
+- **`chunk_bytes`** limits the total size of uncompressed messages, including
   their headers.
-- **`count`** limits the number of messages per chunk.
-- **`duration_ns`** limits the span between the earliest and latest
+- **`chunk_messages`** limits the number of messages per chunk.
+- **`chunk_duration_ns`** limits the span between the earliest and latest
   `publish_ts` values in nanoseconds.
 
-`chunk.bytes` must be positive. Zero disables any other limit.
+`chunk_bytes` must be positive. Zero disables any other limit.
 A topic change ends the current chunk. A single oversized message stays
 intact in its own chunk.
 

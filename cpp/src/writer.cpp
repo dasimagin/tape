@@ -49,7 +49,7 @@ Writer& Writer::operator=(Writer&&) noexcept = default;
 Writer::~Writer() = default;
 
 Result<Writer> Writer::open(const std::filesystem::path& path, const WriterOptions& options) {
-  if (!options.chunk.bytes) {
+  if (!options.chunk_bytes) {
     return std::unexpected(Status::Invalid);
   }
   auto sink = detail::makeFileSink(path);
@@ -60,7 +60,7 @@ Result<Writer> Writer::open(const std::filesystem::path& path, const WriterOptio
 }
 
 Result<Writer> Writer::open(Sink sink, const WriterOptions& options) {
-  if (!sink.meta || !sink.index || !sink.data || !options.chunk.bytes) {
+  if (!sink.meta || !sink.index || !sink.data || !options.chunk_bytes) {
     return std::unexpected(Status::Invalid);
   }
   Uuid uuid;

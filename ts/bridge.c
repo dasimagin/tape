@@ -28,7 +28,8 @@ API tape_writer* create(const size_t bytes, const size_t messages) {
       .data = {(void*)2, append},
   };
   const tape_writer_options opts = {
-      .chunk = {.bytes = bytes, .count = messages},
+      .chunk_bytes = bytes,
+      .chunk_messages = messages,
   };
   return tape_writer_open(id, &sink, &opts, &w) == TAPE_OK ? w : nullptr;
 }

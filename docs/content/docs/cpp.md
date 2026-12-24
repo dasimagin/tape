@@ -96,13 +96,13 @@ Set chunk limits in `tape::WriterOptions`.
 The strictest enabled limit wins. The writer ends the chunk as soon as
 it reaches any limit, or before the next message would exceed one.
 
-- **`bytes`** limits the size of uncompressed messages including their headers
-  in a chunk.
-- **`count`** limits the number of messages per chunk.
-- **`duration_ns`** limits the span between the earliest and latest
+- **`chunk_bytes`** limits the size of uncompressed messages including
+  their headers in a chunk.
+- **`chunk_messages`** limits the number of messages per chunk.
+- **`chunk_duration_ns`** limits the span between the earliest and latest
   `publish_ts` values in a chunk, in nanoseconds.
 
-`chunk.bytes` must be positive. Zero disables any other limit.
+`chunk_bytes` must be positive. Zero disables any other limit.
 A single oversized message stays intact in its own chunk.
 
 ### Example

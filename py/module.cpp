@@ -95,7 +95,7 @@ struct Writer {
     tape_uuid id;
     check(tape_uuid_generate(&id));
     const tape_sink sink{fileStream(meta.get()), fileStream(index.get()), fileStream(data.get())};
-    const tape_writer_options options{{bytes, messages, 0}};
+    const tape_writer_options options{bytes, messages, 0};
     check(tape_writer_open(id, &sink, &options, &writer));
   }
 
