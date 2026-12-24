@@ -29,14 +29,10 @@ static inline void store_u64(uint8_t* const p, const uint64_t value) {
   store_u32(p + 4, (uint32_t)(value >> 32));
 }
 
-static inline bool send_all(
-    const tape_write_fn write,
-    void* const context,
-    const void* const data,
-    size_t size) {
+static inline bool loop_write(const tape_output output, const void* const data, size_t size) {
   const uint8_t* p = data;
   while (size) {
-    const tape_ssize n = write(context, p, size);
+    const tape_ssize n = output.write(output.context, p, size);
     if (n <= 0 || (uint64_t)n > size) {
       return false;
     }

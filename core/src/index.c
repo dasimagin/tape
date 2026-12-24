@@ -93,7 +93,8 @@ tape_status tape_index_append_entry(
   }
   uint8_t record[TAPE_INDEX_ENTRY_SIZE];
   encode_entry(entry, record);
-  return send_all(write, context, record, sizeof record) ? TAPE_OK : TAPE_IO_ERROR;
+  const tape_output output = {.context = context, .write = write};
+  return loop_write(output, record, sizeof record) ? TAPE_OK : TAPE_IO_ERROR;
 }
 
 tape_status tape_index_write_stream(
@@ -107,7 +108,8 @@ tape_status tape_index_write_stream(
   if (status != TAPE_OK) {
     return status;
   }
-  status = write_header(INDEX_MAGIC, index->uuid, write, context);
+  const tape_output output = {.context = context, .write = write};
+  status = write_header(INDEX_MAGIC, index->uuid, output);
   if (status != TAPE_OK) {
     return status;
   }

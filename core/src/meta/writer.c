@@ -6,16 +6,12 @@
 #include <stdlib.h>
 #include <string.h>
 
-static bool write_bytes(const tape_output output, const void* const data, const size_t size) {
-  return send_all(output.write, output.context, data, size);
-}
-
 tape_status tape_meta_writer_open(
     const tape_uuid uuid,
     const tape_output output,
     tape_meta_writer* const out) {
   *out = (tape_meta_writer){.meta = {.uuid = uuid}, .output = output};
-  return write_header(META_MAGIC, uuid, output.write, output.context);
+  return write_header(META_MAGIC, uuid, output);
 }
 
 static tape_status write_type(
@@ -29,12 +25,12 @@ static tape_status write_type(
   };
   const uint32_t name_size = (uint32_t)type->name.size;
   const uint32_t schema_size = (uint32_t)type->schema.size;
-  const bool written = write_bytes(output, &record, sizeof(record)) &&
-                       write_bytes(output, type->encoding.data, type->encoding.size) &&
-                       write_bytes(output, &name_size, sizeof(name_size)) &&
-                       write_bytes(output, type->name.data, type->name.size) &&
-                       write_bytes(output, &schema_size, sizeof(schema_size)) &&
-                       write_bytes(output, type->schema.data, type->schema.size);
+  const bool written = loop_write(output, &record, sizeof(record)) &&
+                       loop_write(output, type->encoding.data, type->encoding.size) &&
+                       loop_write(output, &name_size, sizeof(name_size)) &&
+                       loop_write(output, type->name.data, type->name.size) &&
+                       loop_write(output, &schema_size, sizeof(schema_size)) &&
+                       loop_write(output, type->schema.data, type->schema.size);
   return written ? TAPE_OK : TAPE_IO_ERROR;
 }
 
@@ -117,8 +113,8 @@ static tape_status write_topic(const tape_output output, const tape_topic_descri
       .compression = topic->compression,
       .name_size = (uint32_t)topic->name.size,
   };
-  const bool written = write_bytes(output, &record, sizeof(record)) &&
-                       write_bytes(output, topic->name.data, topic->name.size);
+  const bool written = loop_write(output, &record, sizeof(record)) &&
+                       loop_write(output, topic->name.data, topic->name.size);
   return written ? TAPE_OK : TAPE_IO_ERROR;
 }
 

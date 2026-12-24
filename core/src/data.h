@@ -35,8 +35,7 @@ static inline bool reserve_bytes(tape_workspace* const workspace, const size_t s
 // unchanged until close. Do not copy open cursors.
 typedef struct {
   const tape_meta* meta;
-  tape_write_fn write;
-  void* context;
+  tape_output output;
   uint64_t offset;
   tape_workspace raw;
   tape_workspace stored;

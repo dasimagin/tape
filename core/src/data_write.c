@@ -8,14 +8,14 @@ tape_status tape_data_write_stream(
   if (!writer || !write || !data_valid_meta(meta)) {
     return TAPE_INVALID;
   }
-  const tape_status status = write_header(DATA_MAGIC, meta->uuid, write, context);
+  const tape_output output = {.context = context, .write = write};
+  const tape_status status = write_header(DATA_MAGIC, meta->uuid, output);
   if (status != TAPE_OK) {
     return status;
   }
   *writer = (tape_data_writer){
       .meta = meta,
-      .write = write,
-      .context = context,
+      .output = output,
       .offset = sizeof(file_header),
   };
   return TAPE_OK;
@@ -98,14 +98,14 @@ static bool send_body(
     const uint8_t* const compressed,
     const size_t stored) {
   if (compressed) {
-    return send_all(w->write, w->context, compressed, stored);
+    return loop_write(w->output, compressed, stored);
   }
   for (size_t i = 0; i < count; ++i) {
     uint8_t header[TAPE_MESSAGE_HEADER_SIZE];
     message_header(header, &messages[i]);
     const tape_bytes_view bytes = messages[i].payload;
-    if (!send_all(w->write, w->context, header, sizeof header) ||
-        !send_all(w->write, w->context, bytes.data, bytes.size)) {
+    if (!loop_write(w->output, header, sizeof header) ||
+        !loop_write(w->output, bytes.data, bytes.size)) {
       return false;
     }
   }
@@ -172,7 +172,7 @@ tape_status tape_data_append_chunk(
   store_u64(header + 4, count);
   store_u64(header + 12, stored);
   store_u64(header + 20, raw);
-  if (!send_all(w->write, w->context, header, sizeof header) ||
+  if (!loop_write(w->output, header, sizeof header) ||
       !send_body(w, messages, count, compressed, stored)) {
     w->status = TAPE_IO_ERROR;
     return w->status;

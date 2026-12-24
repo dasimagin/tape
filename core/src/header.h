@@ -25,14 +25,13 @@ static_assert(sizeof(file_header) == 32);
 static inline tape_status write_header(
     const uint8_t* const magic,
     const tape_uuid uuid,
-    const tape_write_fn write,
-    void* const context) {
+    const tape_output output) {
   file_header header = {
       .version = FORMAT_VERSION,
       .uuid = uuid,
   };
   memcpy(header.magic, magic, sizeof(header.magic));
-  return send_all(write, context, &header, sizeof(header)) ? TAPE_OK : TAPE_IO_ERROR;
+  return loop_write(output, &header, sizeof(header)) ? TAPE_OK : TAPE_IO_ERROR;
 }
 
 static inline tape_status read_header(
