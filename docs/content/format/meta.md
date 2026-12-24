@@ -23,6 +23,7 @@ Names use `utf8` without a trailing `null` byte.
 | `2` | [Topic descriptor](#topic-descriptor) |
 
 Readers skip records of unknown kinds.
+Readers reject files with type or topic IDs out of order.
 
 ## Type descriptor
 
