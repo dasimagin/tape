@@ -141,8 +141,10 @@ static tape_status read_chunk(
     return TAPE_CORRUPTED;
   }
   const uint64_t length = sizeof header + stored;
-  if (expected && (expected->topic_id != id || expected->length != length ||
-                   expected->message_count != count)) {
+  if (expected
+      && (expected->topic_id != id
+          || expected->length != length
+          || expected->message_count != count)) {
     return TAPE_CORRUPTED;
   }
   if (topic->compression == TAPE_COMPRESSION_NONE && stored != raw) {
@@ -151,8 +153,8 @@ static tape_status read_chunk(
   if (stored > r->max_body_size || raw > r->max_body_size) {
     return TAPE_TOO_LARGE;
   }
-  if (topic->compression == TAPE_COMPRESSION_LZ4 &&
-      (stored > INT_MAX || raw > LZ4_MAX_INPUT_SIZE)) {
+  if (topic->compression == TAPE_COMPRESSION_LZ4
+      && (stored > INT_MAX || raw > LZ4_MAX_INPUT_SIZE)) {
     return TAPE_CORRUPTED;
   }
 
@@ -186,8 +188,8 @@ static tape_status read_chunk(
   if (cursor.size) {
     return TAPE_CORRUPTED;
   }
-  if (expected &&
-      (!covers(expected->publish, entry.publish) || !covers(expected->source, entry.source))) {
+  if (expected
+      && (!covers(expected->publish, entry.publish) || !covers(expected->source, entry.source))) {
     return TAPE_CORRUPTED;
   }
   *out = (tape_chunk){entry, body};

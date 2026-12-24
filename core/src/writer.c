@@ -36,8 +36,12 @@ tape_status tape_writer_open(
     return TAPE_INVALID;
   }
   *out = nullptr;
-  if (!tape_uuid_is_valid(uuid) || !sink || !sink->meta.write || !sink->index.write ||
-      !sink->data.write || (options && !options->chunk_bytes)) {
+  if (!tape_uuid_is_valid(uuid)
+      || !sink
+      || !sink->meta.write
+      || !sink->index.write
+      || !sink->data.write
+      || (options && !options->chunk_bytes)) {
     return TAPE_INVALID;
   }
   tape_writer* const w = calloc(1, sizeof *w);
@@ -146,8 +150,10 @@ static tape_status drain(tape_writer* const w) {
 }
 
 tape_status tape_writer_write(tape_writer* const w, const tape_message* const message) {
-  if (!w || !message || message->topic_id >= w->meta_writer.meta.topic_count ||
-      (message->payload.size && !message->payload.data)) {
+  if (!w
+      || !message
+      || message->topic_id >= w->meta_writer.meta.topic_count
+      || (message->payload.size && !message->payload.data)) {
     return TAPE_INVALID;
   }
   if (w->status != TAPE_OK) {
@@ -164,8 +170,9 @@ tape_status tape_writer_write(tape_writer* const w, const tape_message* const me
     if (options->chunk_duration_ns) {
       extend(&publish, w->publish);
     }
-    if (message->topic_id != w->topic || size > options->chunk_bytes - pending ||
-        (options->chunk_duration_ns && publish.max - publish.min > options->chunk_duration_ns)) {
+    if (message->topic_id != w->topic
+        || size > options->chunk_bytes - pending
+        || (options->chunk_duration_ns && publish.max - publish.min > options->chunk_duration_ns)) {
       if (drain(w) != TAPE_OK) {
         return w->status;
       }
@@ -205,9 +212,9 @@ tape_status tape_writer_write(tape_writer* const w, const tape_message* const me
   w->messages[w->count] = *message;
   w->messages[w->count++].payload.data = nullptr;
   w->publish = publish;
-  if (w->count == options->chunk_messages ||
-      (options->chunk_duration_ns && publish.max - publish.min == options->chunk_duration_ns) ||
-      w->used + w->count * TAPE_MESSAGE_HEADER_SIZE == options->chunk_bytes) {
+  if (w->count == options->chunk_messages
+      || (options->chunk_duration_ns && publish.max - publish.min == options->chunk_duration_ns)
+      || w->used + w->count * TAPE_MESSAGE_HEADER_SIZE == options->chunk_bytes) {
     return drain(w);
   }
   return TAPE_OK;

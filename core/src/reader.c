@@ -115,10 +115,12 @@ tape_status tape_reader_query(
   }
   *out = nullptr;
   // include_previous is not implemented yet.
-  if (!r || !options || (!options->topics && options->topic_count) ||
-      options->time.min > options->time.max ||
-      (options->timeline != TAPE_PUBLISH_TIME && options->timeline != TAPE_SOURCE_TIME) ||
-      options->include_previous) {
+  if (!r
+      || !options
+      || (!options->topics && options->topic_count)
+      || options->time.min > options->time.max
+      || (options->timeline != TAPE_PUBLISH_TIME && options->timeline != TAPE_SOURCE_TIME)
+      || options->include_previous) {
     return TAPE_INVALID;
   }
   const tape_topic_id* const topics = options->topics;
@@ -215,8 +217,9 @@ static tape_status read_chunk(tape_query* const q) {
   const tape_input* const input = &q->reader->source.data;
   const uint64_t offset = q->entry.offset;
   const uint64_t length = q->entry.length;
-  if (length > SIZE_MAX || (length > TAPE_CHUNK_HEADER_SIZE &&
-                            length - TAPE_CHUNK_HEADER_SIZE > q->data.max_body_size)) {
+  if (length > SIZE_MAX
+      || (length > TAPE_CHUNK_HEADER_SIZE
+          && length - TAPE_CHUNK_HEADER_SIZE > q->data.max_body_size)) {
     return TAPE_TOO_LARGE;
   }
   if (offset > input->size || length > input->size - offset) {

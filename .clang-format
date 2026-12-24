@@ -11,6 +11,13 @@ PackParameters:
   BinPack: OnePerLine
 AllowAllArgumentsOnNextLine: false
 AllowAllParametersOfDeclarationOnNextLine: false
+BreakBeforeBinaryOperators: NonAssignment
+AlignOperands: DontAlign
+BreakBinaryOperations:
+  Default: Never
+  PerOperator:
+    - Operators: ["&&", "||"]
+      Style: OnePerLine
 InsertBraces: true
 AllowShortIfStatementsOnASingleLine: Never
 AllowShortLoopsOnASingleLine: false

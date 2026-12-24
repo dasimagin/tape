@@ -40,14 +40,18 @@ static tape_status read_type(tape_bytes_view cursor, tape_meta* const meta) {
   tape_bytes_view encoding;
   tape_bytes_view name;
   tape_bytes_view schema;
-  const bool complete = take_copy(&cursor, &record, sizeof(record)) &&
-                        take_view(&cursor, &encoding, record.encoding_size) &&
-                        take_copy(&cursor, &name_size, sizeof(name_size)) &&
-                        take_view(&cursor, &name, name_size) &&
-                        take_copy(&cursor, &schema_size, sizeof(schema_size)) &&
-                        take_view(&cursor, &schema, schema_size) && !cursor.size;
-  if (!complete || record.id != meta->type_count || !encoding.size || !name.size ||
-      memchr(encoding.data, 0, encoding.size)) {
+  const bool complete = take_copy(&cursor, &record, sizeof(record))
+      && take_view(&cursor, &encoding, record.encoding_size)
+      && take_copy(&cursor, &name_size, sizeof(name_size))
+      && take_view(&cursor, &name, name_size)
+      && take_copy(&cursor, &schema_size, sizeof(schema_size))
+      && take_view(&cursor, &schema, schema_size)
+      && !cursor.size;
+  if (!complete
+      || record.id != meta->type_count
+      || !encoding.size
+      || !name.size
+      || memchr(encoding.data, 0, encoding.size)) {
     return TAPE_CORRUPTED;
   }
 
@@ -69,10 +73,14 @@ static tape_status read_type(tape_bytes_view cursor, tape_meta* const meta) {
 static tape_status read_topic(tape_bytes_view cursor, tape_meta* const meta) {
   meta_topic_record record;
   tape_bytes_view name;
-  const bool complete = take_copy(&cursor, &record, sizeof(record)) &&
-                        take_view(&cursor, &name, record.name_size) && !cursor.size;
-  if (!complete || record.id != meta->topic_count || record.type_id >= meta->type_count ||
-      record.compression > TAPE_COMPRESSION_ZSTD || !name.size) {
+  const bool complete = take_copy(&cursor, &record, sizeof(record))
+      && take_view(&cursor, &name, record.name_size)
+      && !cursor.size;
+  if (!complete
+      || record.id != meta->topic_count
+      || record.type_id >= meta->type_count
+      || record.compression > TAPE_COMPRESSION_ZSTD
+      || !name.size) {
     return TAPE_CORRUPTED;
   }
 

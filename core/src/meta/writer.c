@@ -25,12 +25,12 @@ static tape_status write_type(
   };
   const uint32_t name_size = (uint32_t)type->name.size;
   const uint32_t schema_size = (uint32_t)type->schema.size;
-  const bool written = loop_write(output, &record, sizeof(record)) &&
-                       loop_write(output, type->encoding.data, type->encoding.size) &&
-                       loop_write(output, &name_size, sizeof(name_size)) &&
-                       loop_write(output, type->name.data, type->name.size) &&
-                       loop_write(output, &schema_size, sizeof(schema_size)) &&
-                       loop_write(output, type->schema.data, type->schema.size);
+  const bool written = loop_write(output, &record, sizeof(record))
+      && loop_write(output, type->encoding.data, type->encoding.size)
+      && loop_write(output, &name_size, sizeof(name_size))
+      && loop_write(output, type->name.data, type->name.size)
+      && loop_write(output, &schema_size, sizeof(schema_size))
+      && loop_write(output, type->schema.data, type->schema.size);
   return written ? TAPE_OK : TAPE_IO_ERROR;
 }
 
@@ -40,8 +40,10 @@ tape_status tape_meta_writer_add_type(
     const tape_string_view encoding,
     const tape_bytes_view schema,
     tape_type_id* const id) {
-  if (!valid_string(name) || !valid_string(encoding) || memchr(encoding.data, 0, encoding.size) ||
-      (schema.size && !schema.data)) {
+  if (!valid_string(name)
+      || !valid_string(encoding)
+      || memchr(encoding.data, 0, encoding.size)
+      || (schema.size && !schema.data)) {
     return TAPE_INVALID;
   }
   // Subtract one part at a time so that the sum cannot overflow.
@@ -59,8 +61,9 @@ tape_status tape_meta_writer_add_type(
   tape_meta* const meta = &writer->meta;
   for (size_t i = 0; i < meta->type_count; ++i) {
     const tape_type_descriptor* const type = &meta->types[i];
-    if (same_string(type->name, name) && same_string(type->encoding, encoding) &&
-        same_bytes(type->schema, schema)) {
+    if (same_string(type->name, name)
+        && same_string(type->encoding, encoding)
+        && same_bytes(type->schema, schema)) {
       *id = type->id;
       return TAPE_ALREADY_EXISTS;
     }
@@ -113,8 +116,8 @@ static tape_status write_topic(const tape_output output, const tape_topic_descri
       .compression = topic->compression,
       .name_size = (uint32_t)topic->name.size,
   };
-  const bool written = loop_write(output, &record, sizeof(record)) &&
-                       loop_write(output, topic->name.data, topic->name.size);
+  const bool written = loop_write(output, &record, sizeof(record))
+      && loop_write(output, topic->name.data, topic->name.size);
   return written ? TAPE_OK : TAPE_IO_ERROR;
 }
 
@@ -126,8 +129,10 @@ tape_status tape_meta_writer_add_topic(
     tape_topic_id* const id) {
   tape_meta* const meta = &writer->meta;
   constexpr size_t FIXED_SIZE = sizeof(meta_topic_record) - sizeof(meta_record_header);
-  if (!valid_string(name) || name.size > UINT32_MAX - FIXED_SIZE || type_id >= meta->type_count ||
-      compression > TAPE_COMPRESSION_ZSTD) {
+  if (!valid_string(name)
+      || name.size > UINT32_MAX - FIXED_SIZE
+      || type_id >= meta->type_count
+      || compression > TAPE_COMPRESSION_ZSTD) {
     return TAPE_INVALID;
   }
   for (size_t i = 0; i < meta->topic_count; ++i) {

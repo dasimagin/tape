@@ -3,9 +3,12 @@
 #include "core/src/io_internal.h"
 
 static bool valid_entry(const tape_chunk_descriptor* const e) {
-  return e && e->offset >= sizeof(file_header) && e->length &&
-         e->length <= UINT64_MAX - e->offset && e->publish.min <= e->publish.max &&
-         e->source.min <= e->source.max;
+  return e
+      && e->offset >= sizeof(file_header)
+      && e->length
+      && e->length <= UINT64_MAX - e->offset
+      && e->publish.min <= e->publish.max
+      && e->source.min <= e->source.max;
 }
 
 tape_status tape_index_decode_entry(const tape_bytes_view bytes, tape_chunk_descriptor* const out) {
@@ -36,8 +39,10 @@ bool tape_index_matches(
     const tape_topic_id topic,
     const tape_timeline timeline,
     const tape_time_range time) {
-  if (!entry || entry->topic_id != topic || time.min > time.max ||
-      (timeline != TAPE_PUBLISH_TIME && timeline != TAPE_SOURCE_TIME)) {
+  if (!entry
+      || entry->topic_id != topic
+      || time.min > time.max
+      || (timeline != TAPE_PUBLISH_TIME && timeline != TAPE_SOURCE_TIME)) {
     return false;
   }
   const tape_time_range bounds = timeline == TAPE_PUBLISH_TIME ? entry->publish : entry->source;

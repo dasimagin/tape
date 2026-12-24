@@ -104,8 +104,8 @@ static bool send_body(
     uint8_t header[TAPE_MESSAGE_HEADER_SIZE];
     message_header(header, &messages[i]);
     const tape_bytes_view bytes = messages[i].payload;
-    if (!loop_write(w->output, header, sizeof header) ||
-        !loop_write(w->output, bytes.data, bytes.size)) {
+    if (!loop_write(w->output, header, sizeof header)
+        || !loop_write(w->output, bytes.data, bytes.size)) {
       return false;
     }
   }
@@ -172,8 +172,8 @@ tape_status tape_data_append_chunk(
   store_u64(header + 4, count);
   store_u64(header + 12, stored);
   store_u64(header + 20, raw);
-  if (!loop_write(w->output, header, sizeof header) ||
-      !send_body(w, messages, count, compressed, stored)) {
+  if (!loop_write(w->output, header, sizeof header)
+      || !send_body(w, messages, count, compressed, stored)) {
     w->status = TAPE_IO_ERROR;
     return w->status;
   }
