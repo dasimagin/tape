@@ -15,21 +15,19 @@ tape_status tape_meta_writer_open(
 }
 
 static tape_status write_type(const tape_output output, const tape_type_descriptor* const type) {
-  const uint32_t name_size = (uint32_t)type->name.size;
-  const uint32_t schema_size = (uint32_t)type->schema.size;
   const size_t strings_size = type->encoding.size + type->name.size + type->schema.size;
-  const size_t payload_size = sizeof(meta_type_record) - sizeof(meta_record_header)
-      + sizeof(name_size) + sizeof(schema_size) + strings_size;
-  const meta_type_record record = {
+  const size_t payload_size =
+      sizeof(meta_type_record_header) - sizeof(meta_record_header) + strings_size;
+  const meta_type_record_header record = {
       .header = {.kind = META_TYPE, .size = (uint32_t)payload_size},
       .id = type->id,
       .encoding_size = (uint32_t)type->encoding.size,
+      .name_size = (uint32_t)type->name.size,
+      .schema_size = (uint32_t)type->schema.size,
   };
   const bool written = loop_write(output, &record, sizeof(record))
       && loop_write(output, type->encoding.data, type->encoding.size)
-      && loop_write(output, &name_size, sizeof(name_size))
       && loop_write(output, type->name.data, type->name.size)
-      && loop_write(output, &schema_size, sizeof(schema_size))
       && loop_write(output, type->schema.data, type->schema.size);
   return written ? TAPE_OK : TAPE_IO_ERROR;
 }
@@ -92,7 +90,7 @@ tape_status tape_meta_writer_add_type(
 }
 
 static tape_status write_topic(const tape_output output, const tape_topic_descriptor* const topic) {
-  const meta_topic_record record = {
+  const meta_topic_record_header record = {
       .header =
           {
               .kind = META_TOPIC,

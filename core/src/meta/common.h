@@ -30,14 +30,16 @@ typedef struct [[gnu::packed]] {
 
 static_assert(sizeof(meta_record_header) == 5);
 
-// Followed by the encoding, then the name and the schema with their u32 sizes.
+// Followed by the encoding, the name and the schema.
 typedef struct [[gnu::packed]] {
   meta_record_header header;
   uint32_t id;
   uint32_t encoding_size;
-} meta_type_record;
+  uint32_t name_size;
+  uint32_t schema_size;
+} meta_type_record_header;
 
-static_assert(sizeof(meta_type_record) == 13);
+static_assert(sizeof(meta_type_record_header) == 21);
 
 // Followed by the name.
 typedef struct [[gnu::packed]] {
@@ -46,6 +48,6 @@ typedef struct [[gnu::packed]] {
   uint32_t type_id;
   uint16_t compression;
   uint32_t name_size;
-} meta_topic_record;
+} meta_topic_record_header;
 
-static_assert(sizeof(meta_topic_record) == 19);
+static_assert(sizeof(meta_topic_record_header) == 19);

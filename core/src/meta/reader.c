@@ -34,18 +34,14 @@ static tape_string_view to_string(const tape_bytes_view bytes) {
 }
 
 static tape_status read_type(tape_bytes_view cursor, tape_meta* const meta) {
-  meta_type_record record;
-  uint32_t name_size;
-  uint32_t schema_size;
+  meta_type_record_header record;
   tape_bytes_view encoding;
   tape_bytes_view name;
   tape_bytes_view schema;
   const bool complete = take_copy(&cursor, &record, sizeof(record))
       && take_view(&cursor, &encoding, record.encoding_size)
-      && take_copy(&cursor, &name_size, sizeof(name_size))
-      && take_view(&cursor, &name, name_size)
-      && take_copy(&cursor, &schema_size, sizeof(schema_size))
-      && take_view(&cursor, &schema, schema_size)
+      && take_view(&cursor, &name, record.name_size)
+      && take_view(&cursor, &schema, record.schema_size)
       && !cursor.size;
   if (!complete
       || record.id != meta->type_count
@@ -71,7 +67,7 @@ static tape_status read_type(tape_bytes_view cursor, tape_meta* const meta) {
 }
 
 static tape_status read_topic(tape_bytes_view cursor, tape_meta* const meta) {
-  meta_topic_record record;
+  meta_topic_record_header record;
   tape_bytes_view name;
   const bool complete = take_copy(&cursor, &record, sizeof(record))
       && take_view(&cursor, &name, record.name_size)

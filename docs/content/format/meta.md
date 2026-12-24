@@ -12,7 +12,6 @@ Records of different kinds may be interleaved.
 ```text
 meta   = file_header[32] record*
 record = kind:u8 payload_size:u32 payload[payload_size]
-bytes  = size:u32 data[size]
 ```
 
 Sizes and offsets are in bytes. Fields have no padding.
@@ -30,9 +29,12 @@ Readers skip records of unknown kinds.
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `type_id` | `u32` | Position among types, starting at 0 |
-| `encoding` | `bytes` | Nonempty message encoding identifier |
-| `name` | `bytes` | Nonempty type name |
-| `schema` | `bytes` | Zero length if absent |
+| `encoding_size` | `u32` | Size of `encoding` |
+| `name_size` | `u32` | Size of `name` |
+| `schema_size` | `u32` | Size of `schema`, zero if absent |
+| `encoding` | `byte[encoding_size]` | Nonempty message encoding identifier |
+| `name` | `byte[name_size]` | Nonempty type name |
+| `schema` | `byte[schema_size]` | Message schema |
 
 The writer defaults to `raw` for an omitted or empty encoding.
 Consumers can define custom identifiers such as `custom.imu`.
@@ -51,7 +53,8 @@ Tape stores the identifier as `utf8` without `null` bytes.
 | `topic_id` | `u32` | Position among topics, starting at 0 |
 | `type_id` | `u32` | Type stored earlier in the file |
 | `compression` | `u16` | Fixed for all chunks of this topic |
-| `name` | `bytes` | Nonempty, unique within the tape |
+| `name_size` | `u32` | Size of `name` |
+| `name` | `byte[name_size]` | Nonempty, unique within the tape |
 
 Example topic record for `/imu` with `zstd`, including the record header.
 
