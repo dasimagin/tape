@@ -146,7 +146,7 @@ class Reader(_Handle):
 
     def read(self, topics: Iterable[str | Topic] | str | Topic | None = None, *,
              start: int = 0, end: int = _MAX_TS, timeline=Timeline.PUBLISH) -> Iterator[Message]:
-        """Iterate matching messages in recording order, including both endpoints."""
+        """Iterate matching messages in time order, including both endpoints."""
         cursor = self._query(topics, start, end, timeline)
         return self._iterate(cursor)
 

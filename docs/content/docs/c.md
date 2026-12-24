@@ -315,5 +315,6 @@ the same input concurrently.
 
 Create a query with `tape_reader_query()`. Each call to `tape_query_next()`
 reads from the source as needed and returns the next matching message in
-recording order. The payload remains valid until the next call on that
-query or until `tape_query_close()`.
+time order on the selected timeline. Messages of one topic with equal
+timestamps keep their write order. The payload remains valid until the
+next call on that query or until `tape_query_close()`.

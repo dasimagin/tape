@@ -50,7 +50,7 @@ The reader loads meta and index and requests only the file header
 and selected chunks from data. JSPI suspends the core while waiting for
 input. Messages are delivered in batches of up to 128 within a chunk.
 Overlapping iterators use separate WASM instances and each loads metadata.
-Read uses inclusive bounds and preserves write order.
+Read uses inclusive bounds and returns messages in time order.
 
 Writer buffers output in memory. Close returns
 the complete recording as three Blobs. Keep the input files unchanged while

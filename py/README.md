@@ -43,7 +43,7 @@ directory for reading. The public API uses messages and topics.
 - The writer appends the index entry after the corresponding chunk.
 - Timestamps are unsigned 64-bit integers. A missing source timestamp
   defaults to the publication timestamp. Duplicates and decreasing times
-  are allowed. Reads preserve write order and include both endpoints.
+  are allowed. Reads return messages in time order and include both endpoints.
 - Reads select all topics and publication time by default. Pass topic
   names or Topic objects from the same reader. An empty selection yields
   no messages. Returned payloads remain valid after the reader closes.

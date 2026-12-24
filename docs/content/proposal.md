@@ -25,6 +25,7 @@ Readers open complete recordings. The files remain unchanged while in use.
   - [ ] `publish_ts` &mdash; message publication time (primary timeline).
   - [ ] `source_ts` &mdash; data generation time at the source.
   - [ ] Fast access to tape start and end times on either timeline.
+  - [ ] Read messages from multiple topics in time order on either timeline.
 - [ ] {{< requirement "Serialization" >}} Remain agnostic to the message serialization format.[^columnar]
 - [ ] {{< requirement "Schema" >}} Allow writers to embed message schemas
   for self-contained recordings.
@@ -111,6 +112,7 @@ Readers can discover topics and schemas without reading message payloads.
 Group messages by topic into chunks in `data`. For each chunk, store its topic,
 time ranges on both timelines, and byte range in a separate `index` section.
 Readers can fetch and decompress only the chunks that overlap a query.
+They merge chunks with overlapping time ranges to return messages in time order.
 
 Compress each chunk independently using the topic's codec. Messages of the
 same type often share byte patterns, which can improve compression.

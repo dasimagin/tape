@@ -33,7 +33,7 @@ such as `<tape/reader.h>` and `<tape/writer.h>`.
   files unchanged while reading. Each call to `topics()` or `types()`
   returns an independent copy of the requested descriptors.
 - `Reader::query` selects all topics by default. Bounds are inclusive.
-  Each query keeps the mappings alive and iterates in recording order.
+  Each query keeps the mappings alive and iterates in time order.
 - `Query::next` returns an empty optional at the end of the query.
   The payload is valid until the next call or destruction of the query.
 
