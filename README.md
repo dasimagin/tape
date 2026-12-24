@@ -25,28 +25,30 @@ bazel test //core/...
 ```
 
 Use `--config=asserts` to enable C assertions, even in optimized builds.
-Use `--config=asan` for AddressSanitizer and `--config=ubsan` for
-UndefinedBehaviorSanitizer. These flags can be combined.
+Use `--config=asan` or `--config=ubsan` to enable sanitizers, flags can be combined.
 
 ```sh
 bazel test --config=asserts --config=asan --config=ubsan //core/...
 ```
 
-### Use Tape from another Bazel project
+### Use tape from your project
 
-Clone Tape next to your project and add the following to your root
-`MODULE.bazel`. Your C compiler must support C23.
+Add the following to your root `MODULE.bazel`. Your C compiler must support C23.
 
 ```starlark
 bazel_dep(name = "tape")
-local_path_override(module_name = "tape", path = "../tape")
+git_override(
+    module_name = "tape",
+    remote = "https://github.com/dasimagin/tape.git",
+    tag = "0.1.0",
+)
 ```
 
-See the SDK examples for [Python](py/README.md) and [TypeScript](ts/README.md).
+See the SDK examples for [Python](py/README.md), [TypeScript](ts/README.md) and [C++](cpp/README.md).
 
 ### Format
 
-Format C sources and headers in place.
+Format sources in place.
 
 ```sh
 bazel run //:format
@@ -61,18 +63,7 @@ bazel run //:format -- --dry-run
 bazel run //:format -- --diff --dry-run
 ```
 
-### Build and test everything
-
-```sh
-bazel build //...
-bazel test //...
-```
-
-CI selects checks by changed paths. Code changes build all SDKs and run the
-full test suite. A manual run selects all checks. Only `master` publishes
-the site after the selected checks pass.
-
-### Preview the documentation
+### Preview docs
 
 Start the local server with live reload.
 
