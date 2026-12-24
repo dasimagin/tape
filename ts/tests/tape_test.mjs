@@ -23,7 +23,7 @@ assert.equal(selected[0].publishTs, 2n ** 64n - 1n);
 assert.equal(calls.length, 2);
 assert.deepEqual(calls[0], [0n, 16]);
 assert.ok(calls[1][0] > 16n);
-assert.deepEqual(await collect(r.read({ topics: [] })), []);
+assert.equal((await collect(r.read({ topics: [] }))).length, 6);
 await assert.rejects(collect(r.read({ topics: ["missing"] })));
 await assert.rejects(collect(r.read({ start: 2n, end: 1n })));
 const [a, b] = await Promise.all(r.topics.slice(0, 2).map(t => collect(r.read({ topics: [t] }))));

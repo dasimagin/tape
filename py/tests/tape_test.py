@@ -29,7 +29,7 @@ class TapeTest(unittest.TestCase):
             self.assertEqual(list(r.topics), [imu, cam])
             self.assertEqual(cam.encoding, "raw")
             self.assertEqual(r.topics["/imu"].schema, b"a\0b")
-            self.assertEqual(list(r.read([])), [])
+            self.assertEqual(list(r.read([])), list(r.read()))
             self.assertEqual([m.payload for m in r.read("/imu", start=100)],
                              [b"first", b"third"])
             selected = r.read([r.topics["/imu"]], start=100, end=100,

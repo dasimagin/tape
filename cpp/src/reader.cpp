@@ -115,14 +115,11 @@ std::vector<TypeDescriptor> Reader::types() const {
 }
 
 Result<Query> Reader::query(const QueryOptions options) const {
-  const TopicId empty = 0;
-  const auto topics = options.topics.value_or(std::span<const TopicId>{});
-  const auto* const ids = options.topics && topics.empty() ? &empty : topics.data();
   auto query = std::make_unique<Query::Impl>(*this);
   const auto status = tape_reader_query(
       impl_->reader,
-      ids,
-      topics.size(),
+      options.topics.data(),
+      options.topics.size(),
       static_cast<tape_timeline>(options.timeline),
       options.time,
       &query->cursor);

@@ -12,7 +12,7 @@
 namespace tape {
 
 struct QueryOptions {
-  std::optional<std::span<const TopicId>> topics = std::nullopt;
+  std::span<const TopicId> topics = {}; // empty selects all
   Timeline timeline = Timeline::Publish;
   TimeRange time = {0, UINT64_MAX};
 };

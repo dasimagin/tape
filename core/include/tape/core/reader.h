@@ -28,7 +28,7 @@ tape_type_view tape_reader_types(const tape_reader* const reader);
 
 void tape_reader_close(tape_reader* const reader);
 
-// Null topics selects all topics. A non-null pointer with zero count selects none.
+// Zero count selects all topics.
 // Close queries before closing the reader.
 [[nodiscard]] tape_status tape_reader_query(
     const tape_reader* const reader,

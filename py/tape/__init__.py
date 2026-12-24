@@ -156,8 +156,8 @@ class Reader(_Handle):
             raise ValueError("start must not exceed end")
         if isinstance(topics, (str, Topic)):
             topics = [topics]
-        ids = [] if topics is None else [self.topics._resolve(t) for t in topics]
-        return self._handle.read(ids, topics is None, start, end, int(Timeline(timeline)))
+        ids = [self.topics._resolve(t) for t in topics or ()]
+        return self._handle.read(ids, start, end, int(Timeline(timeline)))
 
     def _iterate(self, cursor):
         while True:

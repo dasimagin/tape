@@ -220,16 +220,13 @@ struct Reader {
 
   Query* read(
       const std::vector<uint32_t>& ids,
-      const bool all,
       const uint64_t start,
       const uint64_t end,
       const int timeline) const {
     auto q = std::make_unique<Query>();
-    const uint32_t empty = 0;
-    const auto* const topics = all ? nullptr : ids.empty() ? &empty : ids.data();
     check(tape_reader_query(
         reader,
-        topics,
+        ids.data(),
         ids.size(),
         static_cast<tape_timeline>(timeline),
         {start, end},

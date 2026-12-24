@@ -45,8 +45,8 @@ directory for reading. The public API uses messages and topics.
   defaults to the publication timestamp. Duplicates and decreasing times
   are allowed. Reads return messages in time order and include both endpoints.
 - Reads select all topics and publication time by default. Pass topic
-  names or Topic objects from the same reader. An empty selection yields
-  no messages. Returned payloads remain valid after the reader closes.
+  names or Topic objects from the same reader. An empty selection selects
+  all topics. Returned payloads remain valid after the reader closes.
 - Open a reader after closing the writer. Keep all three files unchanged
   while reading. The default limit for each stored or decoded chunk body
   is 256 MiB. Override max_body_size for larger recordings.

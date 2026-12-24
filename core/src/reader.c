@@ -25,7 +25,6 @@ struct tape_query {
   tape_bytes_view messages;
   tape_chunk_descriptor entry;
   tape_status status;
-  bool all;
   size_t count;
   tape_topic_id topics[];
 };
@@ -182,20 +181,16 @@ tape_status tape_reader_query(
   }
   q->timeline = timeline;
   q->time = time;
-  q->all = !topics;
   q->count = count;
   if (count) {
     memcpy(q->topics, topics, count * sizeof *topics);
-  }
-  if (topics && !count) {
-    q->status = TAPE_EOF;
   }
   *out = q;
   return TAPE_OK;
 }
 
 static bool selected(const tape_query* const q, const tape_topic_id topic) {
-  if (q->all) {
+  if (!q->count) {
     return true;
   }
   for (size_t i = 0; i < q->count; ++i) {

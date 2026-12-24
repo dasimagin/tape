@@ -102,9 +102,6 @@ TEST(Tape, RoundTrip) {
   ASSERT_EQ(topics[0].compression, tape::Compression::Zstd);
   ASSERT_EQ(topics[1].compression, tape::Compression::None);
   ASSERT_EQ(r->query({.time = {2, 1}}), std::unexpected(tape::Status::Invalid));
-  auto none = r->query({.topics = std::span<const tape::TopicId>{}});
-  ASSERT_TRUE(none);
-  ASSERT_EQ(none->next(), std::nullopt);
   const tape::TopicId ids[] = {*a};
   auto selected = r->query({.topics = ids, .timeline = tape::Timeline::Source, .time = {90, 90}});
   ASSERT_TRUE(selected);
