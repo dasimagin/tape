@@ -16,6 +16,13 @@ static tape_status writeMessage(tape_writer* const w, const tape_message message
   return tape_writer_write(w, &message);
 }
 
+static tape_status openQuery(
+    const tape_reader* const r,
+    const tape_query_options& options,
+    tape_query** const out) {
+  return tape_reader_query(r, &options, out);
+}
+
 static tape_bytes_view view(const Stream s) { return tape_bytes_view{s.data, s.pos}; }
 
 static tape_ssize readBytes(
@@ -229,7 +236,10 @@ TEST(Tape, Recording) {
   ASSERT_EQ(types.data[0].encoding.size, 3u);
   ASSERT_EQ(memcmp(types.data[0].encoding.data, "raw", 3), 0);
   tape_query* q;
-  ASSERT_EQ(tape_reader_query(r, &a, 1, TAPE_SOURCE_TIME, tape_time_range{6, 7}, &q), TAPE_OK);
+  ASSERT_EQ(tape_reader_query(r, nullptr, &q), TAPE_INVALID);
+  ASSERT_EQ(openQuery(r, {nullptr, 1, TAPE_SOURCE_TIME, {6, 7}, false}, &q), TAPE_INVALID);
+  ASSERT_EQ(openQuery(r, {&a, 1, TAPE_SOURCE_TIME, {6, 7}, true}, &q), TAPE_INVALID);
+  ASSERT_EQ(openQuery(r, {&a, 1, TAPE_SOURCE_TIME, {6, 7}, false}, &q), TAPE_OK);
   tape_message msg;
   ASSERT_EQ(tape_query_next(q, &msg), TAPE_OK);
   ASSERT_EQ(msg.topic_id, a);
@@ -240,7 +250,7 @@ TEST(Tape, Recording) {
   tape_query_close(q);
   ASSERT_EQ(tape_reader_topics(r).data, topics.data);
   ASSERT_EQ(tape_reader_types(r).data, types.data);
-  ASSERT_EQ(tape_reader_query(r, &b, 1, TAPE_PUBLISH_TIME, tape_time_range{0, 0}, &q), TAPE_OK);
+  ASSERT_EQ(openQuery(r, {&b, 1, TAPE_PUBLISH_TIME, {0, 0}, false}, &q), TAPE_OK);
   ASSERT_EQ(tape_query_next(q, &msg), TAPE_OK);
   ASSERT_EQ(msg.topic_id, b);
   ASSERT_EQ(tape_query_next(q, &msg), TAPE_EOF);
@@ -327,7 +337,7 @@ TEST(Tape, IndexBoundaries) {
   }
   ASSERT_EQ(openReader(header, {bytes, sizeof bytes}, header, &r), TAPE_OK);
   tape_query* q;
-  ASSERT_EQ(tape_reader_query(r, nullptr, 0, TAPE_PUBLISH_TIME, {0, UINT64_MAX}, &q), TAPE_OK);
+  ASSERT_EQ(openQuery(r, {nullptr, 0, TAPE_PUBLISH_TIME, {0, UINT64_MAX}, false}, &q), TAPE_OK);
   tape_message message;
   ASSERT_EQ(tape_query_next(q, &message), TAPE_CORRUPTED);
   tape_query_close(q);
@@ -378,7 +388,7 @@ TEST(Tape, IndexBlocks) {
   tape_reader* r;
   ASSERT_EQ(tape_reader_open(&source, nullptr, &r), TAPE_OK);
   tape_query* q;
-  ASSERT_EQ(tape_reader_query(r, nullptr, 0, TAPE_PUBLISH_TIME, {count - 1, count - 1}, &q), TAPE_OK);
+  ASSERT_EQ(openQuery(r, {nullptr, 0, TAPE_PUBLISH_TIME, {count - 1, count - 1}, false}, &q), TAPE_OK);
   tape_message message;
   ASSERT_EQ(tape_query_next(q, &message), TAPE_IO_ERROR);
   ASSERT_EQ(last, 16 + 64 * (count - 1));
@@ -444,7 +454,7 @@ TEST(Tape, SparseSource) {
   source = {};
   limits = {};
   tape_query* q;
-  ASSERT_EQ(tape_reader_query(r, &id, 1, TAPE_PUBLISH_TIME, {1, 1}, &q), TAPE_OK);
+  ASSERT_EQ(openQuery(r, {&id, 1, TAPE_PUBLISH_TIME, {1, 1}, false}, &q), TAPE_OK);
   ASSERT_EQ(ix.copied, sizeof(tape_uuid));
   ASSERT_EQ(body.copied, sizeof(tape_uuid));
   tape_message msg;

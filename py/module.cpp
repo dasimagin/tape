@@ -224,13 +224,14 @@ struct Reader {
       const uint64_t end,
       const int timeline) const {
     auto q = std::make_unique<Query>();
-    check(tape_reader_query(
-        reader,
+    const tape_query_options options{
         ids.data(),
         ids.size(),
         static_cast<tape_timeline>(timeline),
         {start, end},
-        &q->query));
+        false,
+    };
+    check(tape_reader_query(reader, &options, &q->query));
     return q.release();
   }
 };

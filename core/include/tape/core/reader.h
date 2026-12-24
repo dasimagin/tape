@@ -41,14 +41,18 @@ typedef struct {
 
 void tape_reader_close(tape_reader* const reader);
 
-// Zero count selects all topics.
-// Close queries before closing the reader.
+typedef struct {
+  const tape_topic_id* topics;
+  size_t topic_count; // zero selects all topics
+  tape_timeline timeline;
+  tape_time_range time;
+  bool include_previous; // add the last message of each topic before time.min
+} tape_query_options;
+
+// The query copies the options. Close queries before closing the reader.
 [[nodiscard]] tape_status tape_reader_query(
     const tape_reader* const reader,
-    const tape_topic_id* const topics,
-    const size_t count,
-    const tape_timeline timeline,
-    const tape_time_range time,
+    const tape_query_options* const options,
     tape_query** const out);
 
 // Return the next message in time order on the selected timeline.

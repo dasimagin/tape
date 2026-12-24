@@ -333,8 +333,33 @@ typedef struct {
 
 ### Queries
 
-Create a query with `tape_reader_query()`. An empty topic list selects all
-topics. Each call to `tape_query_next()` reads from the source as needed and
+Select messages by topic and time. An empty topic list selects all topics.
+Both time bounds are inclusive.
+
+```c
+typedef struct {
+  const tape_topic_id* topics;
+  size_t topic_count;
+  tape_timeline timeline;
+  tape_time_range time;
+  bool include_previous;
+} tape_query_options;
+
+[[nodiscard]] tape_status tape_reader_query(
+    const tape_reader* const reader,
+    const tape_query_options* const options,
+    tape_query** const out);
+
+[[nodiscard]] tape_status tape_query_next(tape_query* const query, tape_message* const out);
+
+void tape_query_close(tape_query* const query);
+```
+
+Set `include_previous` to also get the last message of each selected topic
+before `time.min`. Use it to restore the state at the start of the range,
+such as a map published once at the beginning of the recording.
+
+Each call to `tape_query_next()` reads from the source as needed and
 returns the next matching message in time order on the selected timeline.
 Messages of one topic with equal timestamps keep their write order.
 The payload remains valid until the next call on that query or until

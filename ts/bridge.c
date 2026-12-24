@@ -144,9 +144,13 @@ API tape_query* query(
     const uint64_t start,
     const uint64_t end) {
   tape_query* q;
-  const tape_status status =
-      tape_reader_query(r, ids, count, timeline, (tape_time_range){start, end}, &q);
-  return status == TAPE_OK ? q : nullptr;
+  const tape_query_options options = {
+      .topics = ids,
+      .topic_count = count,
+      .timeline = timeline,
+      .time = {start, end},
+  };
+  return tape_reader_query(r, &options, &q) == TAPE_OK ? q : nullptr;
 }
 
 EM_JS(bool, message, (uint32_t id, uint64_t pub, uint64_t src, const uint8_t* p, size_t size), {

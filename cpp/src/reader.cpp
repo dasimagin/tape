@@ -116,13 +116,14 @@ std::vector<TypeDescriptor> Reader::types() const {
 
 Result<Query> Reader::query(const QueryOptions options) const {
   auto query = std::make_unique<Query::Impl>(*this);
-  const auto status = tape_reader_query(
-      impl_->reader,
+  const tape_query_options core_options{
       options.topics.data(),
       options.topics.size(),
       static_cast<tape_timeline>(options.timeline),
       options.time,
-      &query->cursor);
+      false,
+  };
+  const auto status = tape_reader_query(impl_->reader, &core_options, &query->cursor);
   if (status != TAPE_OK) {
     return std::unexpected(static_cast<Status>(status));
   }

@@ -137,19 +137,21 @@ void tape_reader_close(tape_reader* const r) {
 
 tape_status tape_reader_query(
     const tape_reader* const r,
-    const tape_topic_id* const topics,
-    const size_t count,
-    const tape_timeline timeline,
-    const tape_time_range time,
+    const tape_query_options* const options,
     tape_query** const out) {
   if (!out) {
     return TAPE_INVALID;
   }
   *out = nullptr;
-  if (!r || (!topics && count) || time.min > time.max ||
-      (timeline != TAPE_PUBLISH_TIME && timeline != TAPE_SOURCE_TIME)) {
+  // include_previous is not implemented yet.
+  if (!r || !options || (!options->topics && options->topic_count) ||
+      options->time.min > options->time.max ||
+      (options->timeline != TAPE_PUBLISH_TIME && options->timeline != TAPE_SOURCE_TIME) ||
+      options->include_previous) {
     return TAPE_INVALID;
   }
+  const tape_topic_id* const topics = options->topics;
+  const size_t count = options->topic_count;
   if (count > (SIZE_MAX - sizeof(tape_query)) / sizeof *topics) {
     return TAPE_INVALID;
   }
@@ -179,8 +181,8 @@ tape_status tape_reader_query(
       q->covered = end;
     }
   }
-  q->timeline = timeline;
-  q->time = time;
+  q->timeline = options->timeline;
+  q->time = options->time;
   q->count = count;
   if (count) {
     memcpy(q->topics, topics, count * sizeof *topics);
