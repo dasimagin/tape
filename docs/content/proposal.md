@@ -1,7 +1,7 @@
 ---
 title: Tape design proposal
 layout: proposal
-description: How Tape could store and query timestamped events on multiple timelines.
+description: How tape could store and query timestamped events on multiple timelines.
 ---
 
 # Design proposal
