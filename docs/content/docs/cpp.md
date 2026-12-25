@@ -59,11 +59,11 @@ class Writer {
 public:
   static Result<Writer> open(
       const std::filesystem::path& path,
-      const WriterOptions& options = default_writer_options);
+      const WriterOptions& options = {});
 
   static Result<Writer> open(
       Sink sink,
-      const WriterOptions& options = default_writer_options);
+      const WriterOptions& options = {});
 
   Result<TypeId> addType(
       const std::string_view name,
@@ -92,6 +92,14 @@ public:
 Set chunk limits in `tape::WriterOptions`.
 The strictest enabled limit wins. The writer ends the chunk as soon as
 it reaches any limit, or before the next message would exceed one.
+
+```cpp
+struct WriterOptions {
+  size_t chunk_bytes = 1 << 20;
+  size_t chunk_messages = 0;
+  uint64_t chunk_duration_ns = 0;
+};
+```
 
 - **`chunk_bytes`** limits the size of uncompressed messages including
   their headers in a chunk.

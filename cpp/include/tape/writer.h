@@ -1,6 +1,5 @@
 #pragma once
 
-#include <tape/core/writer.h>
 #include <tape/io.h>
 #include <tape/meta.h>
 
@@ -10,9 +9,13 @@
 
 namespace tape {
 
-using WriterOptions = tape_writer_options;
-
-inline constexpr WriterOptions default_writer_options{1 << 20, 0, 0};
+// Zero disables a limit, but chunk_bytes must be positive.
+// A single message may exceed a limit.
+struct WriterOptions {
+  size_t chunk_bytes = 1 << 20;
+  size_t chunk_messages = 0;
+  uint64_t chunk_duration_ns = 0; // publish timeline
+};
 
 class Writer {
 public:
@@ -24,11 +27,9 @@ public:
 
   [[nodiscard]] static Result<Writer> open(
       const std::filesystem::path& path,
-      const WriterOptions& options = default_writer_options);
+      const WriterOptions& options = {});
 
-  [[nodiscard]] static Result<Writer> open(
-      Sink sink,
-      const WriterOptions& options = default_writer_options);
+  [[nodiscard]] static Result<Writer> open(Sink sink, const WriterOptions& options = {});
 
   [[nodiscard]] Result<TypeId> addType(
       const std::string_view name,

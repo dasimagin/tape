@@ -2,6 +2,7 @@
 
 #include "cpp/src/io.h"
 #include "cpp/src/util.h"
+#include <tape/core/writer.h>
 
 #include <utility>
 
@@ -74,7 +75,12 @@ Result<Writer> Writer::open(Sink sink, const WriterOptions& options) {
       makeOutputStream(impl->sink.index.get()),
       makeOutputStream(impl->sink.data.get()),
   };
-  const auto status = tape_writer_open(uuid, &output, &options, &impl->writer);
+  const tape_writer_options core_options{
+      .chunk_bytes = options.chunk_bytes,
+      .chunk_messages = options.chunk_messages,
+      .chunk_duration_ns = options.chunk_duration_ns,
+  };
+  const auto status = tape_writer_open(uuid, &output, &core_options, &impl->writer);
   if (status != TAPE_OK) {
     return std::unexpected(static_cast<Status>(status));
   }

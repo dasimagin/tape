@@ -52,7 +52,7 @@ TEST(Writer, CloseOrder) {
 TEST(Tape, RoundTrip) {
   const auto path = std::filesystem::path(std::getenv("TEST_TMPDIR")) / "recording";
   ASSERT_EQ(tape::Reader::open(path), std::unexpected(tape::Status::IoError));
-  auto w = tape::Writer::open(path);
+  auto w = tape::Writer::open(path, {.chunk_messages = 1});
   ASSERT_TRUE(w);
   ASSERT_EQ(tape::Writer::open(path), std::unexpected(tape::Status::AlreadyExists));
   const uint8_t schema[] = {1, 2};
