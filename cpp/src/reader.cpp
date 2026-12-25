@@ -121,7 +121,6 @@ Result<Query> Reader::query(const QueryOptions options) const {
       options.topics.size(),
       static_cast<tape_timeline>(options.timeline),
       options.time,
-      false,
   };
   const auto status = tape_reader_query(impl_->reader, &core_options, &query->cursor);
   if (status != TAPE_OK) {

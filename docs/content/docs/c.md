@@ -346,7 +346,6 @@ typedef struct {
   size_t topic_count;
   tape_timeline timeline;
   tape_time_range time;
-  bool include_previous;
 } tape_query_options;
 
 [[nodiscard]] tape_status tape_reader_query(
@@ -358,10 +357,6 @@ typedef struct {
 
 void tape_query_close(tape_query* const query);
 ```
-
-Set `include_previous` to also get the last message of each selected topic
-before `time.min`. Use it to restore the state at the start of the range,
-such as a map published once at the beginning of the recording.
 
 Each call to `tape_query_next()` reads from the source as needed and
 returns the next matching message in time order on the selected timeline.

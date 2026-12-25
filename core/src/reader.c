@@ -183,13 +183,11 @@ tape_status tape_reader_query(
     return TAPE_INVALID;
   }
   *out = nullptr;
-  // include_previous is not implemented yet.
   if (!reader
       || !options
       || !valid_topics(reader, options->topics, options->topic_count)
       || options->time.min > options->time.max
-      || (options->timeline != TAPE_PUBLISH_TIME && options->timeline != TAPE_SOURCE_TIME)
-      || options->include_previous) {
+      || (options->timeline != TAPE_PUBLISH_TIME && options->timeline != TAPE_SOURCE_TIME)) {
     return TAPE_INVALID;
   }
   const size_t topics_size = options->topic_count * sizeof(tape_topic_id);

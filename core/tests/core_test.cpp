@@ -173,7 +173,6 @@ static TestTape readTestTape(Files files) {
       .topic_count = 0,
       .timeline = TAPE_PUBLISH_TIME,
       .time = {0, UINT64_MAX},
-      .include_previous = false,
   };
   tape_query* query = nullptr;
   EXPECT_EQ(tape_reader_query(reader, &options, &query), TAPE_OK);
@@ -248,7 +247,6 @@ TEST(Query, SourceTime) {
       .topic_count = 0,
       .timeline = TAPE_SOURCE_TIME,
       .time = {3, 3},
-      .include_previous = false,
   };
   tape_query* query = nullptr;
   EXPECT_EQ(tape_reader_query(reader, &options, &query), TAPE_OK);

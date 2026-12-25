@@ -231,7 +231,6 @@ struct Reader {
         ids.size(),
         static_cast<tape_timeline>(timeline),
         {start, end},
-        false,
     };
     check(tape_reader_query(reader, &options, &q->query));
     return q.release();

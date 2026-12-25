@@ -46,7 +46,6 @@ typedef struct {
   size_t topic_count; // zero selects all topics
   tape_timeline timeline;
   tape_time_range time;
-  bool include_previous; // add the last message of each topic before time.min
 } tape_query_options;
 
 // The query copies the options. Close queries before closing the reader.
