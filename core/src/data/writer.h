@@ -25,7 +25,7 @@ void tape_chunk_buffer_free(tape_chunk_buffer* const buffer);
 
 typedef struct {
   tape_output output;
-  uint64_t offset;           // file size
+  uint64_t offset;
   tape_chunk_buffer* chunks; // one per topic, indexed by topic ID
   size_t chunk_count;
   tape_buffer compressed; // reused by all chunks

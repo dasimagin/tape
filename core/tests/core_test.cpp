@@ -239,4 +239,30 @@ TEST(Stats, OneTopic) {
   checkStats("basic", {1}, {.publish = {3, 5}, .source = {3, 5}, .message_count = 2});
 }
 
+// The first chunk of the log has source times 7 and 6 in write order.
+TEST(Query, SourceTime) {
+  Files files = loadFiles("basic");
+  tape_reader* const reader = openReader(files);
+  const tape_topic_id log = 0;
+  const tape_query_options options = {
+      .topics = &log,
+      .topic_count = 1,
+      .timeline = TAPE_SOURCE_TIME,
+      .time = {6, 7},
+      .include_previous = false,
+  };
+  tape_query* query = nullptr;
+  EXPECT_EQ(tape_reader_query(reader, &options, &query), TAPE_OK);
+
+  std::vector<uint64_t> times;
+  tape_message message;
+  while (tape_query_next(query, &message) == TAPE_OK) {
+    times.push_back(message.source_ts);
+  }
+  EXPECT_EQ(times, (std::vector<uint64_t>{6, 7}));
+
+  tape_query_close(query);
+  tape_reader_close(reader);
+}
+
 } // namespace tape::core::tests

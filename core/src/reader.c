@@ -225,6 +225,8 @@ static tape_status read_next_chunk(tape_query* const query) {
           chunk,
           reader->meta.topics[chunk->topic_id].compression,
           reader->options.max_chunk_bytes,
+          query->timeline,
+          query->time,
           &query->chunk);
     }
   }
@@ -236,21 +238,10 @@ tape_status tape_query_next(tape_query* const query, tape_message* const out) {
     return TAPE_INVALID;
   }
   while (query->status == TAPE_OK) {
-    tape_message message;
-    query->status = tape_chunk_next(&query->chunk, &message);
-    if (query->status == TAPE_EOF) {
-      query->status = read_next_chunk(query);
-      continue;
-    }
-    if (query->status != TAPE_OK) {
-      break;
-    }
-    const tape_timestamp stamp =
-        query->timeline == TAPE_PUBLISH_TIME ? message.publish_ts : message.source_ts;
-    if (query->time.min <= stamp && stamp <= query->time.max) {
-      *out = message;
+    if (tape_chunk_next(&query->chunk, out) == TAPE_OK) {
       return TAPE_OK;
     }
+    query->status = read_next_chunk(query);
   }
   return query->status;
 }
