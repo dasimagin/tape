@@ -13,8 +13,8 @@ cc_library(
     srcs = ["src/uuid.c"],
     hdrs = [
         "src/array.h",
-        "src/common.h",
         "src/string.h",
+        "src/uuid.h",
     ],
     conlyopts = C23,
     linkopts = select({

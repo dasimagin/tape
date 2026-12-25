@@ -1,6 +1,7 @@
 #pragma once
 
 #include "core/src/io_internal.h"
+#include "core/src/uuid.h"
 
 #include <string.h>
 

@@ -1,6 +1,5 @@
 #pragma once
 
-#include <tape/core/io.h>
 #include <tape/core/uuid.h>
 
 // Check the version and variant bits for UUIDv7.

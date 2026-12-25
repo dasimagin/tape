@@ -2,7 +2,7 @@
 #define _DEFAULT_SOURCE
 #endif
 
-#include "core/src/common.h"
+#include "core/src/uuid.h"
 
 #include <time.h>
 
