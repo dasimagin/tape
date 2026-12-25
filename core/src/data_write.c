@@ -164,17 +164,17 @@ tape_status tape_data_append_chunk(
     }
     compressed = w->stored.data;
   }
-  uint8_t header[TAPE_CHUNK_HEADER_SIZE] = {};
+  const data_chunk_header header = {
+      .topic_id = topic,
+      .compressed_size = stored,
+      .uncompressed_size = raw,
+  };
   const uint64_t available = UINT64_MAX - w->offset;
-  if (available < sizeof header || stored > available - sizeof header) {
+  if (available < sizeof(header) || stored > available - sizeof(header)) {
     return TAPE_INVALID;
   }
-  chunk.length = (uint64_t)stored + sizeof header;
-  store_u32(header, topic);
-  store_u64(header + 4, count);
-  store_u64(header + 12, stored);
-  store_u64(header + 20, raw);
-  if (!loop_write(w->output, header, sizeof header)
+  chunk.length = (uint64_t)stored + sizeof(header);
+  if (!loop_write(w->output, &header, sizeof(header))
       || !send_body(w, messages, count, compressed, stored)) {
     w->status = TAPE_IO_ERROR;
     return w->status;

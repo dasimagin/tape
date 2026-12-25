@@ -13,8 +13,8 @@ Fields have no padding.
 
 ```text
 data    = file_header[32] chunk*
-chunk   = header[28] body[stored_size]
-decoded = message[message_count]
+chunk   = header[20] body[compressed_size]
+decoded = message+
 ```
 
 ## Chunk header
@@ -22,12 +22,11 @@ decoded = message[message_count]
 | Field | Type | Meaning |
 | --- | --- | --- |
 | `topic_id` | `u32` | [Topic](../meta/#topic-descriptor) in `meta` |
-| `message_count` | `u64` | Number of messages, at least one |
-| `stored_size` | `u64` | Body size on disk in bytes |
-| `raw_size` | `u64` | Body size after decompression in bytes |
+| `compressed_size` | `u64` | Body size on disk in bytes |
+| `uncompressed_size` | `u64` | Body size after decompression in bytes |
 
 The [index entry](../index/#chunk-descriptor) points to the first byte
-of the chunk header. Its `length` is `28 + stored_size`. Only chunks
+of the chunk header. Its `length` is `20 + compressed_size`. Only chunks
 referenced by complete, valid index entries are committed.
 
 ## Message
@@ -40,7 +39,7 @@ referenced by complete, valid index entries are committed.
 | `payload` | `byte[size]` | Serialized message |
 
 Messages are contiguous. Each occupies `24 + size` bytes, including
-messages with an empty payload. Their sizes sum to `raw_size`.
+messages with an empty payload. Their sizes sum to `uncompressed_size`.
 
 Example uncompressed body with one message (27 bytes, hexadecimal).
 

@@ -5,7 +5,16 @@
 
 #include <stdlib.h>
 
-enum { TAPE_CHUNK_HEADER_SIZE = 28, TAPE_MESSAGE_HEADER_SIZE = 24 };
+enum { TAPE_MESSAGE_HEADER_SIZE = 24 };
+
+// Followed by the body. Both sizes are equal without compression.
+typedef struct [[gnu::packed]] {
+  uint32_t topic_id;
+  uint64_t compressed_size;
+  uint64_t uncompressed_size;
+} data_chunk_header;
+
+static_assert(sizeof(data_chunk_header) == 20);
 
 // A validated view. Message payloads borrow the decoded body.
 typedef struct {

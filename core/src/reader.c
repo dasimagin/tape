@@ -190,8 +190,8 @@ static tape_status read_chunk(tape_query* const q) {
   const uint64_t offset = q->entry.offset;
   const uint64_t length = q->entry.length;
   if (length > SIZE_MAX
-      || (length > TAPE_CHUNK_HEADER_SIZE
-          && length - TAPE_CHUNK_HEADER_SIZE > q->data.max_body_size)) {
+      || (length > sizeof(data_chunk_header)
+          && length - sizeof(data_chunk_header) > q->data.max_body_size)) {
     return TAPE_TOO_LARGE;
   }
   if (offset > input->size || length > input->size - offset) {

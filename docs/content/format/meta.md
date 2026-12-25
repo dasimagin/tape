@@ -71,6 +71,6 @@ Each [chunk body](../data/#chunk-header) can be decoded independently.
 
 | Value | Compression | Stored body |
 | --- | --- | --- |
-| 0 | `none` | Uncompressed messages, `stored_size = raw_size` |
+| 0 | `none` | Uncompressed messages, `compressed_size = uncompressed_size` |
 | 1 | `lz4` | One lz4 block |
 | 2 | `zstd` | One zstd frame |
