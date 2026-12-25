@@ -12,6 +12,7 @@
 #include <iterator>
 #include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace tape::core::tests {
 
@@ -133,7 +134,8 @@ static tape_ssize readAt(
   return static_cast<tape_ssize>(file.copy(reinterpret_cast<char*>(data), size, offset));
 }
 
-static TestTape readTestTape(Files files) {
+// The files must outlive the reader.
+static tape_reader* openReader(Files& files) {
   const tape_source source = {
       .meta = {&files.meta, readAt, files.meta.size()},
       .index = {&files.index, readAt, files.index.size()},
@@ -141,6 +143,11 @@ static TestTape readTestTape(Files files) {
   };
   tape_reader* reader = nullptr;
   EXPECT_EQ(tape_reader_open(&source, nullptr, &reader), TAPE_OK);
+  return reader;
+}
+
+static TestTape readTestTape(Files files) {
+  tape_reader* const reader = openReader(files);
 
   TestTape tape;
   tape.uuid = tape_reader_uuid(reader);
@@ -205,5 +212,31 @@ TEST(Writer, Basic) { checkWriter("basic"); }
 TEST(Reader, Empty) { checkReader("empty"); }
 
 TEST(Reader, Basic) { checkReader("basic"); }
+
+static void checkStats(
+    const std::string& name,
+    const std::vector<tape_topic_id>& topics,
+    const tape_stats& expected) {
+  Files files = loadFiles(name);
+  tape_reader* const reader = openReader(files);
+  tape_stats actual;
+  EXPECT_EQ(tape_reader_stats(reader, topics.data(), topics.size(), &actual), TAPE_OK);
+  EXPECT_EQ(actual.publish.min, expected.publish.min);
+  EXPECT_EQ(actual.publish.max, expected.publish.max);
+  EXPECT_EQ(actual.source.min, expected.source.min);
+  EXPECT_EQ(actual.source.max, expected.source.max);
+  EXPECT_EQ(actual.message_count, expected.message_count);
+  tape_reader_close(reader);
+}
+
+TEST(Stats, Empty) { checkStats("empty", {}, {}); }
+
+TEST(Stats, AllTopics) {
+  checkStats("basic", {}, {.publish = {1, UINT64_MAX}, .source = {0, 7}, .message_count = 6});
+}
+
+TEST(Stats, OneTopic) {
+  checkStats("basic", {1}, {.publish = {3, 5}, .source = {3, 5}, .message_count = 2});
+}
 
 } // namespace tape::core::tests

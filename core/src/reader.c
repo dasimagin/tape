@@ -107,6 +107,65 @@ tape_type_view tape_reader_types(const tape_reader* const reader) {
   return (tape_type_view){reader->meta.types, reader->meta.type_count};
 }
 
+static bool valid_topics(
+    const tape_reader* const reader,
+    const tape_topic_id* const topics,
+    const size_t count) {
+  if (!topics && count) {
+    return false;
+  }
+  for (size_t i = 0; i < count; ++i) {
+    if (topics[i] >= reader->meta.topic_count) {
+      return false;
+    }
+  }
+  return true;
+}
+
+// An empty list has all topics.
+static bool has_topic(
+    const tape_topic_id* const topics,
+    const size_t count,
+    const tape_topic_id topic) {
+  if (!count) {
+    return true;
+  }
+  for (size_t i = 0; i < count; ++i) {
+    if (topics[i] == topic) {
+      return true;
+    }
+  }
+  return false;
+}
+
+tape_status tape_reader_stats(
+    const tape_reader* const reader,
+    const tape_topic_id* const topics,
+    const size_t count,
+    tape_stats* const out) {
+  if (!reader || !out || !valid_topics(reader, topics, count)) {
+    return TAPE_INVALID;
+  }
+  // Start with empty ranges.
+  tape_stats stats = {
+      .publish = {.min = UINT64_MAX, .max = 0},
+      .source = {.min = UINT64_MAX, .max = 0},
+  };
+  for (size_t i = 0; i < reader->index.chunk_count; ++i) {
+    const tape_chunk_descriptor* const chunk = &reader->index.chunks[i];
+    if (!has_topic(topics, count, chunk->topic_id)) {
+      continue;
+    }
+    extend_range(&stats.publish, chunk->publish.min);
+    extend_range(&stats.publish, chunk->publish.max);
+    extend_range(&stats.source, chunk->source.min);
+    extend_range(&stats.source, chunk->source.max);
+    stats.message_count += chunk->message_count;
+  }
+  *out = stats.message_count ? stats : (tape_stats){};
+  return TAPE_OK;
+}
+
 void tape_reader_close(tape_reader* const reader) {
   if (!reader) {
     return;
@@ -127,16 +186,11 @@ tape_status tape_reader_query(
   // include_previous is not implemented yet.
   if (!reader
       || !options
-      || (!options->topics && options->topic_count)
+      || !valid_topics(reader, options->topics, options->topic_count)
       || options->time.min > options->time.max
       || (options->timeline != TAPE_PUBLISH_TIME && options->timeline != TAPE_SOURCE_TIME)
       || options->include_previous) {
     return TAPE_INVALID;
-  }
-  for (size_t i = 0; i < options->topic_count; ++i) {
-    if (options->topics[i] >= reader->meta.topic_count) {
-      return TAPE_INVALID;
-    }
   }
   const size_t topics_size = options->topic_count * sizeof(tape_topic_id);
   tape_query* const query = calloc(1, sizeof(*query) + topics_size);
@@ -154,18 +208,6 @@ tape_status tape_reader_query(
   return TAPE_OK;
 }
 
-static bool has_topic(const tape_query* const query, const tape_topic_id topic) {
-  if (!query->topic_count) {
-    return true;
-  }
-  for (size_t i = 0; i < query->topic_count; ++i) {
-    if (query->topics[i] == topic) {
-      return true;
-    }
-  }
-  return false;
-}
-
 // Check that the chunk may have messages for the query.
 static bool overlaps(const tape_query* const query, const tape_chunk_descriptor* const chunk) {
   const tape_time_range time =
@@ -177,7 +219,7 @@ static tape_status read_next_chunk(tape_query* const query) {
   const tape_reader* const reader = query->reader;
   while (query->next_chunk < reader->index.chunk_count) {
     const tape_chunk_descriptor* const chunk = &reader->index.chunks[query->next_chunk++];
-    if (has_topic(query, chunk->topic_id) && overlaps(query, chunk)) {
+    if (has_topic(query->topics, query->topic_count, chunk->topic_id) && overlaps(query, chunk)) {
       return tape_chunk_read(
           &reader->source.data,
           chunk,
