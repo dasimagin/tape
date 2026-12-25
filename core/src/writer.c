@@ -10,8 +10,7 @@ struct tape_writer {
   tape_index_writer index_writer;
   tape_data_writer data_writer;
   tape_writer_options options;
-  tape_topic_id topic; // topic of the last message
-  tape_status status;  // set on the first failed write
+  tape_status status; // set on the first failed write
 };
 
 tape_status tape_writer_open(
@@ -153,11 +152,6 @@ tape_status tape_writer_write(tape_writer* const writer, const tape_message* con
   if (message->publish_ts < chunk->publish.max || message->source_ts < chunk->source.max) {
     return TAPE_INVALID;
   }
-
-  if (topic != writer->topic && flush(writer, writer->topic) != TAPE_OK) {
-    return writer->status;
-  }
-  writer->topic = topic;
 
   if (!fits(&writer->options, chunk, message) && flush(writer, topic) != TAPE_OK) {
     return writer->status;
