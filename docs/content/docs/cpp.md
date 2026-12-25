@@ -4,7 +4,7 @@ weight: 2
 description: Write timestamped messages with the Tape C++ SDK.
 ---
 
-The C++ SDK uses native C++ abstractions for storage and concurrency.
+The C++ SDK uses native C++ abstractions for storage.
 It deliberately avoids exceptions for performance and greater control
 over error handling, using `std::expected` instead.
 

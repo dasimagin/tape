@@ -84,10 +84,10 @@ open returns no handle. Closing a writer always consumes it.
 | `TAPE_ALREADY_EXISTS` | Yes | 7 | The type or topic is already registered. |
 | `TAPE_UNSUPPORTED` | No | 8 | The format version is unknown. |
 
-During **type or topic registration**, invalid arguments and allocation
-failures leave the writer usable. You can also correct an unknown topic
-ID and retry a write. In `tape_writer_write()`, the same status codes can
-also signal a failed chunk commit, which is terminal.
+During **type or topic registration**, invalid arguments leave the writer
+usable. Close it after `TAPE_NO_MEMORY`. You can also correct an unknown
+topic ID and retry a write. In `tape_writer_write()`, `TAPE_INVALID` and
+`TAPE_NO_MEMORY` can also signal a failed chunk commit, which is terminal.
 If you cannot tell where a write failed, close the writer.
 
 For a **query**, you can correct a null output pointer and retry.
