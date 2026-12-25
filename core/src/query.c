@@ -126,7 +126,7 @@ static tape_status open_chunk(tape_query* const query, tape_topic_cursor* const 
   if (status != TAPE_OK) {
     return status;
   }
-  const tape_bytes_view messages = cursor->chunk->messages;
+  const tape_bytes_view messages = cursor->chunk->chunk.messages;
   cursor->current = messages.data;
   cursor->end = messages.data + messages.size;
   return TAPE_OK;
