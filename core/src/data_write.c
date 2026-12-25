@@ -148,8 +148,8 @@ tape_status tape_data_append_chunk(
       return TAPE_INVALID;
     }
     raw += m->payload.size;
-    include_time(&publish, m->publish_ts);
-    include_time(&source, m->source_ts);
+    extend_range(&publish, m->publish_ts);
+    extend_range(&source, m->source_ts);
   }
   chunk.publish = publish;
   chunk.source = source;

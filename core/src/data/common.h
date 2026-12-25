@@ -7,6 +7,9 @@ constexpr uint8_t DATA_MAGIC[] = u8"\x89TAPE_DATA\r\n";
 
 static_assert(sizeof(DATA_MAGIC) == MAGIC_SIZE + 1);
 
+// The first allocation for the messages of a topic.
+constexpr size_t MIN_CHUNK_CAPACITY = 4096;
+
 // Followed by the body. Both sizes are equal without compression.
 typedef struct [[gnu::packed]] {
   uint32_t topic_id;
@@ -25,7 +28,7 @@ typedef struct [[gnu::packed]] {
 
 static_assert(sizeof(data_message_header) == 24);
 
-static inline void include_time(tape_time_range* const range, const tape_timestamp stamp) {
+static inline void extend_range(tape_time_range* const range, const tape_timestamp stamp) {
   if (stamp < range->min) {
     range->min = stamp;
   }

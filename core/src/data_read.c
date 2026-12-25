@@ -173,8 +173,8 @@ static tape_status read_chunk(
     if (tape_message_next(&cursor, &m) != TAPE_OK) {
       return TAPE_CORRUPTED;
     }
-    include_time(&publish, m.publish_ts);
-    include_time(&source, m.source_ts);
+    extend_range(&publish, m.publish_ts);
+    extend_range(&source, m.source_ts);
     ++count;
   }
   if (expected
