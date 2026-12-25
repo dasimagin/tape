@@ -1,10 +1,111 @@
+#include "data/tests/test_tape.h"
+
 #include <tape/tape.h>
 
 #include <gtest/gtest.h>
+#include <nlohmann/json.hpp>
 
 #include <cstdlib>
+#include <filesystem>
 #include <string>
+#include <unordered_map>
 #include <utility>
+
+namespace tape::tests {
+
+static Bytes bytes(const std::string& text) {
+  return {reinterpret_cast<const uint8_t*>(text.data()), text.size()};
+}
+
+static void writeTestTape(const std::filesystem::path& path, const TestTape& tape) {
+  auto writer = Writer::open(path);
+  ASSERT_TRUE(writer);
+
+  std::unordered_map<std::string, TypeId> types;
+  for (const TestType& type : tape.types) {
+    const auto id = writer->addType(type.name, type.encoding, bytes(type.schema));
+    ASSERT_TRUE(id);
+    types[type.name] = *id;
+  }
+
+  std::unordered_map<std::string, TopicId> topics;
+  for (const TestTopic& topic : tape.topics) {
+    const auto compression = static_cast<Compression>(topic.compression);
+    const auto id = writer->addTopic(topic.name, types.at(topic.type), compression);
+    ASSERT_TRUE(id);
+    topics[topic.name] = *id;
+  }
+
+  for (const TestMessage& message : tape.messages) {
+    ASSERT_TRUE(writer->write(
+        topics.at(message.topic),
+        bytes(message.payload),
+        message.publish_ts,
+        message.source_ts));
+  }
+  ASSERT_TRUE(writer->close());
+}
+
+static void readTestTape(const std::filesystem::path& path, TestTape& tape) {
+  const auto reader = Reader::open(path);
+  ASSERT_TRUE(reader);
+  tape.uuid = reader->uuid();
+
+  std::unordered_map<TypeId, std::string> types;
+  for (const TypeDescriptor& type : reader->types()) {
+    types[type.id] = type.name;
+    const auto schema = type.schema.value_or(std::vector<uint8_t>{});
+    tape.types.push_back({type.name, type.encoding, {schema.begin(), schema.end()}});
+  }
+
+  std::unordered_map<TopicId, std::string> topics;
+  for (const TopicDescriptor& topic : reader->topics()) {
+    topics[topic.id] = topic.name;
+    const auto compression = static_cast<tape_compression>(topic.compression);
+    tape.topics.push_back({topic.name, types.at(topic.type_id), compression});
+  }
+
+  auto query = reader->query();
+  ASSERT_TRUE(query);
+  while (true) {
+    const auto message = query->next();
+    ASSERT_TRUE(message);
+    if (!*message) {
+      break;
+    }
+    const auto& [topic_id, publish_ts, source_ts, payload] = **message;
+    tape.messages.push_back(
+        {topics.at(topic_id), publish_ts, source_ts, {payload.begin(), payload.end()}});
+  }
+}
+
+static std::string toJson(const TestTape& tape) { return nlohmann::json(tape).dump(2); }
+
+static void checkReader(const std::string& name) {
+  TestTape actual;
+  readTestTape("data/tests/" + name, actual);
+  EXPECT_EQ(toJson(actual), toJson(loadTestTape(name)));
+}
+
+static void checkWriter(const std::string& name) {
+  const auto path = std::filesystem::path(std::getenv("TEST_TMPDIR")) / name;
+  TestTape expected = loadTestTape(name);
+  writeTestTape(path, expected);
+  TestTape actual;
+  readTestTape(path, actual);
+  expected.uuid = actual.uuid; // the writer generates its own
+  EXPECT_EQ(toJson(actual), toJson(expected));
+}
+
+TEST(Writer, Empty) { checkWriter("empty"); }
+
+TEST(Writer, Basic) { checkWriter("basic"); }
+
+TEST(Reader, Empty) { checkReader("empty"); }
+
+TEST(Reader, Basic) { checkReader("basic"); }
+
+} // namespace tape::tests
 
 class TestOutput final : public tape::Output {
   std::string& closed;

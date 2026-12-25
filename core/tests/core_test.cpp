@@ -1,4 +1,4 @@
-#include "core/tests/test_tape.h"
+#include "data/tests/test_tape.h"
 
 #include <tape/core.h>
 
@@ -15,6 +15,8 @@
 #include <vector>
 
 namespace tape::core::tests {
+
+using namespace tape::tests;
 
 // File contents of a recording.
 struct Files {

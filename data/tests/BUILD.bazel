@@ -1,5 +1,19 @@
+load("@rules_cc//cc:cc_library.bzl", "cc_library")
+
 filegroup(
     name = "tests",
     srcs = glob(["*/*"]),
     visibility = ["//visibility:public"],
+)
+
+cc_library(
+    name = "test_tape",
+    testonly = True,
+    hdrs = ["test_tape.h"],
+    data = [":tests"],
+    visibility = ["//visibility:public"],
+    deps = [
+        "//core:tape",
+        "@nlohmann_json//:json",
+    ],
 )

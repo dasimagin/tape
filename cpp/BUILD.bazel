@@ -23,5 +23,10 @@ cc_test(
     size = "small",
     srcs = ["tests/tape_test.cpp"],
     copts = ["-std=c++23", "-fno-exceptions"],
-    deps = [":tape", "@googletest//:gtest_main"],
+    deps = [
+        ":tape",
+        "//data/tests:test_tape",
+        "@googletest//:gtest_main",
+        "@nlohmann_json//:json",
+    ],
 )

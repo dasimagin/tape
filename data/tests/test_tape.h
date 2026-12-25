@@ -33,7 +33,7 @@ inline void from_json(const nlohmann::json& json, tape_uuid& uuid) {
   }
 }
 
-namespace tape::core::tests {
+namespace tape::tests {
 
 struct TestType {
   std::string name;
@@ -70,4 +70,4 @@ inline TestTape loadTestTape(const std::string& name) {
   return nlohmann::json::parse(file).get<TestTape>();
 }
 
-} // namespace tape::core::tests
+} // namespace tape::tests
