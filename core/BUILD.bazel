@@ -86,10 +86,12 @@ cc_library(
 cc_library(
     name = "data",
     srcs = [
+        "src/data/cache.c",
         "src/data/reader.c",
         "src/data/writer.c",
     ],
     hdrs = [
+        "src/data/cache.h",
         "src/data/common.h",
         "src/data/reader.h",
         "src/data/writer.h",
