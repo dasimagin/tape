@@ -118,6 +118,10 @@ time ranges on both timelines, and byte range in a separate `index` section.
 Readers can fetch and decompress only the chunks that overlap a query.
 They merge chunks with overlapping time ranges to return messages in time order.
 
+For now, neither timestamp may decrease within a topic. This keeps the chunks of
+a topic in time order on both timelines, so readers can use binary search and
+open only one chunk per topic at a time.
+
 Compress each chunk independently using the topic's codec. Messages of the
 same type often share byte patterns, which can improve compression.
 

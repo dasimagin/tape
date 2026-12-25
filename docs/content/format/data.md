@@ -41,6 +41,8 @@ referenced by complete, valid index entries are committed.
 Messages are contiguous. Each occupies `24 + size` bytes, including
 messages with an empty payload. Their sizes sum to `uncompressed_size`.
 
+Within a topic, neither `publish_ts` nor `source_ts` decreases.
+
 Example uncompressed body with one message (27 bytes, hexadecimal).
 
 ```text

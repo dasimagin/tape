@@ -32,7 +32,8 @@ must be a multiple of 60 bytes.
 | `message_count` | `u64` | Number of messages in the chunk |
 
 - **Byte ranges** are nonempty, ordered by offset and disjoint.
-- **Time ranges** are inclusive and may overlap across chunks.
+- **Time ranges** are inclusive. Within a topic, they are ordered on both
+  timelines and may share only a bound. Different topics may overlap.
 
 ## Committing a chunk
 

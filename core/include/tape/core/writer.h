@@ -41,6 +41,7 @@ typedef struct {
     const tape_compression compression,
     tape_topic_id* const id);
 
+// Within a topic, neither timestamp may decrease. Such a message is skipped with TAPE_INVALID.
 [[nodiscard]] tape_status tape_writer_write(
     tape_writer* const writer,
     const tape_message* const message);

@@ -193,6 +193,10 @@ typedef struct tape_writer tape_writer;
 Keep the output contexts alive until `tape_writer_close()` returns.
 `tape_writer_close()` consumes the writer even if writing the last chunk fails.
 
+Within a topic, neither timestamp may decrease. Otherwise,
+`tape_writer_write()` returns `TAPE_INVALID` and skips the message.
+The writer remains usable. Different topics are independent.
+
 ### Limits
 
 The first limit reached ends the current chunk.
