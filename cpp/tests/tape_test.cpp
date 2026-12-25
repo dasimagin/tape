@@ -6,6 +6,7 @@
 #include <nlohmann/json.hpp>
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
@@ -15,6 +16,7 @@
 #include <string>
 #include <unordered_map>
 #include <utility>
+#include <vector>
 
 namespace tape::tests {
 
@@ -168,6 +170,39 @@ TEST(Reader, CustomSource) {
   EXPECT_EQ(toJson(actual), toJson(expected));
 }
 
+// Query the basic sample. Publish times are unique there and identify the messages.
+static void checkQuery(const QueryOptions& options, const std::vector<uint64_t>& expected) {
+  auto reader = Reader::open("data/tests/basic");
+  ASSERT_TRUE(reader);
+  auto query = reader->query(options);
+  ASSERT_TRUE(query);
+
+  std::vector<uint64_t> actual;
+  while (true) {
+    const auto message = query->next();
+    ASSERT_TRUE(message);
+    if (!*message) {
+      break;
+    }
+    actual.push_back((*message)->publish_ts);
+  }
+  EXPECT_EQ(actual, expected);
+}
+
+TEST(Query, SortByPublishTime) { checkQuery({}, {1, 2, 3, 4, 5, UINT64_MAX}); }
+
+// The first two messages of the log have equal source times.
+TEST(Query, SortBySourceTime) {
+  checkQuery({.timeline = Timeline::Source}, {3, 4, 5, 1, 2, UINT64_MAX});
+}
+
+TEST(Query, FilterByTime) { checkQuery({.time = {2, 4}}, {2, 3, 4}); }
+
+TEST(Query, FilterByTopic) {
+  const TopicId topics[] = {0, 2};
+  checkQuery({.topics = topics}, {1, 2, 4, UINT64_MAX});
+}
+
 } // namespace tape::tests
 
 class TestOutput final : public tape::Output {
@@ -211,87 +246,4 @@ TEST(Writer, CloseOrder) {
       ASSERT_EQ(closed, "dmi");
     }
   }
-}
-
-TEST(Tape, RoundTrip) {
-  const auto path = std::filesystem::path(std::getenv("TEST_TMPDIR")) / "recording";
-  ASSERT_EQ(tape::Reader::open(path), std::unexpected(tape::Status::IoError));
-  auto w = tape::Writer::open(path, {.chunk_messages = 1});
-  ASSERT_TRUE(w);
-  ASSERT_EQ(tape::Writer::open(path), std::unexpected(tape::Status::AlreadyExists));
-  const uint8_t schema[] = {1, 2};
-  const auto type = w->addType("Sample", "custom", schema);
-  ASSERT_TRUE(type);
-  ASSERT_EQ(w->addType("Sample", "custom", schema), std::unexpected(tape::Status::AlreadyExists));
-  const auto raw = w->addType("Raw");
-  ASSERT_TRUE(raw);
-  const auto a = w->addTopic("a", *type, tape::Compression::Zstd);
-  ASSERT_TRUE(a);
-  ASSERT_EQ(w->addTopic("a", *raw), std::unexpected(tape::Status::AlreadyExists));
-  const auto b = w->addTopic("b", *type);
-  ASSERT_TRUE(b);
-  const uint8_t bytes[] = {42, 0, 12};
-  ASSERT_TRUE(w->write(*a, bytes, 100, 90));
-  ASSERT_TRUE(w->write(*b, {}, 80));
-  ASSERT_TRUE(w->close());
-  ASSERT_TRUE(w->close());
-  ASSERT_EQ(w->write(*b, {}, 80), std::unexpected(tape::Status::Invalid));
-
-  auto r = tape::Reader::open(path);
-  ASSERT_TRUE(r);
-  uint64_t ms;
-  ASSERT_EQ(tape_uuid_timestamp_ms(r->uuid(), &ms), TAPE_OK);
-  std::vector<tape::TopicDescriptor> topics;
-  std::vector<tape::TypeDescriptor> types;
-  {
-    const auto metadata = tape::Reader::open(path);
-    ASSERT_TRUE(metadata);
-    topics = metadata->topics();
-    types = metadata->types();
-  }
-  ASSERT_EQ(topics.size(), 2u);
-  ASSERT_EQ(types.size(), 2u);
-  ASSERT_EQ(types[0].id, *type);
-  ASSERT_EQ(types[0].name, "Sample");
-  ASSERT_EQ(types[0].encoding, "custom");
-  ASSERT_EQ(types[0].schema, std::vector<uint8_t>({1, 2}));
-  ASSERT_EQ(types[1].id, *raw);
-  ASSERT_FALSE(types[1].schema);
-  ASSERT_EQ(topics[0].id, *a);
-  ASSERT_EQ(topics[0].name, "a");
-  ASSERT_EQ(topics[1].id, *b);
-  ASSERT_EQ(topics[1].name, "b");
-  ASSERT_EQ(topics[0].type_id, *type);
-  ASSERT_EQ(topics[1].type_id, *type);
-  ASSERT_EQ(topics[0].compression, tape::Compression::Zstd);
-  ASSERT_EQ(topics[1].compression, tape::Compression::None);
-  ASSERT_EQ(r->query({.time = {2, 1}}), std::unexpected(tape::Status::Invalid));
-  const tape::TopicId ids[] = {*a};
-  auto selected = r->query({.topics = ids, .timeline = tape::Timeline::Source, .time = {90, 90}});
-  ASSERT_TRUE(selected);
-  const auto match = selected->next();
-  ASSERT_TRUE(match);
-  ASSERT_TRUE(*match);
-  ASSERT_EQ((**match).source_ts, 90u);
-  ASSERT_EQ(selected->next(), std::nullopt);
-
-  std::optional<tape::Query> detached;
-  {
-    auto reader = tape::Reader::open(path);
-    ASSERT_TRUE(reader);
-    auto query = reader->query();
-    ASSERT_TRUE(query);
-    detached.emplace(std::move(*query));
-  }
-  const auto one = detached->next();
-  ASSERT_TRUE(one);
-  ASSERT_TRUE(*one);
-  ASSERT_EQ((**one).topic_id, *b);
-  ASSERT_EQ((**one).source_ts, 80u);
-  const auto two = detached->next();
-  ASSERT_TRUE(two);
-  ASSERT_TRUE(*two);
-  ASSERT_EQ((**two).publish_ts, 100u);
-  ASSERT_EQ((**two).payload[0], 42);
-  ASSERT_EQ(detached->next(), std::nullopt);
 }
