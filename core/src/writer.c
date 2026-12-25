@@ -149,12 +149,16 @@ tape_status tape_writer_write(tape_writer* const writer, const tape_message* con
   }
 
   const tape_topic_id topic = message->topic_id;
+  const tape_chunk_buffer* const chunk = &writer->data_writer.chunks[topic];
+  if (message->publish_ts < chunk->publish.max || message->source_ts < chunk->source.max) {
+    return TAPE_INVALID;
+  }
+
   if (topic != writer->topic && flush(writer, writer->topic) != TAPE_OK) {
     return writer->status;
   }
   writer->topic = topic;
 
-  const tape_chunk_buffer* const chunk = &writer->data_writer.chunks[topic];
   if (!fits(&writer->options, chunk, message) && flush(writer, topic) != TAPE_OK) {
     return writer->status;
   }

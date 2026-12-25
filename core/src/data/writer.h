@@ -19,6 +19,7 @@ typedef struct {
     const tape_message* const message);
 
 // Remove all messages, but keep the memory for the next chunk.
+// The time ranges stay to check the order of the next message.
 void tape_chunk_buffer_clear(tape_chunk_buffer* const buffer);
 
 void tape_chunk_buffer_free(tape_chunk_buffer* const buffer);

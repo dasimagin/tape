@@ -10,11 +10,11 @@
     {"name": "target", "type": "Position", "compression": "none"}
   ],
   "messages": [
-    {"topic": "log", "publish_ts": 1, "source_ts": 7, "payload": "hello"},
-    {"topic": "log", "publish_ts": 2, "source_ts": 6, "payload": ""},
-    {"topic": "position", "publish_ts": 3, "source_ts": 5, "payload": "{\"x\": 1.5, \"y\": 0.5}"},
-    {"topic": "target", "publish_ts": 4, "source_ts": 4, "payload": "{\"x\": 2.5, \"y\": 1.0}"},
-    {"topic": "position", "publish_ts": 5, "source_ts": 3, "payload": "{\"x\": 2.0, \"y\": 0.5}"},
-    {"topic": "log", "publish_ts": 18446744073709551615, "source_ts": 0, "payload": "bye"}
+    {"topic": "log", "publish_ts": 1, "source_ts": 3, "payload": "hello"},
+    {"topic": "log", "publish_ts": 2, "source_ts": 3, "payload": ""},
+    {"topic": "position", "publish_ts": 3, "source_ts": 0, "payload": "{\"x\": 1.5, \"y\": 0.5}"},
+    {"topic": "target", "publish_ts": 4, "source_ts": 1, "payload": "{\"x\": 2.5, \"y\": 1.0}"},
+    {"topic": "position", "publish_ts": 5, "source_ts": 2, "payload": "{\"x\": 2.0, \"y\": 0.5}"},
+    {"topic": "log", "publish_ts": 18446744073709551615, "source_ts": 4, "payload": "bye"}
   ]
 }

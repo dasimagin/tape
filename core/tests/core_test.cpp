@@ -232,23 +232,22 @@ static void checkStats(
 TEST(Stats, Empty) { checkStats("empty", {}, {}); }
 
 TEST(Stats, AllTopics) {
-  checkStats("basic", {}, {.publish = {1, UINT64_MAX}, .source = {0, 7}, .message_count = 6});
+  checkStats("basic", {}, {.publish = {1, UINT64_MAX}, .source = {0, 4}, .message_count = 6});
 }
 
 TEST(Stats, OneTopic) {
-  checkStats("basic", {1}, {.publish = {3, 5}, .source = {3, 5}, .message_count = 2});
+  checkStats("basic", {1}, {.publish = {3, 5}, .source = {0, 2}, .message_count = 2});
 }
 
-// The first chunk of the log has source times 7 and 6 in write order.
+// The first two messages of the log have equal source times.
 TEST(Query, SourceTime) {
   Files files = loadFiles("basic");
   tape_reader* const reader = openReader(files);
-  const tape_topic_id log = 0;
   const tape_query_options options = {
-      .topics = &log,
-      .topic_count = 1,
+      .topics = nullptr,
+      .topic_count = 0,
       .timeline = TAPE_SOURCE_TIME,
-      .time = {6, 7},
+      .time = {3, 3},
       .include_previous = false,
   };
   tape_query* query = nullptr;
@@ -257,9 +256,9 @@ TEST(Query, SourceTime) {
   std::vector<uint64_t> times;
   tape_message message;
   while (tape_query_next(query, &message) == TAPE_OK) {
-    times.push_back(message.source_ts);
+    times.push_back(message.publish_ts);
   }
-  EXPECT_EQ(times, (std::vector<uint64_t>{6, 7}));
+  EXPECT_EQ(times, (std::vector<uint64_t>{1, 2}));
 
   tape_query_close(query);
   tape_reader_close(reader);
