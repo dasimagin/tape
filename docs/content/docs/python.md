@@ -12,9 +12,146 @@ bazel run //py/examples:writer -- "$recording"
 bazel run //py/examples:reader -- "$recording"
 ```
 
+## Common
+
+Before writing a message, register its type once per tape. Multiple
+topics can share the same type.
+
+```python
+@dataclass(frozen=True, slots=True)
+class TypeDescriptor:
+    id: int
+    name: str
+    encoding: str
+    schema: bytes | None
+```
+
+Next, associate the type with a unique topic name and choose how to
+compress its chunks. For example, `/imu/front` and `/imu/rear` can share
+a type but use different compression settings.
+
+```python
+class Compression(IntEnum):
+    NONE = 0
+    LZ4 = 1
+    ZSTD = 2
+
+@dataclass(frozen=True, slots=True)
+class TopicDescriptor:
+    id: int
+    name: str
+    type_id: int
+    compression: Compression
+```
+
+Reusing a topic or type name raises `ValueError`.
+
 ## Writer
 
+Choose where to store the tape when you open the writer. Use it in a `with`
+statement or call `close()` to finish the recording.
+
+- **Local files:** `tape.Writer(path)` creates a directory containing
+  `meta`, `index` and `data`. If the directory exists, it raises
+  `FileExistsError`.
+- **Custom storage:** Pass your own [`tape.Sink`](#sink) to `tape.Writer()`.
+
+```python
+class Writer:
+    def __init__(
+        self,
+        target: str | os.PathLike | Sink,
+        *,
+        uuid: UUID | None = None,
+        chunk_bytes: int = 1 << 20,
+        chunk_messages: int | None = None,
+        chunk_duration_ns: int | None = None,
+    ): ...
+
+    def add_type(
+        self,
+        name: str,
+        encoding: str = "raw",
+        schema: bytes | None = None,
+    ) -> int: ...
+
+    def add_topic(
+        self,
+        name: str,
+        type_id: int,
+        compression: Compression = Compression.NONE,
+    ) -> int: ...
+
+    def write(
+        self,
+        topic_id: int,
+        payload: Buffer,
+        publish_ts: int,
+        source_ts: int | None = None,
+    ) -> None: ...
+
+    def close(self) -> None: ...
+```
+
+`add_type()` and `add_topic()` return the ID of the new type or topic.
+
+Within a topic, neither timestamp may decrease. Otherwise, `write()` raises
+`ValueError` and skips the message. The writer remains usable.
+Different topics are independent.
+
+### Options
+
+The strictest enabled limit wins. The writer ends the chunk as soon as
+it reaches any limit, or before the next message would exceed one.
+
+- **`uuid`** identifies the recording and must be a UUIDv7. A new one is
+  generated if omitted.
+- **`chunk_bytes`** limits the size of uncompressed messages including
+  their headers in a chunk.
+- **`chunk_messages`** limits the number of messages per chunk.
+- **`chunk_duration_ns`** limits the span between the earliest and latest
+  `publish_ts` values in a chunk, in nanoseconds.
+
+`chunk_bytes` must be positive. `None` disables any other limit.
+A single oversized message stays intact in its own chunk.
+
+### Example
+
+Both timestamps are in nanoseconds. Omit `source_ts` to use `publish_ts`
+for both.
+
 {{< example "py/examples/writer.py" "python" >}}
+
+### Sink
+
+A sink groups three independent, append-only outputs. The writer sends
+type and topic definitions to `meta`, message chunks to `data` and the
+location of each committed chunk to `index`.
+
+```python
+class Output(Protocol):
+    def write(self, data: bytes, /) -> int: ...
+
+@dataclass(frozen=True, slots=True)
+class Sink:
+    meta: Output
+    index: Output
+    data: Output
+```
+
+Any binary file object can serve as an output. Each output starts empty.
+`write()` returns the number of bytes written. The writer retries short
+writes. If `write()` raises an exception, the writer raises it to the caller
+and cannot be used again.
+
+The caller owns the outputs and closes them after the writer closes.
+
+```python
+sink = tape.Sink(meta=io.BytesIO(), index=io.BytesIO(), data=io.BytesIO())
+with tape.Writer(sink) as writer:
+    ...
+data = sink.data.getvalue()
+```
 
 ## Reader
 
