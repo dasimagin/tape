@@ -185,6 +185,14 @@ class Reader:
     @property
     def stats(self) -> TopicStats: ...
 
+    def query(
+        self,
+        *,
+        topics: Iterable[str] | None = None,
+        timeline: Timeline = Timeline.PUBLISH,
+        time: TimeRange | None = None,
+    ) -> Iterator[Message]: ...
+
     def close(self) -> None: ...
 ```
 
@@ -227,6 +235,32 @@ class TopicStats:
 
 `total` covers all topics. `topic()` returns `None` if there is no such
 topic. The ranges are zero if there are no messages.
+
+### Queries
+
+Select messages by topic name and time. Omit `topics` to select all topics
+and `time` to select the whole recording. An empty topic list selects no
+messages. Both time bounds are inclusive.
+
+```python
+class Timeline(IntEnum):
+    PUBLISH = 0
+    SOURCE = 1
+
+@dataclass(frozen=True, slots=True)
+class Message:
+    topic_id: int
+    publish_ts: int
+    source_ts: int
+    payload: bytes
+```
+
+`query()` returns the matching messages in time order on the selected
+timeline. Messages of one topic with equal timestamps keep their write order.
+An unknown topic name raises `ValueError`.
+
+Payloads are copies and remain valid after the reader closes. Reading the
+next message of a query after `close()` raises `ValueError`.
 
 ### Example
 
