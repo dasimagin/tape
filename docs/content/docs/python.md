@@ -49,7 +49,8 @@ Reusing a topic or type name raises `ValueError`.
 ## Writer
 
 Choose where to store the tape when you open the writer. Use it in a `with`
-statement or call `close()` to finish the recording.
+statement or call `close()` to finish the recording. Otherwise, the writer
+closes when it is destroyed and logs any error to the `tape` logger.
 
 - **Local files:** `tape.Writer(path)` creates a directory containing
   `meta`, `index` and `data`. If the directory exists, it raises
@@ -154,5 +155,79 @@ data = sink.data.getvalue()
 ```
 
 ## Reader
+
+Open a complete recording and keep its files unchanged while reading.
+Use the reader in a `with` statement or call `close()` to release them.
+
+- **Local files:** `tape.Reader(path)` opens a directory containing `meta`,
+  `index` and `data`.
+- **Custom storage:** Pass your own `tape.Source` to `tape.Reader()`.
+
+```python
+class Reader:
+    def __init__(
+        self,
+        source: str | os.PathLike | Source,
+        *,
+        max_chunk_bytes: int = 256 << 20,
+        max_cache_bytes: int = 256 << 20,
+    ): ...
+
+    @property
+    def uuid(self) -> UUID: ...
+
+    @property
+    def types(self) -> list[TypeDescriptor]: ...
+
+    @property
+    def topics(self) -> list[TopicDescriptor]: ...
+
+    @property
+    def stats(self) -> TopicStats: ...
+
+    def close(self) -> None: ...
+```
+
+The index of a type or topic in its list is its ID.
+
+Use a reader and its queries from one thread at a time.
+
+### Memory limits
+
+- **`max_chunk_bytes`** limits the size of a single chunk, both compressed
+  and uncompressed. Reading a larger chunk raises `ValueError`.
+- **`max_cache_bytes`** limits the uncompressed chunks kept in memory, so
+  that queries over the same time do not read them again. Chunks in use by
+  open queries stay in memory even above the limit. Set it to zero to keep
+  only them.
+
+### Statistics
+
+Get the time ranges on both timelines and the number of messages without
+reading `data`.
+
+```python
+@dataclass(frozen=True, slots=True)
+class TimeRange:
+    min: int
+    max: int
+
+@dataclass(frozen=True, slots=True)
+class TopicStat:
+    publish: TimeRange
+    source: TimeRange
+    message_count: int
+
+class TopicStats:
+    @property
+    def total(self) -> TopicStat: ...
+
+    def topic(self, topic_id: int) -> TopicStat | None: ...
+```
+
+`total` covers all topics. `topic()` returns `None` if there is no such
+topic. The ranges are zero if there are no messages.
+
+### Example
 
 {{< example "py/examples/reader.py" "python" >}}
