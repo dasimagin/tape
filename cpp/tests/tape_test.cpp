@@ -82,9 +82,11 @@ static void readTestTape(const std::filesystem::path& path, TestTape& tape) {
 static std::string toJson(const TestTape& tape) { return nlohmann::json(tape).dump(2); }
 
 static void checkReader(const std::string& name) {
+  TestTape expected = loadTestTape(name);
+  sortMessages(expected);
   TestTape actual;
   readTestTape("data/tests/" + name, actual);
-  EXPECT_EQ(toJson(actual), toJson(loadTestTape(name)));
+  EXPECT_EQ(toJson(actual), toJson(expected));
 }
 
 static void checkWriter(const std::string& name) {
@@ -94,6 +96,7 @@ static void checkWriter(const std::string& name) {
   TestTape actual;
   readTestTape(path, actual);
   expected.uuid = actual.uuid; // the writer generates its own
+  sortMessages(expected);
   EXPECT_EQ(toJson(actual), toJson(expected));
 }
 
@@ -101,9 +104,13 @@ TEST(Writer, Empty) { checkWriter("empty"); }
 
 TEST(Writer, Basic) { checkWriter("basic"); }
 
+TEST(Writer, Complex) { checkWriter("complex"); }
+
 TEST(Reader, Empty) { checkReader("empty"); }
 
 TEST(Reader, Basic) { checkReader("basic"); }
+
+TEST(Reader, Complex) { checkReader("complex"); }
 
 } // namespace tape::tests
 

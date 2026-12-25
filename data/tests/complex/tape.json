@@ -1,0 +1,30 @@
+{
+  "uuid": "0123456789ab7cde8f1032547698badc",
+  "types": [
+    {"name": "Vector", "encoding": "json", "schema": "{\"x\": \"float\", \"y\": \"float\"}"},
+    {"name": "Image", "encoding": "raw", "schema": ""},
+    {"name": "Text", "encoding": "utf8", "schema": ""}
+  ],
+  "topics": [
+    {"name": "imu", "type": "Vector", "compression": "lz4"},
+    {"name": "camera", "type": "Image", "compression": "zstd"},
+    {"name": "gps", "type": "Vector", "compression": "none"},
+    {"name": "event", "type": "Text", "compression": "none"}
+  ],
+  "messages": [
+    {"topic": "imu", "publish_ts": 10, "source_ts": 9, "payload": "{\"x\": 1.0, \"y\": 0.1}"},
+    {"topic": "camera", "publish_ts": 5, "source_ts": 1, "payload": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"},
+    {"topic": "imu", "publish_ts": 11, "source_ts": 10, "payload": "{\"x\": 1.1, \"y\": 0.1}"},
+    {"topic": "camera", "publish_ts": 20, "source_ts": 16, "payload": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"},
+    {"topic": "imu", "publish_ts": 12, "source_ts": 11, "payload": "{\"x\": 1.2, \"y\": 0.1}"},
+    {"topic": "gps", "publish_ts": 12, "source_ts": 10, "payload": "{\"x\": 7.0, \"y\": 8.0}"},
+    {"topic": "gps", "publish_ts": 25, "source_ts": 23, "payload": "{\"x\": 7.5, \"y\": 8.5}"},
+    {"topic": "imu", "publish_ts": 30, "source_ts": 29, "payload": "{\"x\": 3.0, \"y\": 0.3}"},
+    {"topic": "imu", "publish_ts": 31, "source_ts": 30, "payload": "{\"x\": 3.1, \"y\": 0.3}"},
+    {"topic": "camera", "publish_ts": 31, "source_ts": 27, "payload": "cccccccccccccccccccccccccccccccc"},
+    {"topic": "camera", "publish_ts": 45, "source_ts": 41, "payload": "dddddddddddddddddddddddddddddddd"},
+    {"topic": "imu", "publish_ts": 50, "source_ts": 49, "payload": "{\"x\": 5.0, \"y\": 0.5}"},
+    {"topic": "event", "publish_ts": 100, "source_ts": 100, "payload": "start"},
+    {"topic": "event", "publish_ts": 101, "source_ts": 101, "payload": "stop"}
+  ]
+}

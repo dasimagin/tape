@@ -201,7 +201,8 @@ static TestTape readTestTape(Files files) {
 static std::string toJson(const TestTape& tape) { return nlohmann::json(tape).dump(2); }
 
 static void checkReader(const std::string& name) {
-  const TestTape expected = loadTestTape(name);
+  TestTape expected = loadTestTape(name);
+  sortMessages(expected);
   const TestTape actual = readTestTape(loadFiles(name));
   EXPECT_EQ(toJson(actual), toJson(expected));
 }
@@ -210,9 +211,13 @@ TEST(Writer, Empty) { checkWriter("empty"); }
 
 TEST(Writer, Basic) { checkWriter("basic"); }
 
+TEST(Writer, Complex) { checkWriter("complex"); }
+
 TEST(Reader, Empty) { checkReader("empty"); }
 
 TEST(Reader, Basic) { checkReader("basic"); }
+
+TEST(Reader, Complex) { checkReader("complex"); }
 
 static void checkStats(
     const std::string& name,

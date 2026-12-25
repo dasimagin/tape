@@ -4,10 +4,13 @@
 
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <format>
 #include <fstream>
 #include <string>
+#include <unordered_map>
+#include <utility>
 #include <vector>
 
 NLOHMANN_JSON_SERIALIZE_ENUM(
@@ -68,6 +71,17 @@ NLOHMANN_DEFINE_TYPE_NON_INTRUSIVE(TestTape, uuid, types, topics, messages)
 inline TestTape loadTestTape(const std::string& name) {
   std::ifstream file("data/tests/" + name + "/tape.json");
   return nlohmann::json::parse(file).get<TestTape>();
+}
+
+// Put messages in the order of a publish time query. Equal times are ordered by topic ID.
+inline void sortMessages(TestTape& tape) {
+  std::unordered_map<std::string, size_t> topics;
+  for (size_t i = 0; i < tape.topics.size(); ++i) {
+    topics[tape.topics[i].name] = i;
+  }
+  std::ranges::stable_sort(tape.messages, {}, [&](const TestMessage& message) {
+    return std::pair(message.publish_ts, topics.at(message.topic));
+  });
 }
 
 } // namespace tape::tests
