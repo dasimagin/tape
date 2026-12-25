@@ -48,20 +48,18 @@ Reusing a topic or type name raises `ValueError`.
 
 ## Writer
 
-Choose where to store the tape when you open the writer. Use it in a `with`
-statement or call `close()` to finish the recording. Otherwise, the writer
-closes when it is destroyed and logs any error to the `tape` logger.
+`tape.Writer(path)` creates a directory containing `meta`, `index` and
+`data`. If the directory exists, it raises `FileExistsError`.
 
-- **Local files:** `tape.Writer(path)` creates a directory containing
-  `meta`, `index` and `data`. If the directory exists, it raises
-  `FileExistsError`.
-- **Custom storage:** Pass your own [`tape.Sink`](#sink) to `tape.Writer()`.
+Use the writer in a `with` statement or call `close()` to finish the
+recording. Otherwise, the writer closes when it is destroyed and logs any
+error to the `tape` logger.
 
 ```python
 class Writer:
     def __init__(
         self,
-        target: str | os.PathLike | Sink,
+        path: str | os.PathLike,
         *,
         uuid: UUID | None = None,
         chunk_bytes: int = 1 << 20,
@@ -123,51 +121,17 @@ for both.
 
 {{< example "py/examples/writer.py" "python" >}}
 
-### Sink
-
-A sink groups three independent, append-only outputs. The writer sends
-type and topic definitions to `meta`, message chunks to `data` and the
-location of each committed chunk to `index`.
-
-```python
-class Output(Protocol):
-    def write(self, data: bytes, /) -> int: ...
-
-@dataclass(frozen=True, slots=True)
-class Sink:
-    meta: Output
-    index: Output
-    data: Output
-```
-
-Any binary file object can serve as an output. Each output starts empty.
-`write()` returns the number of bytes written. The writer retries short
-writes. If `write()` raises an exception, the writer raises it to the caller
-and cannot be used again.
-
-The caller owns the outputs and closes them after the writer closes.
-
-```python
-sink = tape.Sink(meta=io.BytesIO(), index=io.BytesIO(), data=io.BytesIO())
-with tape.Writer(sink) as writer:
-    ...
-data = sink.data.getvalue()
-```
-
 ## Reader
 
+`tape.Reader(path)` opens a directory containing `meta`, `index` and `data`.
 Open a complete recording and keep its files unchanged while reading.
 Use the reader in a `with` statement or call `close()` to release them.
-
-- **Local files:** `tape.Reader(path)` opens a directory containing `meta`,
-  `index` and `data`.
-- **Custom storage:** Pass your own `tape.Source` to `tape.Reader()`.
 
 ```python
 class Reader:
     def __init__(
         self,
-        source: str | os.PathLike | Source,
+        path: str | os.PathLike,
         *,
         max_chunk_bytes: int = 256 << 20,
         max_cache_bytes: int = 256 << 20,
