@@ -106,7 +106,10 @@ API tape_reader* open_reader(
       .index = {(void*)1, read_bytes, index_size},
       .data = {(void*)2, read_bytes, data_size},
   };
-  const tape_reader_options options = {.max_chunk_bytes = limit};
+  const tape_reader_options options = {
+      .max_chunk_bytes = limit,
+      .max_cache_bytes = 256 << 20,
+  };
   if (tape_reader_open(&source, &options, &r) != TAPE_OK) {
     return nullptr;
   }
@@ -137,7 +140,7 @@ API tape_reader* open_reader(
 }
 
 API tape_query* query(
-    const tape_reader* const r,
+    tape_reader* const r,
     const uint32_t* const ids,
     const size_t count,
     const int timeline,

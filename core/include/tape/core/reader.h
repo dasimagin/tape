@@ -13,6 +13,7 @@ typedef struct tape_query tape_query;
 
 typedef struct {
   size_t max_chunk_bytes; // limit for both compressed and uncompressed chunk bodies
+  size_t max_cache_bytes; // limit for uncompressed chunks kept for later queries
 } tape_reader_options;
 
 [[nodiscard]] tape_status tape_reader_open(
@@ -50,7 +51,7 @@ typedef struct {
 
 // The query copies the options. Close queries before closing the reader.
 [[nodiscard]] tape_status tape_reader_query(
-    const tape_reader* const reader,
+    tape_reader* const reader,
     const tape_query_options* const options,
     tape_query** const out);
 

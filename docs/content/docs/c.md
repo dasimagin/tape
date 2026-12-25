@@ -267,6 +267,7 @@ typedef struct tape_reader tape_reader;
 
 typedef struct {
   size_t max_chunk_bytes;
+  size_t max_cache_bytes;
 } tape_reader_options;
 
 [[nodiscard]] tape_status tape_reader_open(
@@ -278,9 +279,13 @@ void tape_reader_close(tape_reader* const reader);
 ```
 
 The reader copies the [source](#source) and options. Pass `nullptr` for
-`options` to use the default limit of 256 MiB. Both the compressed and
+`options` to use the default limits of 256 MiB. Both the compressed and
 uncompressed body of each chunk must fit within `max_chunk_bytes`. Close all
 queries before closing the reader.
+
+The reader keeps up to `max_cache_bytes` of uncompressed chunks in memory, so
+that queries over the same time do not read them again. Chunks in use by open
+queries stay in memory even above the limit. Set it to zero to keep only them.
 
 ### Source
 
@@ -312,8 +317,8 @@ Return zero at EOF or a negative value on error. An unexpected EOF returns
 `TAPE_CORRUPTED`. A failed callback returns `TAPE_IO_ERROR`.
 
 The caller owns the inputs and keeps their contexts alive until
-`tape_reader_close()` returns. Queries on separate threads may call
-the same input concurrently.
+`tape_reader_close()` returns. Use a reader and its queries from one thread
+at a time. Open a separate reader for each thread to read in parallel.
 
 ### Statistics
 
@@ -349,7 +354,7 @@ typedef struct {
 } tape_query_options;
 
 [[nodiscard]] tape_status tape_reader_query(
-    const tape_reader* const reader,
+    tape_reader* const reader,
     const tape_query_options* const options,
     tape_query** const out);
 

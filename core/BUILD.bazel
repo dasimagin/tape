@@ -108,7 +108,10 @@ cc_library(
 cc_library(
     name = "tape",
     srcs = [
+        "src/query.c",
+        "src/query.h",
         "src/reader.c",
+        "src/reader.h",
         "src/writer.c",
     ],
     conlyopts = C23,

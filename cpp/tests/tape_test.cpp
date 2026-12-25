@@ -122,12 +122,12 @@ TEST(Tape, RoundTrip) {
   const auto one = detached->next();
   ASSERT_TRUE(one);
   ASSERT_TRUE(*one);
-  ASSERT_EQ((**one).publish_ts, 100u);
-  ASSERT_EQ((**one).payload[0], 42);
+  ASSERT_EQ((**one).topic_id, *b);
+  ASSERT_EQ((**one).source_ts, 80u);
   const auto two = detached->next();
   ASSERT_TRUE(two);
   ASSERT_TRUE(*two);
-  ASSERT_EQ((**two).topic_id, *b);
-  ASSERT_EQ((**two).source_ts, 80u);
+  ASSERT_EQ((**two).publish_ts, 100u);
+  ASSERT_EQ((**two).payload[0], 42);
   ASSERT_EQ(detached->next(), std::nullopt);
 }

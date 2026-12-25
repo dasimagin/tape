@@ -22,14 +22,23 @@ typedef struct [[gnu::packed]] {
 
 static_assert(sizeof(tape_chunk_descriptor) == 60);
 
-// All chunks of one recording in write order.
+// Chunks of one topic in time order.
+typedef struct {
+  tape_chunk_descriptor* chunks;
+  size_t count;
+} tape_topic_chunks;
+
+// All chunks of one recording, grouped by topic.
 typedef struct {
   tape_uuid uuid;
-  tape_chunk_descriptor* chunks;
-  size_t chunk_count;
+  tape_topic_chunks* topics; // indexed by topic ID
+  size_t topic_count;
 } tape_index;
 
 static inline void tape_index_free(tape_index* const index) {
-  free(index->chunks);
+  for (size_t i = 0; i < index->topic_count; ++i) {
+    free(index->topics[i].chunks);
+  }
+  free(index->topics);
   *index = (tape_index){};
 }

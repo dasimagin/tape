@@ -68,7 +68,10 @@ Result<Reader> Reader::open(const std::filesystem::path& path, const size_t max_
     return std::unexpected(result.error());
   }
   const tape_source source{input(s->meta), input(s->index), input(s->data)};
-  const tape_reader_options options{max_chunk_bytes};
+  const tape_reader_options options{
+      .max_chunk_bytes = max_chunk_bytes,
+      .max_cache_bytes = 256 << 20,
+  };
   const auto status = tape_reader_open(&source, &options, &s->reader);
   if (status != TAPE_OK) {
     return std::unexpected(static_cast<Status>(status));

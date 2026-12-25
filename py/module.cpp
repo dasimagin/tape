@@ -187,7 +187,10 @@ struct Reader {
     {
       const nb::gil_scoped_release release;
       const tape_source source{meta.input(), index.input(), data.input()};
-      const tape_reader_options options{limit};
+      const tape_reader_options options{
+          .max_chunk_bytes = limit,
+          .max_cache_bytes = 256 << 20,
+      };
       status = tape_reader_open(&source, &options, &reader);
     }
     check(status);
