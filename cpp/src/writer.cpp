@@ -20,6 +20,12 @@ tape_output makeOutputStream(Output* const stream) {
   };
 }
 
+bool isValid(const WriterOptions& options) {
+  uint64_t ms; // only UUIDv7 has a timestamp
+  return options.chunk_bytes
+      && (!options.uuid || tape_uuid_timestamp_ms(*options.uuid, &ms) == TAPE_OK);
+}
+
 } // namespace
 
 struct Writer::Impl {
@@ -50,7 +56,7 @@ Writer& Writer::operator=(Writer&&) noexcept = default;
 Writer::~Writer() = default;
 
 Result<Writer> Writer::open(const std::filesystem::path& path, const WriterOptions& options) {
-  if (!options.chunk_bytes) {
+  if (!isValid(options)) {
     return std::unexpected(Status::Invalid);
   }
   auto sink = detail::makeFileSink(path);
@@ -61,11 +67,13 @@ Result<Writer> Writer::open(const std::filesystem::path& path, const WriterOptio
 }
 
 Result<Writer> Writer::open(Sink sink, const WriterOptions& options) {
-  if (!sink.meta || !sink.index || !sink.data || !options.chunk_bytes) {
+  if (!sink.meta || !sink.index || !sink.data || !isValid(options)) {
     return std::unexpected(Status::Invalid);
   }
   Uuid uuid;
-  if (const auto result = detail::check(tape_uuid_generate(&uuid)); !result) {
+  if (options.uuid) {
+    uuid = *options.uuid;
+  } else if (const auto result = detail::check(tape_uuid_generate(&uuid)); !result) {
     return std::unexpected(result.error());
   }
   auto impl = std::make_unique<Impl>();

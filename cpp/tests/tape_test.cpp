@@ -23,7 +23,7 @@ static Bytes bytes(const std::string& text) {
 }
 
 static void writeTestTape(const std::filesystem::path& path, const TestTape& tape) {
-  auto writer = Writer::open(path);
+  auto writer = Writer::open(path, {.uuid = tape.uuid});
   ASSERT_TRUE(writer);
 
   std::unordered_map<std::string, TypeId> types;
@@ -99,7 +99,6 @@ static void checkWriter(const std::string& name) {
   writeTestTape(path, expected);
   TestTape actual;
   readTestTape(Reader::open(path), actual);
-  expected.uuid = actual.uuid; // the writer generates its own
   sortMessages(expected);
   EXPECT_EQ(toJson(actual), toJson(expected));
 }

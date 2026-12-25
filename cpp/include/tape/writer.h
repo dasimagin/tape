@@ -5,6 +5,7 @@
 
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string_view>
 
 namespace tape {
@@ -12,6 +13,7 @@ namespace tape {
 // Zero disables a limit, but chunk_bytes must be positive.
 // A single message may exceed a limit.
 struct WriterOptions {
+  std::optional<Uuid> uuid = std::nullopt; // UUIDv7, generated if omitted
   size_t chunk_bytes = 1 << 20;
   size_t chunk_messages = 0;
   uint64_t chunk_duration_ns = 0; // publish timeline

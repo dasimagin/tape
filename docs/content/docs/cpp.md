@@ -91,20 +91,22 @@ Within a topic, neither timestamp may decrease. Otherwise, `write()` returns
 `tape::Status::Invalid` and skips the message. The writer remains usable.
 Different topics are independent.
 
-### Limits
+### Options
 
-Set chunk limits in `tape::WriterOptions`.
+Set the recording UUID and chunk limits in `tape::WriterOptions`.
 The strictest enabled limit wins. The writer ends the chunk as soon as
 it reaches any limit, or before the next message would exceed one.
 
 ```cpp
 struct WriterOptions {
+  std::optional<Uuid> uuid = std::nullopt; // generated if omitted
   size_t chunk_bytes = 1 << 20;
   size_t chunk_messages = 0;
   uint64_t chunk_duration_ns = 0;
 };
 ```
 
+- **`uuid`** identifies the recording and must be a UUIDv7.
 - **`chunk_bytes`** limits the size of uncompressed messages including
   their headers in a chunk.
 - **`chunk_messages`** limits the number of messages per chunk.
