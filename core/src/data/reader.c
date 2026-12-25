@@ -23,7 +23,7 @@ tape_status tape_chunk_read(
   if (!tape_buffer_reserve(&chunk->stored, size)) {
     return TAPE_NO_MEMORY;
   }
-  const tape_status status = read_at(input, descriptor->offset, chunk->stored.data, size);
+  const tape_status status = tape_read_at(input, descriptor->offset, chunk->stored.data, size);
   if (status != TAPE_OK) {
     return status;
   }

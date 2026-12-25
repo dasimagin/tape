@@ -51,7 +51,7 @@ tape_status tape_data_writer_open(
     const tape_output output,
     tape_data_writer* const out) {
   *out = (tape_data_writer){.output = output, .offset = sizeof(file_header)};
-  return write_header(DATA_MAGIC, uuid, output);
+  return tape_write_header(DATA_MAGIC, uuid, output);
 }
 
 tape_status tape_data_writer_add_topic(tape_data_writer* const writer) {
@@ -89,8 +89,8 @@ tape_status tape_data_writer_flush(
       .compressed_size = body.size,
       .uncompressed_size = messages.size,
   };
-  const bool written = loop_write(writer->output, &header, sizeof(header))
-      && loop_write(writer->output, body.data, body.size);
+  const bool written = tape_loop_write(writer->output, &header, sizeof(header))
+      && tape_loop_write(writer->output, body.data, body.size);
   if (!written) {
     return TAPE_IO_ERROR;
   }

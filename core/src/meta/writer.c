@@ -11,7 +11,7 @@ tape_status tape_meta_writer_open(
     const tape_output output,
     tape_meta_writer* const out) {
   *out = (tape_meta_writer){.meta = {.uuid = uuid}, .output = output};
-  return write_header(META_MAGIC, uuid, output);
+  return tape_write_header(META_MAGIC, uuid, output);
 }
 
 static tape_status write_type(const tape_output output, const tape_type_descriptor* const type) {
@@ -25,10 +25,10 @@ static tape_status write_type(const tape_output output, const tape_type_descript
       .name_size = (uint32_t)type->name.size,
       .schema_size = (uint32_t)type->schema.size,
   };
-  const bool written = loop_write(output, &record, sizeof(record))
-      && loop_write(output, type->encoding.data, type->encoding.size)
-      && loop_write(output, type->name.data, type->name.size)
-      && loop_write(output, type->schema.data, type->schema.size);
+  const bool written = tape_loop_write(output, &record, sizeof(record))
+      && tape_loop_write(output, type->encoding.data, type->encoding.size)
+      && tape_loop_write(output, type->name.data, type->name.size)
+      && tape_loop_write(output, type->schema.data, type->schema.size);
   return written ? TAPE_OK : TAPE_IO_ERROR;
 }
 
@@ -92,8 +92,8 @@ static tape_status write_topic(const tape_output output, const tape_topic_descri
       .compression = topic->compression,
       .name_size = (uint32_t)topic->name.size,
   };
-  const bool written = loop_write(output, &record, sizeof(record))
-      && loop_write(output, topic->name.data, topic->name.size);
+  const bool written = tape_loop_write(output, &record, sizeof(record))
+      && tape_loop_write(output, topic->name.data, topic->name.size);
   return written ? TAPE_OK : TAPE_IO_ERROR;
 }
 

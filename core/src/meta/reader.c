@@ -129,9 +129,9 @@ tape_status tape_meta_read(const tape_input* const input, tape_meta* const out) 
   if (!bytes) {
     return TAPE_NO_MEMORY;
   }
-  tape_status status = read_at(input, 0, bytes, size);
+  tape_status status = tape_read_at(input, 0, bytes, size);
   if (status == TAPE_OK) {
-    status = read_header(META_MAGIC, (tape_bytes_view){bytes, size}, &out->uuid);
+    status = tape_read_header(META_MAGIC, (tape_bytes_view){bytes, size}, &out->uuid);
   }
   if (status == TAPE_OK) {
     const tape_bytes_view records = {

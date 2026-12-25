@@ -22,9 +22,9 @@ static bool valid_chunks(const tape_index* const index) {
 tape_status tape_index_read(const tape_input* const input, tape_index* const out) {
   *out = (tape_index){};
   uint8_t header[sizeof(file_header)];
-  tape_status status = read_at(input, 0, header, sizeof(header));
+  tape_status status = tape_read_at(input, 0, header, sizeof(header));
   if (status == TAPE_OK) {
-    status = read_header(INDEX_MAGIC, (tape_bytes_view){header, sizeof(header)}, &out->uuid);
+    status = tape_read_header(INDEX_MAGIC, (tape_bytes_view){header, sizeof(header)}, &out->uuid);
   }
   if (status != TAPE_OK) {
     return status;
@@ -44,7 +44,7 @@ tape_status tape_index_read(const tape_input* const input, tape_index* const out
   if (!out->chunks) {
     return TAPE_NO_MEMORY;
   }
-  status = read_at(input, sizeof(header), (uint8_t*)out->chunks, (size_t)size);
+  status = tape_read_at(input, sizeof(header), (uint8_t*)out->chunks, (size_t)size);
   if (status != TAPE_OK) {
     return status;
   }

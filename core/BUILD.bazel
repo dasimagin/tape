@@ -27,11 +27,16 @@ cc_library(
 
 cc_library(
     name = "io",
+    srcs = [
+        "src/header.c",
+        "src/io.c",
+    ],
     hdrs = [
         "src/header.h",
         "src/io.h",
         "src/little_endian_guard.h",
     ],
+    conlyopts = C23,
     deps = [":common"],
 )
 

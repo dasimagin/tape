@@ -3,38 +3,15 @@
 #include "core/src/little_endian_guard.h"
 #include <tape/core/io.h>
 
-static inline bool loop_write(const tape_output output, const void* const data, size_t size) {
-  const uint8_t* p = data;
-  while (size) {
-    const tape_ssize n = output.write(output.context, p, size);
-    if (n <= 0 || (uint64_t)n > size) {
-      return false;
-    }
-    p += n;
-    size -= (size_t)n;
-  }
-  return true;
-}
+// Repeat short writes until all bytes are written. Return false on failure.
+[[nodiscard]] bool tape_loop_write(
+    const tape_output output,
+    const void* const data,
+    const size_t size);
 
-static inline tape_status read_at(
+// Repeat short reads until all bytes are read. Return TAPE_CORRUPTED if the input is too short.
+[[nodiscard]] tape_status tape_read_at(
     const tape_input* const input,
-    uint64_t offset,
-    uint8_t* data,
-    size_t size) {
-  if (offset > input->size || size > input->size - offset) {
-    return TAPE_CORRUPTED;
-  }
-  while (size) {
-    const tape_ssize n = input->read(input->context, offset, data, size);
-    if (n < 0 || (uint64_t)n > size) {
-      return TAPE_IO_ERROR;
-    }
-    if (!n) {
-      return TAPE_CORRUPTED;
-    }
-    data += n;
-    offset += (uint64_t)n;
-    size -= (size_t)n;
-  }
-  return TAPE_OK;
-}
+    const uint64_t offset,
+    uint8_t* const data,
+    const size_t size);

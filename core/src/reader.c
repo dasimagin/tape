@@ -29,12 +29,12 @@ static tape_status check_header(
     const uint8_t* const magic,
     const tape_uuid expected) {
   uint8_t bytes[sizeof(file_header)];
-  tape_status status = read_at(input, 0, bytes, sizeof(bytes));
+  tape_status status = tape_read_at(input, 0, bytes, sizeof(bytes));
   if (status != TAPE_OK) {
     return status;
   }
   tape_uuid uuid;
-  status = read_header(magic, (tape_bytes_view){bytes, sizeof(bytes)}, &uuid);
+  status = tape_read_header(magic, (tape_bytes_view){bytes, sizeof(bytes)}, &uuid);
   if (status != TAPE_OK) {
     return status;
   }

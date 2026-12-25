@@ -3,8 +3,6 @@
 #include "core/src/io.h"
 #include "core/src/uuid.h"
 
-#include <string.h>
-
 constexpr size_t MAGIC_SIZE = 12;
 
 constexpr uint32_t FORMAT_VERSION = 1;
@@ -17,36 +15,13 @@ typedef struct {
 
 static_assert(sizeof(file_header) == 32);
 
-static inline tape_status write_header(
+[[nodiscard]] tape_status tape_write_header(
     const uint8_t* const magic,
     const tape_uuid uuid,
-    const tape_output output) {
-  file_header header = {
-      .version = FORMAT_VERSION,
-      .uuid = uuid,
-  };
-  memcpy(header.magic, magic, sizeof(header.magic));
-  return loop_write(output, &header, sizeof(header)) ? TAPE_OK : TAPE_IO_ERROR;
-}
+    const tape_output output);
 
-static inline tape_status read_header(
+// Check the header at the start of bytes and get its UUID.
+[[nodiscard]] tape_status tape_read_header(
     const uint8_t* const magic,
     const tape_bytes_view bytes,
-    tape_uuid* const uuid) {
-  file_header header;
-  if (bytes.size < sizeof(header)) {
-    return TAPE_CORRUPTED;
-  }
-  memcpy(&header, bytes.data, sizeof(header));
-  if (memcmp(header.magic, magic, sizeof(header.magic))) {
-    return TAPE_CORRUPTED;
-  }
-  if (header.version != FORMAT_VERSION) {
-    return TAPE_UNSUPPORTED;
-  }
-  if (!tape_uuid_is_valid(header.uuid)) {
-    return TAPE_CORRUPTED;
-  }
-  *uuid = header.uuid;
-  return TAPE_OK;
-}
+    tape_uuid* const uuid);
