@@ -144,3 +144,79 @@ struct Sink {
 Implement `tape::Output` for your storage backend and supply one instance
 per stream. Each `write()` must consume the entire buffer or return an
 error.
+
+## Reader
+
+Open a complete recording and keep its files unchanged while reading.
+
+- **Local files:** `tape::Reader::open(path)` opens a directory containing
+  `meta`, `index` and `data`.
+- **Custom storage:** Pass your own `tape::Source` to `tape::Reader::open()`.
+
+```cpp
+class Reader {
+public:
+  static Result<Reader> open(
+      const std::filesystem::path& path,
+      const ReaderOptions& options = {});
+
+  static Result<Reader> open(
+      Source source,
+      const ReaderOptions& options = {});
+
+  Uuid uuid() const;
+
+  std::vector<TopicDescriptor> topics() const;
+
+  std::vector<TypeDescriptor> types() const;
+
+  const TopicStats& stats() const;
+
+  Result<Query> query(const QueryOptions& options = {});
+};
+```
+
+Use a reader and its queries from one thread at a time. Open a separate
+reader for each thread to read in parallel.
+
+### Memory limits
+
+Set memory limits in `tape::ReaderOptions`.
+
+```cpp
+struct ReaderOptions {
+  size_t max_chunk_bytes = 256 << 20;
+  size_t max_cache_bytes = 256 << 20;
+};
+```
+
+- **`max_chunk_bytes`** limits the size of a single chunk, both compressed
+  and uncompressed. Reading a larger chunk returns `tape::Status::TooLarge`.
+- **`max_cache_bytes`** limits the uncompressed chunks kept in memory, so
+  that queries over the same time do not read them again. Chunks in use by
+  open queries stay in memory even above the limit. Set it to zero to keep
+  only them.
+
+### Statistics
+
+Get the time ranges on both timelines and the number of messages without
+reading `data`.
+
+```cpp
+struct TopicStat {
+  TimeRange publish;
+  TimeRange source;
+  uint64_t message_count;
+};
+
+class TopicStats {
+public:
+  const TopicStat& total() const;
+
+  std::optional<TopicStat> topic(const TopicId id) const;
+};
+```
+
+`total()` covers all topics. `topic()` returns an empty optional if there is
+no such topic. The ranges are zero if there are no messages. The reference
+from `stats()` remains valid while the reader is alive.
