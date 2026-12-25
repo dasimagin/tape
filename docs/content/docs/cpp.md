@@ -87,6 +87,10 @@ public:
 };
 ```
 
+Within a topic, neither timestamp may decrease. Otherwise, `write()` returns
+`tape::Status::Invalid` and skips the message. The writer remains usable.
+Different topics are independent.
+
 ### Limits
 
 Set chunk limits in `tape::WriterOptions`.
