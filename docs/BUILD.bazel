@@ -12,6 +12,7 @@ genrule(
     srcs = [
         "//core/examples:writer.c",
         "//cpp/examples:writer.cpp",
+        "//cpp/examples:reader.cpp",
         "//py/examples:writer.py",
         "//py/examples:reader.py",
         "//ts/examples:writer.mts",
@@ -21,6 +22,7 @@ genrule(
     outs = [
         "assets/examples/writer.c",
         "assets/examples/writer.cpp",
+        "assets/examples/reader.cpp",
         "assets/examples/writer.py",
         "assets/examples/reader.py",
         "assets/examples/writer.mts",

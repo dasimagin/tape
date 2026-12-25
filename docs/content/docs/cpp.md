@@ -220,3 +220,45 @@ public:
 `total()` covers all topics. `topic()` returns an empty optional if there is
 no such topic. The ranges are zero if there are no messages. The reference
 from `stats()` remains valid while the reader is alive.
+
+### Queries
+
+Select messages by topic and time. An empty topic list selects all topics.
+Both time bounds are inclusive.
+
+```cpp
+enum class Timeline {
+  Publish = TAPE_PUBLISH_TIME,
+  Source = TAPE_SOURCE_TIME,
+};
+
+struct QueryOptions {
+  std::span<const TopicId> topics = {};
+  Timeline timeline = Timeline::Publish;
+  TimeRange time = {0, UINT64_MAX};
+};
+
+struct Message {
+  TopicId topic_id;
+  Timestamp publish_ts;
+  Timestamp source_ts;
+  Bytes payload;
+};
+
+class Query {
+public:
+  Result<std::optional<Message>> next();
+};
+```
+
+Each call to `next()` returns the next matching message in time order on the
+selected timeline, or an empty optional at the end of the query. Messages of
+one topic with equal timestamps keep their write order. The payload remains
+valid until the next call on that query or until the query is destroyed.
+A query can outlive its reader.
+
+### Example
+
+The example reads the first message and prints its topic ID and payload size.
+
+{{< example "cpp/examples/reader.cpp" "cpp" >}}
