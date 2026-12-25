@@ -13,6 +13,7 @@ cc_library(
     srcs = ["src/uuid.c"],
     hdrs = [
         "src/array.h",
+        "src/buffer.h",
         "src/string.h",
         "src/uuid.h",
     ],
@@ -32,6 +33,18 @@ cc_library(
         "src/little_endian_guard.h",
     ],
     deps = [":common"],
+)
+
+cc_library(
+    name = "compress",
+    srcs = ["src/compress.c"],
+    hdrs = ["src/compress.h"],
+    conlyopts = C23,
+    deps = [
+        ":common",
+        "@lz4//:lz4",
+        "@zstd//:zstd",
+    ],
 )
 
 cc_library(
@@ -70,7 +83,6 @@ cc_library(
         "src/data/writer.c",
         "src/data_internal.h",
         "src/data_read.c",
-        "src/data_write.c",
     ],
     hdrs = [
         "src/data.h",
@@ -80,6 +92,7 @@ cc_library(
     conlyopts = C23,
     deps = [
         ":common",
+        ":compress",
         ":index",
         ":io_internal",
         ":meta",

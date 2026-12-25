@@ -36,15 +36,6 @@ static inline bool reserve_bytes(tape_workspace* const workspace, const size_t s
 // unchanged until close. Do not copy open cursors.
 typedef struct {
   const tape_meta* meta;
-  tape_output output;
-  uint64_t offset;
-  tape_workspace raw;
-  tape_workspace stored;
-  tape_status status;
-} tape_data_writer;
-
-typedef struct {
-  const tape_meta* meta;
   tape_bytes_view buffer;
   size_t max_body_size;
   uint64_t offset;
@@ -56,22 +47,6 @@ typedef struct {
 #ifdef __cplusplus
 extern "C" {
 #endif
-
-// Start a file by writing the file header.
-[[nodiscard]] tape_status tape_data_write_stream(
-    const tape_meta* const meta,
-    const tape_write_fn write,
-    void* const context,
-    tape_data_writer* const writer);
-// On success, entry describes the bytes written. Persist data before
-// committing entry to the index. A stream I/O error is terminal.
-[[nodiscard]] tape_status tape_data_append_chunk(
-    tape_data_writer* const writer,
-    const tape_topic_id topic,
-    const tape_message* const messages,
-    const size_t count,
-    tape_chunk_descriptor* const entry);
-void tape_data_writer_close(tape_data_writer* const writer);
 
 // Verify the UUID against meta. max_body_size limits both stored and decoded
 // bytes per chunk. The input buffer must remain alive and unchanged.
