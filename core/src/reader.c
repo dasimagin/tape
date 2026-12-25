@@ -1,6 +1,5 @@
+#include "core/src/data/reader.h"
 #include "core/src/index/reader.h"
-#include "core/src/data.h"
-#include "core/src/header.h"
 #include "core/src/meta/reader.h"
 #include <tape/core.h>
 
@@ -17,13 +16,11 @@ struct tape_reader {
 struct tape_query {
   const tape_reader* reader;
   size_t next_chunk; // position in the index
-  tape_data_reader data;
+  tape_chunk chunk;
   tape_timeline timeline;
   tape_time_range time;
-  tape_bytes_view messages;
-  tape_chunk_descriptor entry;
   tape_status status;
-  size_t count;
+  size_t topic_count;
   tape_topic_id topics[];
 };
 
@@ -44,6 +41,19 @@ static tape_status check_header(
   return memcmp(uuid.bytes, expected.bytes, sizeof(uuid.bytes)) ? TAPE_CORRUPTED : TAPE_OK;
 }
 
+// Check that both files belong to one recording and all chunks have a topic.
+static bool matches(const tape_index* const index, const tape_meta* const meta) {
+  if (memcmp(index->uuid.bytes, meta->uuid.bytes, sizeof(meta->uuid.bytes))) {
+    return false;
+  }
+  for (size_t i = 0; i < index->chunk_count; ++i) {
+    if (index->chunks[i].topic_id >= meta->topic_count) {
+      return false;
+    }
+  }
+  return true;
+}
+
 tape_status tape_reader_open(
     const tape_source* const source,
     const tape_reader_options* const options,
@@ -55,58 +65,59 @@ tape_status tape_reader_open(
   if (!source || !source->meta.read || !source->index.read || !source->data.read) {
     return TAPE_INVALID;
   }
-  tape_reader* const r = calloc(1, sizeof *r);
-  if (!r) {
+  tape_reader* const reader = calloc(1, sizeof(*reader));
+  if (!reader) {
     return TAPE_NO_MEMORY;
   }
-  r->source = *source;
-  r->options = options ? *options : (tape_reader_options){.max_chunk_bytes = 256 << 20};
-  tape_status status = tape_meta_read(&r->source.meta, &r->meta);
+  reader->source = *source;
+  reader->options = options ? *options : (tape_reader_options){.max_chunk_bytes = 256 << 20};
+  tape_status status = tape_meta_read(&reader->source.meta, &reader->meta);
   if (status == TAPE_OK) {
-    status = tape_index_read(&r->source.index, &r->index);
+    status = tape_index_read(&reader->source.index, &reader->index);
   }
-  if (status == TAPE_OK
-      && memcmp(r->index.uuid.bytes, r->meta.uuid.bytes, sizeof(r->meta.uuid.bytes))) {
+  if (status == TAPE_OK && !matches(&reader->index, &reader->meta)) {
     status = TAPE_CORRUPTED;
   }
   if (status == TAPE_OK) {
-    status = check_header(&r->source.data, DATA_MAGIC, r->meta.uuid);
+    status = check_header(&reader->source.data, DATA_MAGIC, reader->meta.uuid);
   }
   if (status != TAPE_OK) {
-    tape_reader_close(r);
+    tape_reader_close(reader);
     return status;
   }
-  *out = r;
+  *out = reader;
   return TAPE_OK;
 }
 
-tape_uuid tape_reader_uuid(const tape_reader* const r) { return r ? r->meta.uuid : (tape_uuid){}; }
+tape_uuid tape_reader_uuid(const tape_reader* const reader) {
+  return reader ? reader->meta.uuid : (tape_uuid){};
+}
 
-tape_topic_view tape_reader_topics(const tape_reader* const r) {
-  if (!r) {
+tape_topic_view tape_reader_topics(const tape_reader* const reader) {
+  if (!reader) {
     return (tape_topic_view){};
   }
-  return (tape_topic_view){r->meta.topics, r->meta.topic_count};
+  return (tape_topic_view){reader->meta.topics, reader->meta.topic_count};
 }
 
-tape_type_view tape_reader_types(const tape_reader* const r) {
-  if (!r) {
+tape_type_view tape_reader_types(const tape_reader* const reader) {
+  if (!reader) {
     return (tape_type_view){};
   }
-  return (tape_type_view){r->meta.types, r->meta.type_count};
+  return (tape_type_view){reader->meta.types, reader->meta.type_count};
 }
 
-void tape_reader_close(tape_reader* const r) {
-  if (!r) {
+void tape_reader_close(tape_reader* const reader) {
+  if (!reader) {
     return;
   }
-  tape_index_free(&r->index);
-  tape_meta_free(&r->meta);
-  free(r);
+  tape_index_free(&reader->index);
+  tape_meta_free(&reader->meta);
+  free(reader);
 }
 
 tape_status tape_reader_query(
-    const tape_reader* const r,
+    const tape_reader* const reader,
     const tape_query_options* const options,
     tape_query** const out) {
   if (!out) {
@@ -114,7 +125,7 @@ tape_status tape_reader_query(
   }
   *out = nullptr;
   // include_previous is not implemented yet.
-  if (!r
+  if (!reader
       || !options
       || (!options->topics && options->topic_count)
       || options->time.min > options->time.max
@@ -122,128 +133,90 @@ tape_status tape_reader_query(
       || options->include_previous) {
     return TAPE_INVALID;
   }
-  const tape_topic_id* const topics = options->topics;
-  const size_t count = options->topic_count;
-  if (count > (SIZE_MAX - sizeof(tape_query)) / sizeof *topics) {
-    return TAPE_INVALID;
-  }
-  for (size_t i = 0; i < count; ++i) {
-    if (topics[i] >= r->meta.topic_count) {
+  for (size_t i = 0; i < options->topic_count; ++i) {
+    if (options->topics[i] >= reader->meta.topic_count) {
       return TAPE_INVALID;
     }
   }
-  tape_query* const q = calloc(1, sizeof *q + count * sizeof *topics);
-  if (!q) {
+  const size_t topics_size = options->topic_count * sizeof(tape_topic_id);
+  tape_query* const query = calloc(1, sizeof(*query) + topics_size);
+  if (!query) {
     return TAPE_NO_MEMORY;
   }
-  q->reader = r;
-  q->data.meta = &r->meta;
-  q->data.max_body_size = r->options.max_chunk_bytes;
-  q->timeline = options->timeline;
-  q->time = options->time;
-  q->count = count;
-  if (count) {
-    memcpy(q->topics, topics, count * sizeof *topics);
+  query->reader = reader;
+  query->timeline = options->timeline;
+  query->time = options->time;
+  query->topic_count = options->topic_count;
+  if (topics_size) {
+    memcpy(query->topics, options->topics, topics_size);
   }
-  *out = q;
+  *out = query;
   return TAPE_OK;
 }
 
-static bool selected(const tape_query* const q, const tape_topic_id topic) {
-  if (!q->count) {
+static bool has_topic(const tape_query* const query, const tape_topic_id topic) {
+  if (!query->topic_count) {
     return true;
   }
-  for (size_t i = 0; i < q->count; ++i) {
-    if (q->topics[i] == topic) {
+  for (size_t i = 0; i < query->topic_count; ++i) {
+    if (query->topics[i] == topic) {
       return true;
     }
   }
   return false;
 }
 
-static bool overlaps(
-    const tape_query* const q,
-    const tape_time_range publish,
-    const tape_time_range source) {
-  const tape_time_range bounds = q->timeline == TAPE_PUBLISH_TIME ? publish : source;
-  return bounds.min <= q->time.max && q->time.min <= bounds.max;
+// Check that the chunk may have messages for the query.
+static bool overlaps(const tape_query* const query, const tape_chunk_descriptor* const chunk) {
+  const tape_time_range time =
+      query->timeline == TAPE_PUBLISH_TIME ? chunk->publish : chunk->source;
+  return time.min <= query->time.max && query->time.min <= time.max;
 }
 
-static tape_status next_entry(tape_query* const q) {
-  const tape_index* const index = &q->reader->index;
-  while (q->next_chunk < index->chunk_count) {
-    const tape_chunk_descriptor* const chunk = &index->chunks[q->next_chunk++];
-    if (selected(q, chunk->topic_id) && overlaps(q, chunk->publish, chunk->source)) {
-      q->entry = *chunk;
-      return TAPE_OK;
+static tape_status read_next_chunk(tape_query* const query) {
+  const tape_reader* const reader = query->reader;
+  while (query->next_chunk < reader->index.chunk_count) {
+    const tape_chunk_descriptor* const chunk = &reader->index.chunks[query->next_chunk++];
+    if (has_topic(query, chunk->topic_id) && overlaps(query, chunk)) {
+      return tape_chunk_read(
+          &reader->source.data,
+          chunk,
+          reader->meta.topics[chunk->topic_id].compression,
+          reader->options.max_chunk_bytes,
+          &query->chunk);
     }
   }
   return TAPE_EOF;
 }
 
-static tape_status read_chunk(tape_query* const q) {
-  tape_status status = next_entry(q);
-  if (status != TAPE_OK) {
-    return status;
-  }
-  const tape_input* const input = &q->reader->source.data;
-  const uint64_t offset = q->entry.offset;
-  const uint64_t length = q->entry.length;
-  if (length > SIZE_MAX
-      || (length > sizeof(data_chunk_header)
-          && length - sizeof(data_chunk_header) > q->data.max_body_size)) {
-    return TAPE_TOO_LARGE;
-  }
-  if (offset > input->size || length > input->size - offset) {
-    return TAPE_CORRUPTED;
-  }
-  if (!reserve_bytes(&q->data.stored, (size_t)length)) {
-    return TAPE_NO_MEMORY;
-  }
-  uint8_t* const bytes = q->data.stored.data;
-  status = read_at(input, offset, bytes, (size_t)length);
-  if (status != TAPE_OK) {
-    return status;
-  }
-  tape_chunk chunk;
-  status =
-      tape_data_read_range(&q->data, &q->entry, (tape_bytes_view){bytes, (size_t)length}, &chunk);
-  if (status == TAPE_OK) {
-    q->messages = chunk.body;
-  }
-  return status;
-}
-
-tape_status tape_query_next(tape_query* const q, tape_message* const out) {
-  if (!q || !out) {
+tape_status tape_query_next(tape_query* const query, tape_message* const out) {
+  if (!query || !out) {
     return TAPE_INVALID;
   }
-  while (q->status == TAPE_OK) {
-    if (!q->messages.size) {
-      q->status = read_chunk(q);
-      if (q->status != TAPE_OK) {
-        break;
-      }
+  while (query->status == TAPE_OK) {
+    tape_message message;
+    query->status = tape_chunk_next(&query->chunk, &message);
+    if (query->status == TAPE_EOF) {
+      query->status = read_next_chunk(query);
+      continue;
     }
-    tape_message m;
-    q->status = tape_message_next(&q->messages, &m);
-    if (q->status != TAPE_OK) {
+    if (query->status != TAPE_OK) {
       break;
     }
-    const tape_timestamp ts = q->timeline == TAPE_PUBLISH_TIME ? m.publish_ts : m.source_ts;
-    if (ts >= q->time.min && ts <= q->time.max) {
-      m.topic_id = q->entry.topic_id;
-      *out = m;
+    const tape_timestamp stamp =
+        query->timeline == TAPE_PUBLISH_TIME ? message.publish_ts : message.source_ts;
+    if (query->time.min <= stamp && stamp <= query->time.max) {
+      *out = message;
       return TAPE_OK;
     }
   }
-  return q->status;
+  return query->status;
 }
 
-void tape_query_close(tape_query* const q) {
-  if (!q) {
+void tape_query_close(tape_query* const query) {
+  if (!query) {
     return;
   }
-  tape_data_reader_close(&q->data);
-  free(q);
+  tape_chunk_free(&query->chunk);
+  free(query);
 }

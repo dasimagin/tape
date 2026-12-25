@@ -82,11 +82,8 @@ cc_library(
     srcs = [
         "src/data/reader.c",
         "src/data/writer.c",
-        "src/data_internal.h",
-        "src/data_read.c",
     ],
     hdrs = [
-        "src/data.h",
         "src/data/common.h",
         "src/data/reader.h",
         "src/data/writer.h",
@@ -97,9 +94,6 @@ cc_library(
         ":compress",
         ":index",
         ":io",
-        ":meta",
-        "@lz4//:lz4",
-        "@zstd//:zstd",
     ],
 )
 

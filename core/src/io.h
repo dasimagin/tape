@@ -3,32 +3,6 @@
 #include "core/src/little_endian_guard.h"
 #include <tape/core/io.h>
 
-static inline uint16_t load_u16(const uint8_t* const p) { return (uint16_t)(p[0] | p[1] << 8); }
-
-static inline uint32_t load_u32(const uint8_t* const p) {
-  return (uint32_t)p[0] | (uint32_t)p[1] << 8 | (uint32_t)p[2] << 16 | (uint32_t)p[3] << 24;
-}
-
-static inline uint64_t load_u64(const uint8_t* const p) {
-  return load_u32(p) | (uint64_t)load_u32(p + 4) << 32;
-}
-
-static inline void store_u16(uint8_t* const p, const uint16_t value) {
-  p[0] = (uint8_t)value;
-  p[1] = (uint8_t)(value >> 8);
-}
-
-static inline void store_u32(uint8_t* const p, const uint32_t value) {
-  for (unsigned i = 0; i < 4; ++i) {
-    p[i] = (uint8_t)(value >> (8 * i));
-  }
-}
-
-static inline void store_u64(uint8_t* const p, const uint64_t value) {
-  store_u32(p, (uint32_t)value);
-  store_u32(p + 4, (uint32_t)(value >> 32));
-}
-
 static inline bool loop_write(const tape_output output, const void* const data, size_t size) {
   const uint8_t* p = data;
   while (size) {
