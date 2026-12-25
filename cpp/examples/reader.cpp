@@ -6,7 +6,7 @@ int main(const int argc, char** const argv) {
   if (argc != 2) {
     return 1;
   }
-  const auto reader = tape::Reader::open(argv[1]);
+  auto reader = tape::Reader::open(argv[1]);
   if (!reader) {
     return 1;
   }

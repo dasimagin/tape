@@ -56,7 +56,7 @@ static tape_input input(detail::Mapping& mapping) {
   };
 }
 
-Result<Reader> Reader::open(const std::filesystem::path& path, const size_t max_chunk_bytes) {
+Result<Reader> Reader::open(const std::filesystem::path& path, const ReaderOptions& options) {
   auto s = std::make_shared<Impl>();
   if (const auto result = s->index.open(path / "index"); !result) {
     return std::unexpected(result.error());
@@ -68,11 +68,11 @@ Result<Reader> Reader::open(const std::filesystem::path& path, const size_t max_
     return std::unexpected(result.error());
   }
   const tape_source source{input(s->meta), input(s->index), input(s->data)};
-  const tape_reader_options options{
-      .max_chunk_bytes = max_chunk_bytes,
-      .max_cache_bytes = 256 << 20,
+  const tape_reader_options core_options{
+      .max_chunk_bytes = options.max_chunk_bytes,
+      .max_cache_bytes = options.max_cache_bytes,
   };
-  const auto status = tape_reader_open(&source, &options, &s->reader);
+  const auto status = tape_reader_open(&source, &core_options, &s->reader);
   if (status != TAPE_OK) {
     return std::unexpected(static_cast<Status>(status));
   }
@@ -117,7 +117,7 @@ std::vector<TypeDescriptor> Reader::types() const {
   return types;
 }
 
-Result<Query> Reader::query(const QueryOptions options) const {
+Result<Query> Reader::query(const QueryOptions& options) {
   auto query = std::make_unique<Query::Impl>(*this);
   const tape_query_options core_options{
       options.topics.data(),

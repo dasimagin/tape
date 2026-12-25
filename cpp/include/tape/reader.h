@@ -11,6 +11,11 @@
 
 namespace tape {
 
+struct ReaderOptions {
+  size_t max_chunk_bytes = 256 << 20;
+  size_t max_cache_bytes = 256 << 20; // zero keeps only chunks in use
+};
+
 struct QueryOptions {
   std::span<const TopicId> topics = {}; // empty selects all
   Timeline timeline = Timeline::Publish;
@@ -33,18 +38,20 @@ private:
   explicit Query(std::unique_ptr<Impl> impl);
 };
 
+// Use a reader and its queries from one thread at a time.
 class Reader {
 public:
   [[nodiscard]] static Result<Reader> open(
       const std::filesystem::path& path,
-      const size_t max_chunk_bytes = 256 << 20);
+      const ReaderOptions& options = {});
+
   [[nodiscard]] Uuid uuid() const;
 
   [[nodiscard]] std::vector<TopicDescriptor> topics() const;
 
   [[nodiscard]] std::vector<TypeDescriptor> types() const;
 
-  [[nodiscard]] Result<Query> query(const QueryOptions options = {}) const;
+  [[nodiscard]] Result<Query> query(const QueryOptions& options = {});
 
 private:
   struct Impl;

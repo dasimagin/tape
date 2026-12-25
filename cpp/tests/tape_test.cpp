@@ -47,7 +47,7 @@ static void writeTestTape(const std::filesystem::path& path, const TestTape& tap
 }
 
 static void readTestTape(const std::filesystem::path& path, TestTape& tape) {
-  const auto reader = Reader::open(path);
+  auto reader = Reader::open(path);
   ASSERT_TRUE(reader);
   tape.uuid = reader->uuid();
 
@@ -181,7 +181,7 @@ TEST(Tape, RoundTrip) {
   ASSERT_TRUE(w->close());
   ASSERT_EQ(w->write(*b, {}, 80), std::unexpected(tape::Status::Invalid));
 
-  const auto r = tape::Reader::open(path);
+  auto r = tape::Reader::open(path);
   ASSERT_TRUE(r);
   uint64_t ms;
   ASSERT_EQ(tape_uuid_timestamp_ms(r->uuid(), &ms), TAPE_OK);
@@ -221,7 +221,7 @@ TEST(Tape, RoundTrip) {
 
   std::optional<tape::Query> detached;
   {
-    const auto reader = tape::Reader::open(path);
+    auto reader = tape::Reader::open(path);
     ASSERT_TRUE(reader);
     auto query = reader->query();
     ASSERT_TRUE(query);
