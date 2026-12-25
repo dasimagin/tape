@@ -26,10 +26,10 @@ cc_library(
 )
 
 cc_library(
-    name = "io_internal",
+    name = "io",
     hdrs = [
         "src/header.h",
-        "src/io_internal.h",
+        "src/io.h",
         "src/little_endian_guard.h",
     ],
     deps = [":common"],
@@ -59,7 +59,7 @@ cc_library(
         "src/meta/writer.h",
     ],
     conlyopts = C23,
-    deps = [":common", ":io_internal"],
+    deps = [":common", ":io"],
 )
 
 cc_library(
@@ -74,7 +74,7 @@ cc_library(
         "src/index/writer.h",
     ],
     conlyopts = C23,
-    deps = [":common", ":io_internal"],
+    deps = [":common", ":io"],
 )
 
 cc_library(
@@ -96,7 +96,7 @@ cc_library(
         ":common",
         ":compress",
         ":index",
-        ":io_internal",
+        ":io",
         ":meta",
         "@lz4//:lz4",
         "@zstd//:zstd",
@@ -116,7 +116,7 @@ cc_library(
         ":common",
         ":data",
         ":index",
-        ":io_internal",
+        ":io",
         ":meta",
     ],
 )
