@@ -71,7 +71,10 @@ cc_library(
         "src/data_read.c",
         "src/data_write.c",
     ],
-    hdrs = ["src/data.h"],
+    hdrs = [
+        "src/data.h",
+        "src/data/common.h",
+    ],
     conlyopts = C23,
     deps = [
         ":common",

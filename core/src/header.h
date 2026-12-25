@@ -5,11 +5,7 @@
 
 #include <string.h>
 
-constexpr uint8_t DATA_MAGIC[] = u8"\x89TAPE_DATA\r\n";
-
 constexpr size_t MAGIC_SIZE = 12;
-
-static_assert(sizeof(DATA_MAGIC) == MAGIC_SIZE + 1);
 
 constexpr uint32_t FORMAT_VERSION = 1;
 

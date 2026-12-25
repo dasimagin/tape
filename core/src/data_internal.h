@@ -24,12 +24,3 @@ static inline const tape_topic_descriptor* find_topic(
   }
   return nullptr;
 }
-
-static inline void include_time(tape_time_range* const range, const tape_timestamp value) {
-  if (value < range->min) {
-    range->min = value;
-  }
-  if (value > range->max) {
-    range->max = value;
-  }
-}
