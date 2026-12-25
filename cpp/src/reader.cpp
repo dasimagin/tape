@@ -13,6 +13,7 @@ struct Reader::Impl {
   detail::Mapping index;
   detail::Mapping data;
   tape_reader* reader = nullptr;
+  TopicStats stats;
 
   ~Impl() { tape_reader_close(reader); }
 };
@@ -24,6 +25,15 @@ struct Query::Impl {
   explicit Impl(const Reader& reader) : reader(reader) {}
   ~Impl() { tape_query_close(cursor); }
 };
+
+const TopicStat& TopicStats::total() const { return total_; }
+
+std::optional<TopicStat> TopicStats::topic(const TopicId id) const {
+  if (id >= topics_.size()) {
+    return std::nullopt;
+  }
+  return topics_[id];
+}
 
 Query::Query(std::unique_ptr<Impl> impl) : impl_(std::move(impl)) {}
 Query::Query(Query&&) noexcept = default;
@@ -56,6 +66,13 @@ static tape_input input(detail::Mapping& mapping) {
   };
 }
 
+// An empty list selects all topics. Cannot fail because the topics exist.
+static TopicStat getStat(const tape_reader* const reader, const std::span<const TopicId> topics) {
+  tape_stats stats{};
+  (void)tape_reader_stats(reader, topics.data(), topics.size(), &stats);
+  return {stats.publish, stats.source, stats.message_count};
+}
+
 Result<Reader> Reader::open(const std::filesystem::path& path, const ReaderOptions& options) {
   auto s = std::make_shared<Impl>();
   if (const auto result = s->index.open(path / "index"); !result) {
@@ -75,6 +92,12 @@ Result<Reader> Reader::open(const std::filesystem::path& path, const ReaderOptio
   const auto status = tape_reader_open(&source, &core_options, &s->reader);
   if (status != TAPE_OK) {
     return std::unexpected(static_cast<Status>(status));
+  }
+
+  s->stats.total_ = getStat(s->reader, {});
+  const auto topics = tape_reader_topics(s->reader);
+  for (const auto& topic : std::span(topics.data, topics.size)) {
+    s->stats.topics_.push_back(getStat(s->reader, {&topic.id, 1}));
   }
   return Reader(std::move(s));
 }
@@ -116,6 +139,8 @@ std::vector<TypeDescriptor> Reader::types() const {
   }
   return types;
 }
+
+const TopicStats& Reader::stats() const { return impl_->stats; }
 
 Result<Query> Reader::query(const QueryOptions& options) {
   auto query = std::make_unique<Query::Impl>(*this);

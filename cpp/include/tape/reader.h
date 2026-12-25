@@ -16,6 +16,27 @@ struct ReaderOptions {
   size_t max_cache_bytes = 256 << 20; // zero keeps only chunks in use
 };
 
+// Ranges are zero if there are no messages.
+struct TopicStat {
+  TimeRange publish;
+  TimeRange source;
+  uint64_t message_count;
+};
+
+class TopicStats {
+public:
+  // All topics together.
+  [[nodiscard]] const TopicStat& total() const;
+
+  // Empty if there is no such topic.
+  [[nodiscard]] std::optional<TopicStat> topic(const TopicId id) const;
+
+private:
+  friend class Reader;
+  TopicStat total_{};
+  std::vector<TopicStat> topics_; // indexed by topic ID
+};
+
 struct QueryOptions {
   std::span<const TopicId> topics = {}; // empty selects all
   Timeline timeline = Timeline::Publish;
@@ -50,6 +71,9 @@ public:
   [[nodiscard]] std::vector<TopicDescriptor> topics() const;
 
   [[nodiscard]] std::vector<TypeDescriptor> types() const;
+
+  // The reference is valid while the reader is alive.
+  [[nodiscard]] const TopicStats& stats() const;
 
   [[nodiscard]] Result<Query> query(const QueryOptions& options = {});
 

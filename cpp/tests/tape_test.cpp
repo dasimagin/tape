@@ -112,6 +112,27 @@ TEST(Reader, Basic) { checkReader("basic"); }
 
 TEST(Reader, Complex) { checkReader("complex"); }
 
+static void checkStat(const TopicStat& actual, const TopicStat& expected) {
+  EXPECT_EQ(actual.publish.min, expected.publish.min);
+  EXPECT_EQ(actual.publish.max, expected.publish.max);
+  EXPECT_EQ(actual.source.min, expected.source.min);
+  EXPECT_EQ(actual.source.max, expected.source.max);
+  EXPECT_EQ(actual.message_count, expected.message_count);
+}
+
+TEST(Reader, Stats) {
+  const auto reader = Reader::open("data/tests/basic");
+  ASSERT_TRUE(reader);
+  const TopicStats& stats = reader->stats();
+  checkStat(stats.total(), {.publish = {1, UINT64_MAX}, .source = {0, 4}, .message_count = 6});
+
+  const auto position = stats.topic(1);
+  ASSERT_TRUE(position);
+  checkStat(*position, {.publish = {3, 5}, .source = {0, 2}, .message_count = 2});
+
+  EXPECT_FALSE(stats.topic(3));
+}
+
 } // namespace tape::tests
 
 class TestOutput final : public tape::Output {
