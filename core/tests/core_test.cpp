@@ -238,28 +238,50 @@ TEST(Stats, OneTopic) {
   checkStats("basic", {1}, {.publish = {3, 5}, .source = {0, 2}, .message_count = 2});
 }
 
-// The first two messages of the log have equal source times.
-TEST(Query, SourceTime) {
+// Query the basic sample. Publish times are unique there and identify the messages.
+static void checkQuery(
+    const std::vector<tape_topic_id>& topics,
+    const tape_timeline timeline,
+    const tape_time_range time,
+    const std::vector<uint64_t>& expected) {
   Files files = loadFiles("basic");
   tape_reader* const reader = openReader(files);
   const tape_query_options options = {
-      .topics = nullptr,
-      .topic_count = 0,
-      .timeline = TAPE_SOURCE_TIME,
-      .time = {3, 3},
+      .topics = topics.data(),
+      .topic_count = topics.size(),
+      .timeline = timeline,
+      .time = time,
   };
   tape_query* query = nullptr;
   EXPECT_EQ(tape_reader_query(reader, &options, &query), TAPE_OK);
 
-  std::vector<uint64_t> times;
+  std::vector<uint64_t> actual;
   tape_message message;
-  while (tape_query_next(query, &message) == TAPE_OK) {
-    times.push_back(message.publish_ts);
+  tape_status status = tape_query_next(query, &message);
+  while (status == TAPE_OK) {
+    actual.push_back(message.publish_ts);
+    status = tape_query_next(query, &message);
   }
-  EXPECT_EQ(times, (std::vector<uint64_t>{1, 2}));
+  EXPECT_EQ(status, TAPE_EOF);
+  EXPECT_EQ(actual, expected);
 
   tape_query_close(query);
   tape_reader_close(reader);
+}
+
+TEST(Query, SortByPublishTime) {
+  checkQuery({}, TAPE_PUBLISH_TIME, {0, UINT64_MAX}, {1, 2, 3, 4, 5, UINT64_MAX});
+}
+
+// The first two messages of the log have equal source times.
+TEST(Query, SortBySourceTime) {
+  checkQuery({}, TAPE_SOURCE_TIME, {0, UINT64_MAX}, {3, 4, 5, 1, 2, UINT64_MAX});
+}
+
+TEST(Query, FilterByTime) { checkQuery({}, TAPE_PUBLISH_TIME, {2, 4}, {2, 3, 4}); }
+
+TEST(Query, FilterByTopic) {
+  checkQuery({0, 2}, TAPE_PUBLISH_TIME, {0, UINT64_MAX}, {1, 2, 4, UINT64_MAX});
 }
 
 } // namespace tape::core::tests
