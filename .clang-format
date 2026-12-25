@@ -2,6 +2,7 @@ BasedOnStyle: LLVM
 PointerAlignment: Left
 ReferenceAlignment: Left
 IndentWidth: 2
+IndentCaseLabels: true
 ColumnLimit: 100
 PenaltyReturnTypeOnItsOwnLine: 300
 BreakAfterOpenBracketFunction: true

@@ -48,13 +48,13 @@ tape_status tape_compress(
     tape_buffer* const buffer,
     tape_bytes_view* const out) {
   switch (compression) {
-  case TAPE_COMPRESSION_NONE:
-    *out = bytes;
-    return TAPE_OK;
-  case TAPE_COMPRESSION_LZ4:
-    return compress_lz4(bytes, buffer, out);
-  case TAPE_COMPRESSION_ZSTD:
-    return compress_zstd(bytes, buffer, out);
+    case TAPE_COMPRESSION_NONE:
+      *out = bytes;
+      return TAPE_OK;
+    case TAPE_COMPRESSION_LZ4:
+      return compress_lz4(bytes, buffer, out);
+    case TAPE_COMPRESSION_ZSTD:
+      return compress_zstd(bytes, buffer, out);
   }
   return TAPE_INVALID;
 }
@@ -104,13 +104,13 @@ tape_status tape_uncompress(
     tape_buffer* const buffer,
     tape_bytes_view* const out) {
   switch (compression) {
-  case TAPE_COMPRESSION_NONE:
-    *out = bytes;
-    return bytes.size == size ? TAPE_OK : TAPE_CORRUPTED;
-  case TAPE_COMPRESSION_LZ4:
-    return uncompress_lz4(bytes, size, buffer, out);
-  case TAPE_COMPRESSION_ZSTD:
-    return uncompress_zstd(bytes, size, buffer, out);
+    case TAPE_COMPRESSION_NONE:
+      *out = bytes;
+      return bytes.size == size ? TAPE_OK : TAPE_CORRUPTED;
+    case TAPE_COMPRESSION_LZ4:
+      return uncompress_lz4(bytes, size, buffer, out);
+    case TAPE_COMPRESSION_ZSTD:
+      return uncompress_zstd(bytes, size, buffer, out);
   }
   return TAPE_CORRUPTED;
 }
