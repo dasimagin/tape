@@ -3,6 +3,8 @@
 #include "core/src/common.h"
 #include "core/src/header.h"
 
+#include <stdlib.h>
+
 constexpr uint8_t INDEX_MAGIC[] = u8"\x89TAPE_INDX\r\n";
 
 static_assert(sizeof(INDEX_MAGIC) == MAGIC_SIZE + 1);
@@ -19,3 +21,15 @@ typedef struct [[gnu::packed]] {
 } tape_chunk_descriptor;
 
 static_assert(sizeof(tape_chunk_descriptor) == 60);
+
+// All chunks of one recording in write order.
+typedef struct {
+  tape_uuid uuid;
+  tape_chunk_descriptor* chunks;
+  size_t chunk_count;
+} tape_index;
+
+static inline void tape_index_free(tape_index* const index) {
+  free(index->chunks);
+  *index = (tape_index){};
+}

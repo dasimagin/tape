@@ -1,6 +1,7 @@
-#include "core/src/meta/reader.h"
+#include "core/src/index/reader.h"
 #include "core/src/data.h"
 #include "core/src/header.h"
+#include "core/src/meta/reader.h"
 #include <tape/core.h>
 
 #include <stdlib.h>
@@ -8,15 +9,14 @@
 
 struct tape_reader {
   tape_meta meta;
+  tape_index index;
   tape_source source;
   tape_reader_options options;
 };
 
 struct tape_query {
   const tape_reader* reader;
-  tape_index_reader index;
-  uint64_t index_offset;
-  uint8_t block[256 * TAPE_INDEX_ENTRY_SIZE];
+  size_t next_chunk; // position in the index
   tape_data_reader data;
   tape_timeline timeline;
   tape_time_range time;
@@ -63,13 +63,14 @@ tape_status tape_reader_open(
   r->options = options ? *options : (tape_reader_options){.max_chunk_bytes = 256 << 20};
   tape_status status = tape_meta_read(&r->source.meta, &r->meta);
   if (status == TAPE_OK) {
-    status = check_header(&r->source.index, INDEX_MAGIC, r->meta.uuid);
+    status = tape_index_read(&r->source.index, &r->index);
+  }
+  if (status == TAPE_OK
+      && memcmp(r->index.uuid.bytes, r->meta.uuid.bytes, sizeof(r->meta.uuid.bytes))) {
+    status = TAPE_CORRUPTED;
   }
   if (status == TAPE_OK) {
     status = check_header(&r->source.data, DATA_MAGIC, r->meta.uuid);
-  }
-  if (status == TAPE_OK && (r->source.index.size - sizeof(file_header)) % TAPE_INDEX_ENTRY_SIZE) {
-    status = TAPE_CORRUPTED;
   }
   if (status != TAPE_OK) {
     tape_reader_close(r);
@@ -99,6 +100,7 @@ void tape_reader_close(tape_reader* const r) {
   if (!r) {
     return;
   }
+  tape_index_free(&r->index);
   tape_meta_free(&r->meta);
   free(r);
 }
@@ -137,8 +139,6 @@ tape_status tape_reader_query(
   q->reader = r;
   q->data.meta = &r->meta;
   q->data.max_body_size = r->options.max_chunk_bytes;
-  q->index.data_end = sizeof(file_header);
-  q->index_offset = sizeof(file_header);
   q->timeline = options->timeline;
   q->time = options->time;
   q->count = count;
@@ -169,41 +169,16 @@ static bool overlaps(
   return bounds.min <= q->time.max && q->time.min <= bounds.max;
 }
 
-static tape_status read_index_block(tape_query* const q) {
-  const tape_input* const input = &q->reader->source.index;
-  const uint64_t offset = q->index_offset;
-  const uint64_t remaining = input->size - offset;
-  if (!remaining) {
-    return TAPE_EOF;
-  }
-  const size_t size = remaining < sizeof(q->block) ? (size_t)remaining : sizeof(q->block);
-  const tape_status status = read_at(input, offset, q->block, size);
-  if (status == TAPE_OK) {
-    q->index.remaining = (tape_bytes_view){q->block, size};
-    q->index_offset = offset + size;
-  }
-  return status;
-}
-
 static tape_status next_entry(tape_query* const q) {
-  while (true) {
-    if (!q->index.remaining.size) {
-      const tape_status status = read_index_block(q);
-      if (status != TAPE_OK) {
-        return status;
-      }
+  const tape_index* const index = &q->reader->index;
+  while (q->next_chunk < index->chunk_count) {
+    const tape_chunk_descriptor* const chunk = &index->chunks[q->next_chunk++];
+    if (selected(q, chunk->topic_id) && overlaps(q, chunk->publish, chunk->source)) {
+      q->entry = *chunk;
+      return TAPE_OK;
     }
-    tape_chunk_descriptor entry;
-    const tape_status status = tape_index_next(&q->index, &entry);
-    if (status != TAPE_OK) {
-      return status;
-    }
-    if (!selected(q, entry.topic_id) || !overlaps(q, entry.publish, entry.source)) {
-      continue;
-    }
-    q->entry = entry;
-    return TAPE_OK;
   }
+  return TAPE_EOF;
 }
 
 static tape_status read_chunk(tape_query* const q) {
