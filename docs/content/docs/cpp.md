@@ -266,3 +266,35 @@ A query can outlive its reader.
 The example reads the first message and prints its topic ID and payload size.
 
 {{< example "cpp/examples/reader.cpp" "cpp" >}}
+
+### Source
+
+A source groups three inputs with known sizes in bytes.
+
+```cpp
+class Input {
+public:
+  virtual ~Input() = default;
+
+  [[nodiscard]] virtual Result<size_t> read(
+      const uint64_t offset,
+      const std::span<uint8_t> buffer) = 0;
+
+  [[nodiscard]] virtual uint64_t size() const = 0;
+};
+
+struct Source {
+  std::unique_ptr<Input> meta;
+  std::unique_ptr<Input> index;
+  std::unique_ptr<Input> data;
+};
+```
+
+Implement `tape::Input` for your storage backend and supply one instance
+per file. Each `read()` fills up to `buffer.size()` bytes at the absolute
+byte offset and returns the number of bytes copied. The reader retries short
+reads. Return zero at EOF. If `read()` returns an error, the reader reports
+`tape::Status::IoError`.
+
+The reader owns the inputs and keeps them alive until it and all its queries
+are destroyed.
