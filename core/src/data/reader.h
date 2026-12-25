@@ -9,7 +9,7 @@
 // Uncompressed chunk and the position in it.
 typedef struct {
   tape_topic_id topic_id;
-  tape_buffer stored;       // header and body as in the file
+  tape_buffer compressed;   // header and body as in the file
   tape_buffer uncompressed; // not used without compression
   tape_bytes_view messages; // points into one of the buffers
   size_t offset;            // next message

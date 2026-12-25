@@ -20,17 +20,17 @@ tape_status tape_chunk_read(
     return TAPE_TOO_LARGE;
   }
   const size_t size = (size_t)descriptor->length;
-  if (!tape_buffer_reserve(&chunk->stored, size)) {
+  if (!tape_buffer_reserve(&chunk->compressed, size)) {
     return TAPE_NO_MEMORY;
   }
-  const tape_status status = tape_read_at(input, descriptor->offset, chunk->stored.data, size);
+  const tape_status status = tape_read_at(input, descriptor->offset, chunk->compressed.data, size);
   if (status != TAPE_OK) {
     return status;
   }
-  chunk->stored.size = size;
+  chunk->compressed.size = size;
 
-  memcpy(&header, chunk->stored.data, sizeof(header));
-  const tape_bytes_view body = {chunk->stored.data + sizeof(header), size - sizeof(header)};
+  memcpy(&header, chunk->compressed.data, sizeof(header));
+  const tape_bytes_view body = {chunk->compressed.data + sizeof(header), size - sizeof(header)};
   if (header.topic_id != descriptor->topic_id || header.compressed_size != body.size) {
     return TAPE_CORRUPTED;
   }
@@ -73,7 +73,7 @@ tape_status tape_chunk_next(tape_chunk* const chunk, tape_message* const out) {
 }
 
 void tape_chunk_free(tape_chunk* const chunk) {
-  tape_buffer_free(&chunk->stored);
+  tape_buffer_free(&chunk->compressed);
   tape_buffer_free(&chunk->uncompressed);
   *chunk = (tape_chunk){};
 }

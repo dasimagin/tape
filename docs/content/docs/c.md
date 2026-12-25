@@ -274,9 +274,9 @@ void tape_reader_close(tape_reader* const reader);
 ```
 
 The reader copies the [source](#source) and options. Pass `nullptr` for
-`options` to use the default limit of 256 MiB. Both the stored and decoded
-body of each chunk must fit within `max_chunk_bytes`. Close all queries
-before closing the reader.
+`options` to use the default limit of 256 MiB. Both the compressed and
+uncompressed body of each chunk must fit within `max_chunk_bytes`. Close all
+queries before closing the reader.
 
 ### Source
 

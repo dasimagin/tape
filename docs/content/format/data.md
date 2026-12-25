@@ -12,9 +12,9 @@ and uses its [compression setting](../meta/#compression).
 Fields have no padding.
 
 ```text
-data    = file_header[32] chunk*
-chunk   = header[20] body[compressed_size]
-decoded = message+
+data         = file_header[32] chunk*
+chunk        = header[20] body[compressed_size]
+uncompressed = message+
 ```
 
 ## Chunk header

@@ -48,6 +48,6 @@ directory for reading. The public API uses messages and topics.
   names or Topic objects from the same reader. An empty selection selects
   all topics. Returned payloads remain valid after the reader closes.
 - Open a reader after closing the writer. Keep all three files unchanged
-  while reading. The default limit for each stored or decoded chunk body
-  is 256 MiB. Override max_chunk_bytes for larger recordings.
+  while reading. The default limit for each compressed or uncompressed
+  chunk body is 256 MiB. Override max_chunk_bytes for larger recordings.
 - Reader.read() is a finite lazy iterator.
