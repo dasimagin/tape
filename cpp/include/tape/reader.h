@@ -1,6 +1,7 @@
 #pragma once
 
 #include <tape/common.h>
+#include <tape/io.h>
 #include <tape/meta.h>
 
 #include <filesystem>
@@ -65,6 +66,8 @@ public:
   [[nodiscard]] static Result<Reader> open(
       const std::filesystem::path& path,
       const ReaderOptions& options = {});
+
+  [[nodiscard]] static Result<Reader> open(Source source, const ReaderOptions& options = {});
 
   [[nodiscard]] Uuid uuid() const;
 

@@ -5,8 +5,13 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <span>
 #include <string>
 #include <unordered_map>
 #include <utility>
@@ -46,8 +51,7 @@ static void writeTestTape(const std::filesystem::path& path, const TestTape& tap
   ASSERT_TRUE(writer->close());
 }
 
-static void readTestTape(const std::filesystem::path& path, TestTape& tape) {
-  auto reader = Reader::open(path);
+static void readTestTape(Result<Reader> reader, TestTape& tape) {
   ASSERT_TRUE(reader);
   tape.uuid = reader->uuid();
 
@@ -85,7 +89,7 @@ static void checkReader(const std::string& name) {
   TestTape expected = loadTestTape(name);
   sortMessages(expected);
   TestTape actual;
-  readTestTape("data/tests/" + name, actual);
+  readTestTape(Reader::open("data/tests/" + name), actual);
   EXPECT_EQ(toJson(actual), toJson(expected));
 }
 
@@ -94,7 +98,7 @@ static void checkWriter(const std::string& name) {
   TestTape expected = loadTestTape(name);
   writeTestTape(path, expected);
   TestTape actual;
-  readTestTape(path, actual);
+  readTestTape(Reader::open(path), actual);
   expected.uuid = actual.uuid; // the writer generates its own
   sortMessages(expected);
   EXPECT_EQ(toJson(actual), toJson(expected));
@@ -131,6 +135,38 @@ TEST(Reader, Stats) {
   checkStat(*position, {.publish = {3, 5}, .source = {0, 2}, .message_count = 2});
 
   EXPECT_FALSE(stats.topic(3));
+}
+
+// A file in memory that returns at most 7 bytes per read.
+class TestInput final : public Input {
+  std::string bytes;
+
+public:
+  explicit TestInput(const std::filesystem::path& path) {
+    std::ifstream file(path, std::ios::binary);
+    bytes.assign(std::istreambuf_iterator<char>(file), {});
+  }
+
+  Result<size_t> read(const uint64_t offset, const std::span<uint8_t> buffer) override {
+    const size_t size = std::min<size_t>(buffer.size(), 7);
+    return bytes.copy(reinterpret_cast<char*>(buffer.data()), size, offset);
+  }
+
+  uint64_t size() const override { return bytes.size(); }
+};
+
+TEST(Reader, CustomSource) {
+  const std::filesystem::path path = "data/tests/complex";
+  Source source{
+      std::make_unique<TestInput>(path / "meta"),
+      std::make_unique<TestInput>(path / "index"),
+      std::make_unique<TestInput>(path / "data"),
+  };
+  TestTape expected = loadTestTape("complex");
+  sortMessages(expected);
+  TestTape actual;
+  readTestTape(Reader::open(std::move(source)), actual);
+  EXPECT_EQ(toJson(actual), toJson(expected));
 }
 
 } // namespace tape::tests

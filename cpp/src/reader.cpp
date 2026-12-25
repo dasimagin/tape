@@ -3,15 +3,12 @@
 #include "cpp/src/io.h"
 #include <tape/core/reader.h>
 
-#include <cstring>
 #include <utility>
 
 namespace tape {
 
 struct Reader::Impl {
-  detail::Mapping meta;
-  detail::Mapping index;
-  detail::Mapping data;
+  Source source;
   tape_reader* reader = nullptr;
   TopicStats stats;
 
@@ -54,15 +51,14 @@ Result<std::optional<Message>> Query::next() {
 
 Reader::Reader(std::shared_ptr<Impl> impl) : impl_(std::move(impl)) {}
 
-static tape_input input(detail::Mapping& mapping) {
+static tape_input makeInput(Input* const input) {
   return {
-      &mapping,
+      input,
       [](void* const context, const uint64_t offset, uint8_t* const data, const size_t size) -> tape_ssize {
-        const auto bytes = static_cast<const detail::Mapping*>(context)->bytes;
-        std::memcpy(data, bytes.data + offset, size);
-        return static_cast<tape_ssize>(size);
+        const auto result = static_cast<Input*>(context)->read(offset, {data, size});
+        return result ? static_cast<tape_ssize>(*result) : -1;
       },
-      mapping.bytes.size,
+      input->size(),
   };
 }
 
@@ -74,22 +70,29 @@ static TopicStat getStat(const tape_reader* const reader, const std::span<const 
 }
 
 Result<Reader> Reader::open(const std::filesystem::path& path, const ReaderOptions& options) {
+  auto source = detail::makeFileSource(path);
+  if (!source) {
+    return std::unexpected(source.error());
+  }
+  return open(std::move(*source), options);
+}
+
+Result<Reader> Reader::open(Source source, const ReaderOptions& options) {
+  if (!source.meta || !source.index || !source.data) {
+    return std::unexpected(Status::Invalid);
+  }
   auto s = std::make_shared<Impl>();
-  if (const auto result = s->index.open(path / "index"); !result) {
-    return std::unexpected(result.error());
-  }
-  if (const auto result = s->meta.open(path / "meta"); !result) {
-    return std::unexpected(result.error());
-  }
-  if (const auto result = s->data.open(path / "data"); !result) {
-    return std::unexpected(result.error());
-  }
-  const tape_source source{input(s->meta), input(s->index), input(s->data)};
+  s->source = std::move(source);
+  const tape_source core_source{
+      makeInput(s->source.meta.get()),
+      makeInput(s->source.index.get()),
+      makeInput(s->source.data.get()),
+  };
   const tape_reader_options core_options{
       .max_chunk_bytes = options.max_chunk_bytes,
       .max_cache_bytes = options.max_cache_bytes,
   };
-  const auto status = tape_reader_open(&source, &core_options, &s->reader);
+  const auto status = tape_reader_open(&core_source, &core_options, &s->reader);
   if (status != TAPE_OK) {
     return std::unexpected(static_cast<Status>(status));
   }

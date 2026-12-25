@@ -1,5 +1,6 @@
 #include "cpp/src/io.h"
 
+#include <cstring>
 #include <fstream>
 #include <utility>
 
@@ -44,6 +45,51 @@ std::unique_ptr<Output> openFile(const std::filesystem::path& path) {
   return file ? std::make_unique<FileOutput>(std::move(file)) : nullptr;
 }
 
+// A file mapped into memory.
+class FileInput final : public Input {
+  const Bytes bytes;
+
+public:
+  explicit FileInput(const Bytes bytes) : bytes(bytes) {}
+
+  FileInput(const FileInput&) = delete;
+
+  FileInput& operator=(const FileInput&) = delete;
+
+  ~FileInput() override { munmap(const_cast<uint8_t*>(bytes.data()), bytes.size()); }
+
+  // The core never reads past the end.
+  Result<size_t> read(const uint64_t offset, const std::span<uint8_t> buffer) override {
+    std::memcpy(buffer.data(), bytes.data() + offset, buffer.size());
+    return buffer.size();
+  }
+
+  uint64_t size() const override { return bytes.size(); }
+};
+
+Result<std::unique_ptr<Input>> mapFile(const std::filesystem::path& path) {
+  const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
+  if (fd < 0) {
+    return std::unexpected(Status::IoError);
+  }
+  struct stat info{};
+  if (fstat(fd, &info) || !S_ISREG(info.st_mode)) {
+    ::close(fd);
+    return std::unexpected(Status::IoError);
+  }
+  if (!info.st_size) { // an empty file cannot be mapped
+    ::close(fd);
+    return std::unexpected(Status::Corrupted);
+  }
+  const auto size = static_cast<size_t>(info.st_size);
+  void* const p = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
+  ::close(fd);
+  if (p == MAP_FAILED) {
+    return std::unexpected(Status::IoError);
+  }
+  return std::make_unique<FileInput>(Bytes{static_cast<const uint8_t*>(p), size});
+}
+
 } // namespace
 
 Result<Sink> makeFileSink(const std::filesystem::path& path) {
@@ -58,34 +104,20 @@ Result<Sink> makeFileSink(const std::filesystem::path& path) {
   return sink;
 }
 
-Mapping::~Mapping() {
-  if (bytes.size) {
-    munmap(const_cast<uint8_t*>(bytes.data), bytes.size);
+Result<Source> makeFileSource(const std::filesystem::path& path) {
+  auto meta = mapFile(path / "meta");
+  if (!meta) {
+    return std::unexpected(meta.error());
   }
-}
-
-Result<void> Mapping::open(const std::filesystem::path& path) {
-  const int fd = ::open(path.c_str(), O_RDONLY | O_CLOEXEC);
-  if (fd < 0) {
-    return std::unexpected(Status::IoError);
+  auto index = mapFile(path / "index");
+  if (!index) {
+    return std::unexpected(index.error());
   }
-  struct stat info{};
-  if (fstat(fd, &info) || !S_ISREG(info.st_mode)) {
-    ::close(fd);
-    return std::unexpected(Status::IoError);
+  auto data = mapFile(path / "data");
+  if (!data) {
+    return std::unexpected(data.error());
   }
-  if (info.st_size < static_cast<off_t>(sizeof(Uuid))) {
-    ::close(fd);
-    return std::unexpected(Status::Corrupted);
-  }
-  const auto size = static_cast<size_t>(info.st_size);
-  void* const p = mmap(nullptr, size, PROT_READ, MAP_PRIVATE, fd, 0);
-  ::close(fd);
-  if (p == MAP_FAILED) {
-    return std::unexpected(Status::IoError);
-  }
-  bytes = {static_cast<const uint8_t*>(p), size};
-  return {};
+  return Source{std::move(*meta), std::move(*index), std::move(*data)};
 }
 
 } // namespace tape::detail
