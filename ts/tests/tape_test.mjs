@@ -101,3 +101,6 @@ test("sort by source time", () =>
 test("filter by time", () => checkQuery([2n, 3n, 4n], { time: { min: 2n, max: 4n } }));
 
 test("filter by topic", () => checkQuery([1n, 2n, 4n, maxTs], { topics: ["log", "target"] }));
+
+test("include previous", () =>
+    checkQuery([2n, 3n, 4n, 5n], { time: { min: 4n, max: 5n }, includePrevious: true }));

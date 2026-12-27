@@ -256,7 +256,8 @@ API query* open_query(
     const size_t count,
     const tape_timeline timeline,
     const uint64_t min,
-    const uint64_t max) {
+    const uint64_t max,
+    const bool include_previous) {
   query* const q = calloc(1, sizeof(*q));
   if (!q) {
     return nullptr;
@@ -266,6 +267,7 @@ API query* open_query(
       .topic_count = count,
       .timeline = timeline,
       .time = {min, max},
+      .include_previous = include_previous,
       .max_chunk_bytes = r->max_chunk_bytes,
   };
   if (tape_query_open(r->meta, r->index, r->cache, &options, &q->cursor) != TAPE_OK) {

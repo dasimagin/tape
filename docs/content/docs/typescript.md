@@ -139,6 +139,7 @@ interface QueryOptions {
     topics?: readonly string[];
     timeline?: Timeline;
     time?: TimeRange;
+    includePrevious?: boolean;
 }
 
 interface Message {
@@ -152,6 +153,11 @@ interface Message {
 `query()` returns all matching messages in time order on the selected
 timeline, `PUBLISH` by default. Messages of one topic with equal timestamps
 keep their write order. An unknown topic name rejects the query.
+
+Set `includePrevious` to also get the last message before `time.min` from each
+selected topic that has one. Use it to restore the state of all topics at the
+start of the range. For example, a map written once at the start of
+a recording is returned for any later range.
 
 The whole result stays in memory, so read a large recording in parts by time.
 Several queries can run at the same time.

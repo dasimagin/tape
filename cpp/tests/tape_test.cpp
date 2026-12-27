@@ -203,6 +203,10 @@ TEST(Query, FilterByTopic) {
   checkQuery({.topics = topics}, {1, 2, 4, UINT64_MAX});
 }
 
+TEST(Query, IncludePrevious) {
+  checkQuery({.time = {4, 5}, .include_previous = true}, {2, 3, 4, 5});
+}
+
 } // namespace tape::tests
 
 class TestOutput final : public tape::Output {

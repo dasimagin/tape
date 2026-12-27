@@ -42,6 +42,7 @@ struct QueryOptions {
   std::span<const TopicId> topics = {}; // empty selects all
   Timeline timeline = Timeline::Publish;
   TimeRange time = {0, UINT64_MAX};
+  bool include_previous = false; // add the last message before time.min from each topic
 };
 
 class Query {

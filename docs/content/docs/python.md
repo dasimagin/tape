@@ -155,6 +155,7 @@ class Reader:
         topics: Iterable[str] = (),
         timeline: Timeline = Timeline.PUBLISH,
         time: TimeRange | None = None,
+        include_previous: bool = False,
     ) -> Iterator[Message]: ...
 
     def close(self) -> None: ...
@@ -220,6 +221,11 @@ class Message:
 `query()` returns the matching messages in time order on the selected
 timeline. Messages of one topic with equal timestamps keep their write order.
 An unknown topic name raises `ValueError`.
+
+Set `include_previous` to also get the last message before `time.min` from
+each selected topic that has one. Use it to restore the state of all topics at
+the start of the range. For example, a map written once at the start of
+a recording is returned for any later range.
 
 Payloads are copies and remain valid after the reader closes. Reading the
 next message of a query after `close()` raises `ValueError`.

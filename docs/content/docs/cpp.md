@@ -242,6 +242,7 @@ struct QueryOptions {
   std::span<const TopicId> topics = {};
   Timeline timeline = Timeline::Publish;
   TimeRange time = {0, UINT64_MAX};
+  bool include_previous = false;
 };
 
 struct Message {
@@ -262,6 +263,11 @@ selected timeline, or an empty optional at the end of the query. Messages of
 one topic with equal timestamps keep their write order. The payload remains
 valid until the next call on that query or until the query is destroyed.
 A query can outlive its reader.
+
+Set `include_previous` to also get the last message before `time.min` from
+each selected topic that has one. Use it to restore the state of all topics at
+the start of the range. For example, a map written once at the start of
+a recording is returned for any later range.
 
 ### Example
 

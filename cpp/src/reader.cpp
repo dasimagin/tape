@@ -277,6 +277,7 @@ Result<Query> Reader::query(const QueryOptions& options) {
       options.topics.size(),
       static_cast<tape_timeline>(options.timeline),
       options.time,
+      options.include_previous,
       impl_->max_chunk_bytes,
   };
   const auto status =

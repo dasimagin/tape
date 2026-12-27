@@ -112,6 +112,9 @@ class QueryTest(unittest.TestCase):
     def test_filter_by_topic(self):
         self.check([1, 2, 4, 2**64 - 1], topics=["log", "target"])
 
+    def test_include_previous(self):
+        self.check([2, 3, 4, 5], time=tape.TimeRange(4, 5), include_previous=True)
+
 
 if __name__ == "__main__":
     unittest.main()

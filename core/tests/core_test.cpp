@@ -214,6 +214,7 @@ static TestTape readTestTape(const Files& files) {
       .topic_count = 0,
       .timeline = TAPE_PUBLISH_TIME,
       .time = {0, UINT64_MAX},
+      .include_previous = false,
       .max_chunk_bytes = 1 << 20,
   };
   tape_query* query = nullptr;
@@ -294,7 +295,8 @@ static void checkQuery(
     const std::vector<tape_topic_id>& topics,
     const tape_timeline timeline,
     const tape_time_range time,
-    const std::vector<uint64_t>& expected) {
+    const std::vector<uint64_t>& expected,
+    const bool include_previous = false) {
   const Files files = loadFiles("basic");
   tape_meta_reader* const meta = readMeta(files);
   tape_index_reader* const index = readIndex(files, tape_meta_reader_topics(meta).size);
@@ -305,6 +307,7 @@ static void checkQuery(
       .topic_count = topics.size(),
       .timeline = timeline,
       .time = time,
+      .include_previous = include_previous,
       .max_chunk_bytes = 1 << 20,
   };
   tape_query* query = nullptr;
@@ -339,6 +342,13 @@ TEST(Query, FilterByTime) { checkQuery({}, TAPE_PUBLISH_TIME, {2, 4}, {2, 3, 4})
 
 TEST(Query, FilterByTopic) {
   checkQuery({0, 2}, TAPE_PUBLISH_TIME, {0, UINT64_MAX}, {1, 2, 4, UINT64_MAX});
+}
+
+// The previous message can be in the same chunk, in an earlier one or missing.
+TEST(Query, IncludePrevious) {
+  checkQuery({}, TAPE_PUBLISH_TIME, {4, 5}, {2, 3, 4, 5}, true);
+  checkQuery({}, TAPE_PUBLISH_TIME, {6, 7}, {2, 4, 5}, true);
+  checkQuery({}, TAPE_PUBLISH_TIME, {0, 1}, {1}, true);
 }
 
 } // namespace tape::core::tests

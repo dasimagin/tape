@@ -11,6 +11,7 @@ typedef struct {
   size_t topic_count; // zero selects all topics
   tape_timeline timeline;
   tape_time_range time;
+  bool include_previous;  // add the last message before time.min from each topic
   size_t max_chunk_bytes; // limit for both compressed and uncompressed chunk bodies
 } tape_query_options;
 

@@ -21,6 +21,7 @@ struct tape_query {
   tape_chunk_cache* cache;
   tape_timeline timeline;
   tape_time_range time;
+  bool include_previous;
   size_t max_chunk_bytes;
   tape_status status; // TAPE_EOF at the end or the first error
   tape_heap heap;     // unfinished cursors, the key is the time and the value is the index

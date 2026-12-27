@@ -59,6 +59,7 @@ export interface QueryOptions {
     topics?: readonly string[]; // empty selects all
     timeline?: Timeline;
     time?: TimeRange;
+    includePrevious?: boolean; // add the last message before time.min from each topic
 }
 
 const maxU64 = (1n << 64n) - 1n;
@@ -277,7 +278,8 @@ export class Reader {
         if (timestamp(min) > timestamp(max)) throw new RangeError("Invalid time range");
 
         const query = withIds(m, ids, topics =>
-            m._open_query(this.#handle, topics, ids.length, timeline, min, max));
+            m._open_query(this.#handle, topics, ids.length, timeline, min, max,
+                options.includePrevious ?? false));
         if (!query) throw new Error("Cannot create query");
         this.#queries.add(query);
         try {

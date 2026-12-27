@@ -22,7 +22,7 @@ export interface Native {
     _read_stats(r: number, topics: number, count: number): number;
     _close_reader(r: number): void;
 
-    _open_query(r: number, topics: number, count: number, timeline: number, min: bigint, max: bigint): number;
+    _open_query(r: number, topics: number, count: number, timeline: number, min: bigint, max: bigint, includePrevious: boolean): number;
     _read_batch(q: number): number;
     _get_messages(q: number): number;
     _get_messages_size(q: number): number;

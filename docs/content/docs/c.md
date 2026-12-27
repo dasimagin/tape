@@ -419,6 +419,7 @@ typedef struct {
   size_t topic_count;
   tape_timeline timeline;
   tape_time_range time;
+  bool include_previous;
   size_t max_chunk_bytes;
 } tape_query_options;
 
@@ -451,6 +452,11 @@ void tape_query_close(tape_query* const query);
 Finish both readers before opening a query. Close the query before the readers
 and the cache. The query copies the options. Both the compressed and
 uncompressed body of each chunk must fit within `max_chunk_bytes`.
+
+Set `include_previous` to also get the last message before `time.min` from
+each selected topic that has one. Use it to restore the state of all topics at
+the start of the range. For example, a map written once at the start of
+a recording is returned for any later range.
 
 A query does not read `data` itself. `tape_query_next()` returns:
 

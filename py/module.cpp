@@ -287,13 +287,15 @@ struct Reader {
       const std::vector<uint32_t>& topics,
       const int timeline,
       const uint64_t min,
-      const uint64_t max) const {
+      const uint64_t max,
+      const bool include_previous) const {
     auto q = std::make_unique<Query>(data_file.bytes());
     const tape_query_options options{
         topics.data(),
         topics.size(),
         static_cast<tape_timeline>(timeline),
         {min, max},
+        include_previous,
         max_chunk_bytes,
     };
     check(tape_query_open(meta.get(), index.get(), cache.get(), &options, &q->query));

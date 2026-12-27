@@ -190,8 +190,12 @@ class Reader(_Handle):
         return self._stats
 
     def query(self, *, topics: Iterable[str] = (), timeline: Timeline = Timeline.PUBLISH,
-              time: TimeRange | None = None) -> Iterator[Message]:
-        """Iterate matching messages in time order. No topics select all of them."""
+              time: TimeRange | None = None,
+              include_previous: bool = False) -> Iterator[Message]:
+        """Iterate matching messages in time order. No topics select all of them.
+
+        Set include_previous to add the last message before time.min from each topic.
+        """
         self._check_open()
         ids = {t.name: t.id for t in self._topics}
         topic_ids = []
@@ -201,7 +205,8 @@ class Reader(_Handle):
             topic_ids.append(ids[name])
         if time is None:
             time = TimeRange(0, _MAX_TS)
-        return self._iterate(self._handle.query(topic_ids, int(timeline), time.min, time.max))
+        return self._iterate(self._handle.query(topic_ids, int(timeline), time.min, time.max,
+                                                include_previous))
 
     def _iterate(self, query):
         while True:

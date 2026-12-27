@@ -39,21 +39,25 @@ static tape_timestamp message_time(
 }
 
 // Find the first chunk that ends at or after the time. Return the chunk count if there is none.
+// To include the previous message, find the last chunk that starts before the time instead.
+// Return the first chunk if there is none.
 static size_t find_chunk(
     const tape_topic_chunks* const topic,
     const tape_timeline timeline,
-    const tape_timestamp time) {
+    const tape_timestamp time,
+    const bool include_previous) {
   size_t first = 0;
   size_t last = topic->count;
   while (first < last) {
     const size_t middle = first + (last - first) / 2;
-    if (chunk_range(&topic->chunks[middle], timeline).max < time) {
+    const tape_time_range range = chunk_range(&topic->chunks[middle], timeline);
+    if ((include_previous ? range.min : range.max) < time) {
       first = middle + 1;
     } else {
       last = middle;
     }
   }
-  return first;
+  return include_previous && first ? first - 1 : first;
 }
 
 tape_status tape_query_open(
@@ -85,13 +89,15 @@ tape_status tape_query_open(
   query->cache = cache;
   query->timeline = options->timeline;
   query->time = options->time;
+  query->include_previous = options->include_previous;
   query->max_chunk_bytes = options->max_chunk_bytes;
   for (size_t i = 0; i < topic_count; ++i) {
     if (!has_topic(options->topics, options->topic_count, (tape_topic_id)i)) {
       continue;
     }
     const tape_topic_chunks* const topic = &chunks->topics[i];
-    const size_t first = find_chunk(topic, query->timeline, query->time.min);
+    const size_t first =
+        find_chunk(topic, query->timeline, query->time.min, query->include_previous);
     if (first == topic->count) {
       continue;
     }
@@ -208,6 +214,27 @@ static tape_status read_message(tape_topic_cursor* const cursor, tape_message* c
   return TAPE_OK;
 }
 
+// Check that the query returns the message that was just read.
+static bool is_selected(const tape_query* const query, const tape_topic_cursor* const cursor) {
+  if (cursor->time >= query->time.min) {
+    return true;
+  }
+  // The first chunk of a topic may start before the range.
+  if (!query->include_previous) {
+    return false;
+  }
+  // The first chunk is the last one that starts before the range.
+  if (cursor->current == cursor->end) {
+    return true;
+  }
+  data_message_header next;
+  // The next advance reports the error.
+  if (read_header(cursor, &next) != TAPE_OK) {
+    return false;
+  }
+  return message_time(&next, query->timeline) >= query->time.min;
+}
+
 // Advance the first cursor and restore the heap.
 static tape_status advance_first(tape_query* const query) {
   const size_t index = query->heap.items[0].value;
@@ -256,8 +283,7 @@ tape_status tape_query_next(
       break;
     }
     query->returned = true;
-    // The first chunk of a topic may start before the range.
-    if (cursor->time >= query->time.min) {
+    if (is_selected(query, cursor)) {
       *message = next;
       return TAPE_OK;
     }
