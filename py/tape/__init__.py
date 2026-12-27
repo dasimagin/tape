@@ -1,15 +1,20 @@
 """Read and write Tape recording directories."""
 
-from collections.abc import Iterable, Iterator
+from collections.abc import Buffer, Iterable, Iterator
 from dataclasses import dataclass
 from enum import IntEnum
+import logging
 import mmap
 import os
 from pathlib import Path
+from uuid import UUID
 
 from . import _native
 
-__all__ = ["Compression", "Message", "Reader", "Timeline", "Topic", "Writer"]
+__all__ = ["Compression", "Message", "Reader", "TimeRange", "Timeline", "TopicDescriptor",
+           "TopicStat", "TopicStats", "TypeDescriptor", "Writer"]
+
+_log = logging.getLogger("tape")
 
 
 class Compression(IntEnum):
@@ -24,70 +29,62 @@ class Timeline(IntEnum):
 
 
 @dataclass(frozen=True, slots=True)
-class Topic:
+class TypeDescriptor:
     id: int
     name: str
-    message_type: str
     encoding: str
+    schema: bytes | None
+
+
+@dataclass(frozen=True, slots=True)
+class TopicDescriptor:
+    id: int
+    name: str
+    type_id: int
     compression: Compression
-    schema: bytes
 
 
 @dataclass(frozen=True, slots=True)
 class Message:
-    topic: Topic
+    topic_id: int
     publish_ts: int
     source_ts: int
     payload: bytes
 
 
-class _Topics:
-    def __init__(self):
-        self._names = {}
-        self._ids = {}
-
-    def __getitem__(self, name: str) -> Topic:
-        return self._names[name]
-
-    def __len__(self):
-        return len(self._names)
-
-    def __iter__(self) -> Iterator[Topic]:
-        return iter(self._names.values())
-
-    def _insert(self, topic):
-        self._names[topic.name] = self._ids[topic.id] = topic
-        return topic
-
-    def _resolve(self, topic):
-        if isinstance(topic, str):
-            return self[topic].id
-        if not isinstance(topic, Topic) or self._ids.get(topic.id) is not topic:
-            raise ValueError("Topic belongs to a different recording handle")
-        return topic.id
+@dataclass(frozen=True, slots=True)
+class TimeRange:
+    """Both bounds are inclusive."""
+    min: int
+    max: int
 
 
-class _WriterTopics(_Topics):
-    def __init__(self, writer):
-        super().__init__()
-        self._writer = writer
+@dataclass(frozen=True, slots=True)
+class TopicStat:
+    """Ranges are zero if there are no messages."""
+    publish: TimeRange
+    source: TimeRange
+    message_count: int
 
-    def add(self, name: str, message_type: str, *, encoding: str = "raw",
-            compression=Compression.NONE, schema: bytes = b"") -> Topic:
-        if name in self._names:
-            raise ValueError(f"Duplicate topic: {name}")
-        if not name or not message_type or "\0" in name or "\0" in message_type:
-            raise ValueError("Expected nonempty names without NUL bytes")
-        if "\0" in encoding:
-            raise ValueError("Expected encoding without NUL bytes")
-        encoding = encoding or "raw"
-        compression = Compression(compression)
-        schema = bytes(schema)
-        topic_id = self._writer.add(name, message_type, encoding, int(compression), schema)
-        return self._insert(Topic(topic_id, name, message_type, encoding, compression, schema))
+
+class TopicStats:
+    def __init__(self, total: TopicStat, topics: dict[int, TopicStat]):
+        self._total = total
+        self._topics = topics
+
+    @property
+    def total(self) -> TopicStat:
+        """All topics together."""
+        return self._total
+
+    def topic(self, topic_id: int) -> TopicStat | None:
+        """Return None if there is no such topic."""
+        return self._topics.get(topic_id)
 
 
 class _Handle:
+    _handle = None
+
     def __enter__(self):
         self._check_open()
         return self
@@ -107,25 +104,48 @@ _MAX_TS = (1 << 64) - 1
 class Writer(_Handle):
     """Create a new recording. Size limits use uncompressed bytes."""
 
-    def __init__(self, path: str | os.PathLike, *, chunk_bytes: int = 1 << 20,
-                 chunk_messages: int = 0):
-        if chunk_bytes <= 0 or chunk_messages < 0:
-            raise ValueError("Invalid chunk limits")
+    def __init__(self, path: str | os.PathLike, *, uuid: UUID | None = None,
+                 chunk_bytes: int = 1 << 20, chunk_messages: int | None = None,
+                 chunk_duration_ns: int | None = None):
+        if uuid is not None and uuid.version != 7:
+            raise ValueError("Expected a UUIDv7")
+        for limit in (chunk_bytes, chunk_messages, chunk_duration_ns):
+            if limit is not None and limit <= 0:
+                raise ValueError("Chunk limits must be positive")
         root = Path(path)
         root.mkdir()
         paths = [os.fsencode(root / name) for name in _FILES]
-        self._handle = _native.Writer(*paths, chunk_bytes, chunk_messages)
-        self.topics = _WriterTopics(self._handle)
+        self._handle = _native.Writer(*paths, None if uuid is None else uuid.bytes,
+                                      chunk_bytes, chunk_messages or 0, chunk_duration_ns or 0)
 
-    def write(self, topic: Topic | str, payload, publish_ts: int, source_ts: int | None = None):
+    def add_type(self, name: str, encoding: str = "raw", schema: bytes | None = None) -> int:
+        """Register a message type and return its ID."""
         self._check_open()
-        self._handle.write(self.topics._resolve(topic), payload, publish_ts,
+        return self._handle.add_type(name, encoding, schema or b"")
+
+    def add_topic(self, name: str, type_id: int,
+                  compression: Compression = Compression.NONE) -> int:
+        """Register a topic and return its ID."""
+        self._check_open()
+        return self._handle.add_topic(name, type_id, int(compression))
+
+    def write(self, topic_id: int, payload: Buffer, publish_ts: int,
+              source_ts: int | None = None) -> None:
+        """Write a message. Within a topic, neither timestamp may decrease."""
+        self._check_open()
+        self._handle.write(topic_id, payload, publish_ts,
                            publish_ts if source_ts is None else source_ts)
 
-    def close(self):
+    def close(self) -> None:
         if self._handle is not None:
             handle, self._handle = self._handle, None
             handle.close()
+
+    def __del__(self):
+        try:
+            self.close()
+        except Exception:
+            _log.exception("Failed to close the writer")
 
 
 def _map(path):
@@ -136,37 +156,61 @@ def _map(path):
 class Reader(_Handle):
     """Read a complete recording. Keep the files unchanged while reading."""
 
-    def __init__(self, path: str | os.PathLike, *, max_chunk_bytes: int = 256 << 20):
-        root = Path(path).absolute()
-        index = _map(root / "index")
-        self._handle = _native.Reader(_map(root / "meta"), index, _map(root / "data"), max_chunk_bytes)
-        self.topics = _Topics()
-        for key, name, typ, enc, codec, schema in self._handle.topics():
-            self.topics._insert(Topic(key, name, typ, enc, Compression(codec), schema))
+    def __init__(self, path: str | os.PathLike, *, max_chunk_bytes: int = 256 << 20,
+                 max_cache_bytes: int = 256 << 20):
+        root = Path(path)
+        self._handle = _native.Reader(*(_map(root / name) for name in _FILES),
+                                      max_chunk_bytes, max_cache_bytes)
+        self._uuid = UUID(bytes=self._handle.uuid())
+        self._types = [TypeDescriptor(type_id, name, encoding, schema or None)
+                       for type_id, name, encoding, schema in self._handle.types()]
+        self._topics = [TopicDescriptor(topic_id, name, type_id, Compression(compression))
+                        for topic_id, name, type_id, compression in self._handle.topics()]
+        self._stats = TopicStats(self._stat([]), {t.id: self._stat([t.id]) for t in self._topics})
 
-    def read(self, topics: Iterable[str | Topic] | str | Topic | None = None, *,
-             start: int = 0, end: int = _MAX_TS, timeline=Timeline.PUBLISH) -> Iterator[Message]:
-        """Iterate matching messages in time order, including both endpoints."""
-        cursor = self._query(topics, start, end, timeline)
-        return self._iterate(cursor)
+    def _stat(self, topic_ids):
+        publish_min, publish_max, source_min, source_max, count = self._handle.stats(topic_ids)
+        return TopicStat(TimeRange(publish_min, publish_max), TimeRange(source_min, source_max),
+                         count)
 
-    def _query(self, topics, start, end, timeline):
+    @property
+    def uuid(self) -> UUID:
+        return self._uuid
+
+    @property
+    def types(self) -> list[TypeDescriptor]:
+        return list(self._types)
+
+    @property
+    def topics(self) -> list[TopicDescriptor]:
+        return list(self._topics)
+
+    @property
+    def stats(self) -> TopicStats:
+        return self._stats
+
+    def query(self, *, topics: Iterable[str] = (), timeline: Timeline = Timeline.PUBLISH,
+              time: TimeRange | None = None) -> Iterator[Message]:
+        """Iterate matching messages in time order. No topics select all of them."""
         self._check_open()
-        if start > end:
-            raise ValueError("start must not exceed end")
-        if isinstance(topics, (str, Topic)):
-            topics = [topics]
-        ids = [self.topics._resolve(t) for t in topics or ()]
-        return self._handle.read(ids, start, end, int(Timeline(timeline)))
+        ids = {t.name: t.id for t in self._topics}
+        topic_ids = []
+        for name in topics:
+            if name not in ids:
+                raise ValueError(f"Unknown topic: {name}")
+            topic_ids.append(ids[name])
+        if time is None:
+            time = TimeRange(0, _MAX_TS)
+        return self._iterate(self._handle.query(topic_ids, int(timeline), time.min, time.max))
 
-    def _iterate(self, cursor):
+    def _iterate(self, query):
         while True:
             self._check_open()
             try:
-                key, publish, source, payload = next(cursor)
+                message = next(query)
             except StopIteration:
                 return
-            yield Message(self.topics._ids[key], publish, source, payload)
+            yield Message(*message)
 
-    def close(self):
+    def close(self) -> None:
         self._handle = None

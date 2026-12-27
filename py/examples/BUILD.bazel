@@ -2,7 +2,6 @@ load("@rules_python//python:py_binary.bzl", "py_binary")
 
 py_binary(
     name = "writer",
-    tags = ["manual"],
     srcs = ["writer.py"],
     legacy_create_init = False,
     deps = ["//py:tape"],
@@ -10,7 +9,6 @@ py_binary(
 
 py_binary(
     name = "reader",
-    tags = ["manual"],
     srcs = ["reader.py"],
     legacy_create_init = False,
     deps = ["//py:tape"],

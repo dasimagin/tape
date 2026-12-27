@@ -37,17 +37,17 @@ directory for reading. The public API uses messages and topics.
   compression setting. Encoding defaults to `raw` and compression to NONE.
 - Messages for one topic form chunks. The raw byte limit (including
   24 bytes per message), the message count limit or close ends a chunk.
-  A larger message occupies its own chunk. Set chunk_messages to zero to
+  A larger message occupies its own chunk. Omit chunk_messages to
   disable the count limit.
 - Each committed chunk adds one index entry.
 - The writer appends the index entry after the corresponding chunk.
 - Timestamps are unsigned 64-bit integers. A missing source timestamp
   defaults to the publication timestamp. Within a topic, neither timestamp
   may decrease. Reads return messages in time order and include both endpoints.
-- Reads select all topics and publication time by default. Pass topic
-  names or Topic objects from the same reader. An empty selection selects
-  all topics. Returned payloads remain valid after the reader closes.
+- Queries select all topics and publication time by default. Pass topic
+  names to select some of them. An empty list selects all topics.
+  Returned payloads remain valid after the reader closes.
 - Open a reader after closing the writer. Keep all three files unchanged
   while reading. The default limit for each compressed or uncompressed
   chunk body is 256 MiB. Override max_chunk_bytes for larger recordings.
-- Reader.read() is a finite lazy iterator.
+- Reader.query() returns a finite lazy iterator.

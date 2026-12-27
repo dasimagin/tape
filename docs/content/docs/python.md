@@ -152,15 +152,13 @@ class Reader:
     def query(
         self,
         *,
-        topics: Iterable[str] | None = None,
+        topics: Iterable[str] = (),
         timeline: Timeline = Timeline.PUBLISH,
         time: TimeRange | None = None,
     ) -> Iterator[Message]: ...
 
     def close(self) -> None: ...
 ```
-
-The index of a type or topic in its list is its ID.
 
 Use a reader and its queries from one thread at a time.
 
@@ -202,9 +200,9 @@ topic. The ranges are zero if there are no messages.
 
 ### Queries
 
-Select messages by topic name and time. Omit `topics` to select all topics
-and `time` to select the whole recording. An empty topic list selects no
-messages. Both time bounds are inclusive.
+Select messages by topic name and time. An empty topic list selects all
+topics. Omit `time` to select the whole recording. Both time bounds are
+inclusive.
 
 ```python
 class Timeline(IntEnum):

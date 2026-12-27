@@ -1,10 +1,12 @@
 #include <nanobind/nanobind.h>
+#include <nanobind/stl/optional.h>
 #include <nanobind/stl/string.h>
 #include <nanobind/stl/vector.h>
 
 #include <cstdio>
 #include <cstring>
 #include <memory>
+#include <optional>
 #include <utility>
 
 #include <tape/core.h>
@@ -18,13 +20,14 @@ void check(const tape_status status) {
   case TAPE_OK:
     return;
   case TAPE_ALREADY_EXISTS:
-    throw nb::value_error("Topic already registered");
+    throw nb::value_error("Name already registered");
   case TAPE_EOF:
     throw nb::stop_iteration();
   case TAPE_CORRUPTED:
     throw nb::value_error("Corrupted tape");
   case TAPE_UNSUPPORTED:
     throw nb::value_error("Unsupported format version");
+  case TAPE_NEED_CHUNK: // Query adds the chunks itself
   case TAPE_INVALID:
     throw nb::value_error("Invalid argument");
   case TAPE_TOO_LARGE:
@@ -49,17 +52,6 @@ struct Buffer {
   ~Buffer() { PyBuffer_Release(&view); }
   tape_bytes_view bytes() const {
     return {static_cast<const uint8_t*>(view.buf), static_cast<size_t>(view.len)};
-  }
-
-  tape_input input() const {
-    return {
-        view.buf,
-        [](void* const context, const uint64_t offset, uint8_t* const data, const size_t size) -> tape_ssize {
-          std::memcpy(data, static_cast<const uint8_t*>(context) + offset, size);
-          return static_cast<tape_ssize>(size);
-        },
-        static_cast<uint64_t>(view.len),
-    };
   }
 };
 
@@ -91,13 +83,19 @@ struct Writer {
       const nb::bytes m,
       const nb::bytes i,
       const nb::bytes d,
-      const size_t bytes,
-      const size_t messages)
+      const std::optional<nb::bytes>& uuid,
+      const size_t chunk_bytes,
+      const size_t chunk_messages,
+      const uint64_t chunk_duration_ns)
       : meta(openFile(m)), index(openFile(i)), data(openFile(d)) {
     tape_uuid id;
-    check(tape_uuid_generate(&id));
+    if (uuid) {
+      std::memcpy(id.bytes, uuid->c_str(), sizeof(id.bytes));
+    } else {
+      check(tape_uuid_generate(&id));
+    }
     const tape_sink sink{fileStream(meta.get()), fileStream(index.get()), fileStream(data.get())};
-    const tape_writer_options options{bytes, messages, 0};
+    const tape_writer_options options{chunk_bytes, chunk_messages, chunk_duration_ns};
     check(tape_writer_open(id, &sink, &options, &writer));
   }
 
@@ -107,22 +105,21 @@ struct Writer {
     }
   }
 
-  uint32_t add(
+  uint32_t addType(
       const std::string& name,
-      const std::string& type,
       const std::string& encoding,
-      const uint16_t compression,
       const nb::bytes schema) {
-    tape_type_id type_id;
-    const auto status = tape_writer_add_type(
+    tape_type_id id;
+    check(tape_writer_add_type(
         writer,
-        {type.data(), type.size()},
+        {name.data(), name.size()},
         {encoding.data(), encoding.size()},
         {reinterpret_cast<const uint8_t*>(schema.c_str()), schema.size()},
-        &type_id);
-    if (status != TAPE_ALREADY_EXISTS) {
-      check(status);
-    }
+        &id));
+    return id;
+  }
+
+  uint32_t addTopic(const std::string& name, const uint32_t type_id, const uint16_t compression) {
     tape_topic_id id;
     check(tape_writer_add_topic(
         writer,
@@ -158,15 +155,22 @@ struct Writer {
 };
 
 struct Query {
+  tape_bytes_view data; // contents of the file, the reader keeps them
   tape_query* query = nullptr;
+
+  explicit Query(const tape_bytes_view data) : data(data) {}
   ~Query() { tape_query_close(query); }
 
   nb::tuple next() {
     tape_message message;
-    tape_status status;
-    {
-      const nb::gil_scoped_release release;
-      status = tape_query_next(query, &message);
+    tape_byte_range needed;
+    auto status = tape_query_next(query, &message, &needed);
+    while (status == TAPE_NEED_CHUNK) {
+      if (needed.offset > data.size || needed.size > data.size - needed.offset) {
+        check(TAPE_CORRUPTED);
+      }
+      check(tape_query_add_chunk(query, {data.data + needed.offset, needed.size}));
+      status = tape_query_next(query, &message, &needed);
     }
     check(status);
     return nb::make_tuple(
@@ -177,65 +181,122 @@ struct Query {
   }
 };
 
-struct Reader {
-  Buffer meta, index, data;
-  tape_reader* reader = nullptr;
-
-  Reader(const nb::handle m, const nb::handle i, const nb::handle d, const size_t limit)
-      : meta(m), index(i), data(d) {
-    tape_status status;
-    {
-      const nb::gil_scoped_release release;
-      const tape_source source{meta.input(), index.input(), data.input()};
-      const tape_reader_options options{
-          .max_chunk_bytes = limit,
-          .max_cache_bytes = 256 << 20,
-      };
-      status = tape_reader_open(&source, &options, &reader);
-    }
-    check(status);
+tape_header readHeader(const Buffer& file, const tape_file_type type) {
+  tape_header header;
+  check(tape_header_read(file.bytes(), &header));
+  if (header.type != type) {
+    check(TAPE_CORRUPTED);
   }
-  ~Reader() { tape_reader_close(reader); }
+  return header;
+}
 
-  nb::list topics() const {
+// Get the contents after the header. Read the header first.
+tape_bytes_view getContents(const Buffer& file) {
+  const auto bytes = file.bytes();
+  return {bytes.data + TAPE_HEADER_SIZE, bytes.size - TAPE_HEADER_SIZE};
+}
+
+template <auto close> struct Closer {
+  template <class T> void operator()(T* const handle) const { close(handle); }
+};
+
+struct Reader {
+  Buffer meta_file, index_file, data_file;
+  size_t max_chunk_bytes;
+  tape_uuid id{};
+  std::unique_ptr<tape_meta_reader, Closer<tape_meta_reader_close>> meta;
+  std::unique_ptr<tape_index_reader, Closer<tape_index_reader_close>> index;
+  std::unique_ptr<tape_chunk_cache, Closer<tape_chunk_cache_close>> cache;
+
+  Reader(
+      const nb::handle m,
+      const nb::handle i,
+      const nb::handle d,
+      const size_t max_chunk_bytes,
+      const size_t max_cache_bytes)
+      : meta_file(m), index_file(i), data_file(d), max_chunk_bytes(max_chunk_bytes) {
+    const auto header = readHeader(meta_file, TAPE_FILE_META);
+    if (!tape_header_match(header, readHeader(index_file, TAPE_FILE_INDEX)) ||
+        !tape_header_match(header, readHeader(data_file, TAPE_FILE_DATA))) {
+      check(TAPE_CORRUPTED);
+    }
+    id = header.uuid;
+
+    tape_meta_reader* meta_reader;
+    check(tape_meta_reader_open(&meta_reader));
+    meta.reset(meta_reader);
+    check(tape_meta_reader_push(meta_reader, getContents(meta_file)));
+    check(tape_meta_reader_finish(meta_reader));
+
+    tape_index_reader* index_reader;
+    check(tape_index_reader_open(tape_meta_reader_topics(meta_reader).size, &index_reader));
+    index.reset(index_reader);
+    check(tape_index_reader_push(index_reader, getContents(index_file)));
+    check(tape_index_reader_finish(index_reader));
+
+    tape_chunk_cache* chunk_cache;
+    check(tape_chunk_cache_open(max_cache_bytes, &chunk_cache));
+    cache.reset(chunk_cache);
+  }
+
+  nb::bytes uuid() const { return nb::bytes(id.bytes, sizeof(id.bytes)); }
+
+  nb::list types() const {
     nb::list result;
-    const auto topics = tape_reader_topics(reader);
-    const auto types = tape_reader_types(reader);
-    for (size_t i = 0; i < topics.size; ++i) {
-      const auto& topic = topics.data[i];
-      size_t j = 0;
-      while (j < types.size && types.data[j].id != topic.type_id) {
-        ++j;
-      }
-      if (j == types.size) {
-        throw nb::value_error("Missing message type");
-      }
-      const auto& type = types.data[j];
+    const auto types = tape_meta_reader_types(meta.get());
+    for (size_t i = 0; i < types.size; ++i) {
+      const auto& type = types.data[i];
       result.append(
           nb::make_tuple(
-              topic.id,
-              nb::str(topic.name.data, topic.name.size),
+              type.id,
               nb::str(type.name.data, type.name.size),
               nb::str(type.encoding.data, type.encoding.size),
-              static_cast<int>(topic.compression),
               nb::bytes(type.schema.data, type.schema.size)));
     }
     return result;
   }
 
-  Query* read(
-      const std::vector<uint32_t>& ids,
-      const uint64_t start,
-      const uint64_t end,
-      const int timeline) const {
-    auto q = std::make_unique<Query>();
+  nb::list topics() const {
+    nb::list result;
+    const auto topics = tape_meta_reader_topics(meta.get());
+    for (size_t i = 0; i < topics.size; ++i) {
+      const auto& topic = topics.data[i];
+      result.append(
+          nb::make_tuple(
+              topic.id,
+              nb::str(topic.name.data, topic.name.size),
+              topic.type_id,
+              static_cast<int>(topic.compression)));
+    }
+    return result;
+  }
+
+  // An empty list selects all topics.
+  nb::tuple stats(const std::vector<uint32_t>& topics) const {
+    tape_stats stats;
+    check(tape_index_reader_stats(index.get(), topics.data(), topics.size(), &stats));
+    return nb::make_tuple(
+        stats.publish.min,
+        stats.publish.max,
+        stats.source.min,
+        stats.source.max,
+        stats.message_count);
+  }
+
+  Query* query(
+      const std::vector<uint32_t>& topics,
+      const int timeline,
+      const uint64_t min,
+      const uint64_t max) const {
+    auto q = std::make_unique<Query>(data_file.bytes());
     const tape_query_options options{
-        ids.data(),
-        ids.size(),
+        topics.data(),
+        topics.size(),
         static_cast<tape_timeline>(timeline),
-        {start, end},
+        {min, max},
+        max_chunk_bytes,
     };
-    check(tape_reader_query(reader, &options, &q->query));
+    check(tape_query_open(meta.get(), index.get(), cache.get(), &options, &q->query));
     return q.release();
   }
 };
@@ -244,13 +305,25 @@ struct Reader {
 
 NB_MODULE(_native, m) {
   nb::class_<Writer>(m, "Writer")
-      .def(nb::init<nb::bytes, nb::bytes, nb::bytes, size_t, size_t>())
-      .def("add", &Writer::add)
+      .def(
+          nb::init<
+              nb::bytes,
+              nb::bytes,
+              nb::bytes,
+              std::optional<nb::bytes>,
+              size_t,
+              size_t,
+              uint64_t>())
+      .def("add_type", &Writer::addType)
+      .def("add_topic", &Writer::addTopic)
       .def("write", &Writer::write)
       .def("close", &Writer::close);
   nb::class_<Query>(m, "Query").def("__next__", &Query::next);
   nb::class_<Reader>(m, "Reader")
-      .def(nb::init<nb::handle, nb::handle, nb::handle, size_t>())
+      .def(nb::init<nb::handle, nb::handle, nb::handle, size_t, size_t>())
+      .def("uuid", &Reader::uuid)
+      .def("types", &Reader::types)
       .def("topics", &Reader::topics)
-      .def("read", &Reader::read, nb::rv_policy::take_ownership, nb::keep_alive<0, 1>());
+      .def("stats", &Reader::stats)
+      .def("query", &Reader::query, nb::rv_policy::take_ownership, nb::keep_alive<0, 1>());
 }

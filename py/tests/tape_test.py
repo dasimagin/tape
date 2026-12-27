@@ -1,98 +1,116 @@
-import struct
-import tempfile
+import json
+import os
 import unittest
 from pathlib import Path
+from uuid import UUID
 
 import tape
 
+SAMPLES = Path("data/tests")
 
-class TapeTest(unittest.TestCase):
-    def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.path = Path(tmp.name) / "tape"
 
-    def test_intervals(self):
-        with tape.Writer(self.path) as w:
-            imu = w.topics.add("/imu", "robot.Imu", encoding="fbs",
-                               compression=tape.Compression.ZSTD, schema=b"a\0b")
-            cam = w.topics.add("/cam", "image/jpeg")
-            with self.assertRaises(ValueError):
-                w.topics.add("/cam", "duplicate")
-            data = bytearray(b"first")
-            w.write(imu, data, 110, 99)
-            data[:] = b"other"
-            w.write(imu, b"second", 80, 100)
-            w.write(cam, b"image", 100)
-            w.write(imu, b"third", 110, 100)
-        with tape.Reader(self.path) as r:
-            self.assertEqual(list(r.topics), [imu, cam])
-            self.assertEqual(cam.encoding, "raw")
-            self.assertEqual(r.topics["/imu"].schema, b"a\0b")
-            self.assertEqual(list(r.read([])), list(r.read()))
-            self.assertEqual([m.payload for m in r.read("/imu", start=100)],
-                             [b"first", b"third"])
-            selected = r.read([r.topics["/imu"]], start=100, end=100,
-                              timeline=tape.Timeline.SOURCE)
-            other = r.read()
-            self.assertIs(iter(other), other)
-            first = next(other)
-            self.assertEqual([m.payload for m in selected], [b"second", b"third"])
-            self.assertEqual([m.publish_ts for m in other], [80, 100, 110])
-            self.assertIs(first.topic, r.topics["/imu"])
-            with self.assertRaises(ValueError):
-                r.read(imu)
-            with self.assertRaises(ValueError):
-                r.read(start=2, end=1)
-        self.assertEqual(first.payload, b"first")
-        with self.assertRaises(FileExistsError):
-            tape.Writer(self.path)
+class WriterTest(unittest.TestCase):
+    def check(self, name):
+        sample = json.loads((SAMPLES / name / "tape.json").read_text())
+        path = Path(os.environ["TEST_TMPDIR"]) / name
+        # The samples have two messages per chunk.
+        with tape.Writer(path, uuid=UUID(sample["uuid"]), chunk_messages=2) as writer:
+            types = {}
+            for t in sample["types"]:
+                types[t["name"]] = writer.add_type(t["name"], t["encoding"], t["schema"].encode())
+            topics = {}
+            for t in sample["topics"]:
+                compression = tape.Compression[t["compression"].upper()]
+                topics[t["name"]] = writer.add_topic(t["name"], types[t["type"]], compression)
+            for m in sample["messages"]:
+                writer.write(topics[m["topic"]], m["payload"].encode(),
+                             m["publish_ts"], m["source_ts"])
+        for file in ("meta", "index", "data"):
+            self.assertEqual((path / file).read_bytes(), (SAMPLES / name / file).read_bytes())
 
-    def test_chunk_messages(self):
-        with tape.Writer(self.path, chunk_messages=2) as w:
-            t = w.topics.add("a", "bytes", compression=tape.Compression.LZ4)
-            for i in range(5):
-                w.write(t, b"abc", i)
-        with tape.Reader(self.path) as r:
-            self.assertEqual([m.publish_ts for m in r.read(start=3)], [3, 4])
-        self.assertEqual((self.path / "index").stat().st_size, 16 + 3 * 60)
+    def test_empty(self):
+        self.check("empty")
 
-    def test_limits(self):
-        with tape.Writer(self.path, chunk_bytes=50) as w:
-            t = w.topics.add("x", "bytes")
-            for item in [b"x", b"y", b"a" * 60, b""]:
-                w.write(t, item, 0)
-        index = (self.path / "index").read_bytes()
-        self.assertEqual(len(index), 16 + 3 * 60)
-        self.assertEqual(struct.unpack_from("<Q", index, 16 + 52)[0], 2)
-        with tape.Reader(self.path) as r:
-            self.assertEqual(len(list(r.read())), 4)
-            it = r.read()
-        with self.assertRaises(ValueError):
-            next(it)
+    def test_basic(self):
+        self.check("basic")
 
-    def test_empty_recording(self):
-        with tape.Writer(self.path) as w:
-            w.close()
-            w.close()
-        for name in ("meta", "index", "data"):
-            self.assertEqual((self.path / name).stat().st_size, 16)
-        with tape.Reader(self.path) as r:
-            self.assertEqual(list(r.read()), [])
+    def test_complex(self):
+        self.check("complex")
 
-    def test_truncated_record(self):
-        with tape.Writer(self.path) as w:
-            w.write(w.topics.add("a", "bytes"), b"ok", 0)
-        for name in ("meta", "index"):
-            with self.subTest(name=name):
-                path = self.path / name
-                raw = path.read_bytes()
-                path.write_bytes(raw[:-1])
-                with self.assertRaisesRegex(ValueError, "Corrupted tape"):
-                    tape.Reader(self.path)
-                path.write_bytes(raw)
-        with tape.Reader(self.path) as r:
-            self.assertEqual([m.payload for m in r.read()], [b"ok"])
+
+class ReaderTest(unittest.TestCase):
+    def check(self, name):
+        sample = json.loads((SAMPLES / name / "tape.json").read_text())
+        with tape.Reader(SAMPLES / name) as reader:
+            types = {t.id: t.name for t in reader.types}
+            topics = {t.id: t.name for t in reader.topics}
+            actual = {
+                "uuid": reader.uuid.hex,
+                "types": [
+                    {"name": t.name, "encoding": t.encoding, "schema": (t.schema or b"").decode()}
+                    for t in reader.types
+                ],
+                "topics": [
+                    {
+                        "name": t.name,
+                        "type": types[t.type_id],
+                        "compression": t.compression.name.lower(),
+                    }
+                    for t in reader.topics
+                ],
+                "messages": [
+                    {
+                        "topic": topics[m.topic_id],
+                        "publish_ts": m.publish_ts,
+                        "source_ts": m.source_ts,
+                        "payload": m.payload.decode(),
+                    }
+                    for m in reader.query()
+                ],
+            }
+        # Messages with equal times are ordered by topic.
+        order = [t["name"] for t in sample["topics"]]
+        sample["messages"].sort(key=lambda m: (m["publish_ts"], order.index(m["topic"])))
+        self.assertEqual(actual, sample)
+
+    def test_empty(self):
+        self.check("empty")
+
+    def test_basic(self):
+        self.check("basic")
+
+    def test_complex(self):
+        self.check("complex")
+
+    def test_stats(self):
+        with tape.Reader(SAMPLES / "basic") as reader:
+            self.assertEqual(
+                reader.stats.total,
+                tape.TopicStat(tape.TimeRange(1, 2**64 - 1), tape.TimeRange(0, 4), 6))
+            self.assertEqual(
+                reader.stats.topic(1),
+                tape.TopicStat(tape.TimeRange(3, 5), tape.TimeRange(0, 2), 2))
+            self.assertIsNone(reader.stats.topic(3))
+
+
+class QueryTest(unittest.TestCase):
+    # Publish times are unique in the basic sample and identify the messages.
+    def check(self, expected, **options):
+        with tape.Reader(SAMPLES / "basic") as reader:
+            self.assertEqual([m.publish_ts for m in reader.query(**options)], expected)
+
+    def test_sort_by_publish_time(self):
+        self.check([1, 2, 3, 4, 5, 2**64 - 1])
+
+    # The first two messages of the log have equal source times.
+    def test_sort_by_source_time(self):
+        self.check([3, 4, 5, 1, 2, 2**64 - 1], timeline=tape.Timeline.SOURCE)
+
+    def test_filter_by_time(self):
+        self.check([2, 3, 4], time=tape.TimeRange(2, 4))
+
+    def test_filter_by_topic(self):
+        self.check([1, 2, 4, 2**64 - 1], topics=["log", "target"])
 
 
 if __name__ == "__main__":
