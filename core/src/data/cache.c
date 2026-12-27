@@ -21,22 +21,38 @@ static void evict(tape_chunk_cache* const cache) {
   cache->count = kept;
 }
 
-tape_status tape_chunk_cache_get(
+tape_status tape_chunk_cache_open(const size_t max_bytes, tape_chunk_cache** const out) {
+  if (!out) {
+    return TAPE_INVALID;
+  }
+  *out = calloc(1, sizeof(**out));
+  if (!*out) {
+    return TAPE_NO_MEMORY;
+  }
+  (*out)->max_size = max_bytes;
+  return TAPE_OK;
+}
+
+tape_cached_chunk* tape_chunk_cache_find(
+    const tape_chunk_cache* const cache,
+    const uint64_t offset) {
+  for (size_t i = 0; i < cache->count; ++i) {
+    tape_cached_chunk* const cached = cache->chunks[i];
+    if (cached->offset == offset) {
+      ++cached->ref_count;
+      return cached;
+    }
+  }
+  return nullptr;
+}
+
+tape_status tape_chunk_cache_add(
     tape_chunk_cache* const cache,
-    const tape_input* const input,
+    const tape_bytes_view bytes,
     const tape_chunk_descriptor* const descriptor,
     const tape_compression compression,
     const size_t max_chunk_bytes,
     tape_cached_chunk** const out) {
-  for (size_t i = 0; i < cache->count; ++i) {
-    tape_cached_chunk* const cached = cache->chunks[i];
-    if (cached->offset == descriptor->offset) {
-      ++cached->ref_count;
-      *out = cached;
-      return TAPE_OK;
-    }
-  }
-
   tape_cached_chunk** const chunks =
       realloc_array(cache->chunks, cache->count + 1, sizeof(*chunks));
   if (!chunks) {
@@ -48,7 +64,7 @@ tape_status tape_chunk_cache_get(
     return TAPE_NO_MEMORY;
   }
   const tape_status status =
-      tape_chunk_read(input, descriptor, compression, max_chunk_bytes, &cached->chunk);
+      tape_chunk_read(bytes, descriptor, compression, max_chunk_bytes, &cached->chunk);
   if (status != TAPE_OK) {
     free(cached);
     return status;
@@ -78,10 +94,13 @@ void tape_chunk_cache_release(tape_chunk_cache* const cache, tape_cached_chunk* 
   evict(cache);
 }
 
-void tape_chunk_cache_free(tape_chunk_cache* const cache) {
+void tape_chunk_cache_close(tape_chunk_cache* const cache) {
+  if (!cache) {
+    return;
+  }
   for (size_t i = 0; i < cache->count; ++i) {
     free_cached(cache->chunks[i]);
   }
   free(cache->chunks);
-  *cache = (tape_chunk_cache){};
+  free(cache);
 }

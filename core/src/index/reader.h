@@ -1,10 +1,10 @@
 #pragma once
 
 #include "core/src/index/common.h"
-#include <tape/core/io.h>
+#include <tape/core/index_reader.h>
 
-// Read the whole file and group its chunks by topic. Free the result even on failure.
-[[nodiscard]] tape_status tape_index_read(
-    const tape_input* const input,
-    const size_t topic_count,
-    tape_index* const out);
+struct tape_index_reader {
+  tape_index index;                    // complete after finish
+  uint8_t tail[CHUNK_DESCRIPTOR_SIZE]; // start of a chunk cut by the end of a part
+  size_t tail_size;
+};

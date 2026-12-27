@@ -110,8 +110,6 @@ cc_library(
     srcs = [
         "src/query.c",
         "src/query.h",
-        "src/reader.c",
-        "src/reader.h",
         "src/writer.c",
     ],
     conlyopts = C23,

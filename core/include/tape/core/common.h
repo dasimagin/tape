@@ -39,6 +39,7 @@ typedef enum : uint32_t {
   TAPE_EOF = 6,
   TAPE_ALREADY_EXISTS = 7,
   TAPE_UNSUPPORTED = 8, // unknown format version
+  TAPE_NEED_CHUNK = 9,  // the query needs a chunk of data to continue
 } tape_status;
 
 typedef struct {

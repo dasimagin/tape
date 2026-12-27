@@ -6,26 +6,6 @@
 extern "C" {
 #endif
 
-// Read up to size bytes at an absolute byte offset. Short reads are allowed.
-// Return a negative value on error and zero at EOF.
-typedef tape_ssize (*tape_read_fn)(
-    void* const context,
-    const uint64_t offset,
-    uint8_t* const data,
-    const size_t size);
-
-typedef struct {
-  void* context;
-  tape_read_fn read;
-  uint64_t size; // stream size in bytes
-} tape_input;
-
-typedef struct {
-  tape_input meta;
-  tape_input index;
-  tape_input data;
-} tape_source;
-
 // Write up to size bytes. Short writes are allowed.
 // Return a negative value on error. Zero also signals failure.
 typedef tape_ssize (

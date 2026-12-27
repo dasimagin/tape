@@ -58,7 +58,9 @@ public:
 
   ~FileInput() override { munmap(const_cast<uint8_t*>(bytes.data()), bytes.size()); }
 
-  // The core never reads past the end.
+  Bytes contents() const { return bytes; }
+
+  // The reader never reads past the end.
   Result<size_t> read(const uint64_t offset, const std::span<uint8_t> buffer) override {
     std::memcpy(buffer.data(), bytes.data() + offset, buffer.size());
     return buffer.size();
@@ -118,6 +120,11 @@ Result<Source> makeFileSource(const std::filesystem::path& path) {
     return std::unexpected(data.error());
   }
   return Source{std::move(*meta), std::move(*index), std::move(*data)};
+}
+
+std::optional<Bytes> getMappedBytes(const Input& input) {
+  const auto* const file = dynamic_cast<const FileInput*>(&input);
+  return file ? std::optional(file->contents()) : std::nullopt;
 }
 
 } // namespace tape::detail

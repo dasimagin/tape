@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 #include <nlohmann/json.hpp>
 
+#include <algorithm>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -127,35 +128,70 @@ static std::string toString(const tape_bytes_view view) {
   return {reinterpret_cast<const char*>(view.data), view.size};
 }
 
-static tape_ssize readAt(
-    void* const context,
-    const uint64_t offset,
-    uint8_t* const data,
-    const size_t size) {
-  const std::string& file = *static_cast<const std::string*>(context);
-  return static_cast<tape_ssize>(file.copy(reinterpret_cast<char*>(data), size, offset));
+static tape_header readHeader(const std::string& file, const tape_file_type type) {
+  tape_header header{};
+  EXPECT_EQ(tape_header_read(bytesView(file), &header), TAPE_OK);
+  EXPECT_EQ(header.type, type);
+  return header;
 }
 
-// The files must outlive the reader.
-static tape_reader* openReader(Files& files) {
-  const tape_source source = {
-      .meta = {&files.meta, readAt, files.meta.size()},
-      .index = {&files.index, readAt, files.index.size()},
-      .data = {&files.data, readAt, files.data.size()},
-  };
-  tape_reader* reader = nullptr;
-  EXPECT_EQ(tape_reader_open(&source, nullptr, &reader), TAPE_OK);
-  return reader;
+// Split the file after the header into small parts that cut its records.
+static std::vector<tape_bytes_view> splitFile(const std::string& file) {
+  constexpr size_t part_size = 100;
+  std::vector<tape_bytes_view> parts;
+  for (size_t offset = TAPE_HEADER_SIZE; offset < file.size(); offset += part_size) {
+    const size_t size = std::min(part_size, file.size() - offset);
+    parts.push_back({bytesView(file).data + offset, size});
+  }
+  return parts;
 }
 
-static TestTape readTestTape(Files files) {
-  tape_reader* const reader = openReader(files);
+static tape_meta_reader* readMeta(const Files& files) {
+  tape_meta_reader* meta = nullptr;
+  EXPECT_EQ(tape_meta_reader_open(&meta), TAPE_OK);
+  for (const tape_bytes_view part : splitFile(files.meta)) {
+    EXPECT_EQ(tape_meta_reader_push(meta, part), TAPE_OK);
+  }
+  EXPECT_EQ(tape_meta_reader_finish(meta), TAPE_OK);
+  return meta;
+}
+
+static tape_index_reader* readIndex(const Files& files, const size_t topic_count) {
+  tape_index_reader* index = nullptr;
+  EXPECT_EQ(tape_index_reader_open(topic_count, &index), TAPE_OK);
+  for (const tape_bytes_view part : splitFile(files.index)) {
+    EXPECT_EQ(tape_index_reader_push(index, part), TAPE_OK);
+  }
+  EXPECT_EQ(tape_index_reader_finish(index), TAPE_OK);
+  return index;
+}
+
+// Get the next message and add the chunks that the query needs.
+static tape_status readNext(
+    tape_query* const query,
+    const Files& files,
+    tape_message* const message) {
+  tape_byte_range needed;
+  tape_status status = tape_query_next(query, message, &needed);
+  while (status == TAPE_NEED_CHUNK) {
+    const std::string chunk = files.data.substr(needed.offset, needed.size);
+    EXPECT_EQ(tape_query_add_chunk(query, bytesView(chunk)), TAPE_OK);
+    status = tape_query_next(query, message, &needed);
+  }
+  return status;
+}
+
+static TestTape readTestTape(const Files& files) {
+  const tape_header header = readHeader(files.meta, TAPE_FILE_META);
+  EXPECT_TRUE(tape_header_match(header, readHeader(files.index, TAPE_FILE_INDEX)));
+  EXPECT_TRUE(tape_header_match(header, readHeader(files.data, TAPE_FILE_DATA)));
 
   TestTape tape;
-  tape.uuid = tape_reader_uuid(reader);
+  tape.uuid = header.uuid;
 
+  tape_meta_reader* const meta = readMeta(files);
   std::unordered_map<tape_type_id, std::string> types;
-  const tape_type_view type_view = tape_reader_types(reader);
+  const tape_type_view type_view = tape_meta_reader_types(meta);
   for (size_t i = 0; i < type_view.size; ++i) {
     const tape_type_descriptor& type = type_view.data[i];
     types[type.id] = toString(type.name);
@@ -163,24 +199,28 @@ static TestTape readTestTape(Files files) {
   }
 
   std::unordered_map<tape_topic_id, std::string> topics;
-  const tape_topic_view topic_view = tape_reader_topics(reader);
+  const tape_topic_view topic_view = tape_meta_reader_topics(meta);
   for (size_t i = 0; i < topic_view.size; ++i) {
     const tape_topic_descriptor& topic = topic_view.data[i];
     topics[topic.id] = toString(topic.name);
     tape.topics.push_back({topics[topic.id], types.at(topic.type_id), topic.compression});
   }
 
+  tape_index_reader* const index = readIndex(files, topic_view.size);
+  tape_chunk_cache* cache = nullptr;
+  EXPECT_EQ(tape_chunk_cache_open(0, &cache), TAPE_OK);
   const tape_query_options options = {
       .topics = nullptr,
       .topic_count = 0,
       .timeline = TAPE_PUBLISH_TIME,
       .time = {0, UINT64_MAX},
+      .max_chunk_bytes = 1 << 20,
   };
   tape_query* query = nullptr;
-  EXPECT_EQ(tape_reader_query(reader, &options, &query), TAPE_OK);
+  EXPECT_EQ(tape_query_open(meta, index, cache, &options, &query), TAPE_OK);
 
   tape_message message;
-  tape_status status = tape_query_next(query, &message);
+  tape_status status = readNext(query, files, &message);
   while (status == TAPE_OK) {
     tape.messages.push_back(
         {
@@ -189,12 +229,14 @@ static TestTape readTestTape(Files files) {
             message.source_ts,
             toString(message.payload),
         });
-    status = tape_query_next(query, &message);
+    status = readNext(query, files, &message);
   }
   EXPECT_EQ(status, TAPE_EOF);
 
   tape_query_close(query);
-  tape_reader_close(reader);
+  tape_chunk_cache_close(cache);
+  tape_index_reader_close(index);
+  tape_meta_reader_close(meta);
   return tape;
 }
 
@@ -223,16 +265,18 @@ static void checkStats(
     const std::string& name,
     const std::vector<tape_topic_id>& topics,
     const tape_stats& expected) {
-  Files files = loadFiles(name);
-  tape_reader* const reader = openReader(files);
+  const Files files = loadFiles(name);
+  tape_meta_reader* const meta = readMeta(files);
+  tape_index_reader* const index = readIndex(files, tape_meta_reader_topics(meta).size);
   tape_stats actual;
-  EXPECT_EQ(tape_reader_stats(reader, topics.data(), topics.size(), &actual), TAPE_OK);
+  EXPECT_EQ(tape_index_reader_stats(index, topics.data(), topics.size(), &actual), TAPE_OK);
   EXPECT_EQ(actual.publish.min, expected.publish.min);
   EXPECT_EQ(actual.publish.max, expected.publish.max);
   EXPECT_EQ(actual.source.min, expected.source.min);
   EXPECT_EQ(actual.source.max, expected.source.max);
   EXPECT_EQ(actual.message_count, expected.message_count);
-  tape_reader_close(reader);
+  tape_index_reader_close(index);
+  tape_meta_reader_close(meta);
 }
 
 TEST(Stats, Empty) { checkStats("empty", {}, {}); }
@@ -251,29 +295,35 @@ static void checkQuery(
     const tape_timeline timeline,
     const tape_time_range time,
     const std::vector<uint64_t>& expected) {
-  Files files = loadFiles("basic");
-  tape_reader* const reader = openReader(files);
+  const Files files = loadFiles("basic");
+  tape_meta_reader* const meta = readMeta(files);
+  tape_index_reader* const index = readIndex(files, tape_meta_reader_topics(meta).size);
+  tape_chunk_cache* cache = nullptr;
+  EXPECT_EQ(tape_chunk_cache_open(0, &cache), TAPE_OK);
   const tape_query_options options = {
       .topics = topics.data(),
       .topic_count = topics.size(),
       .timeline = timeline,
       .time = time,
+      .max_chunk_bytes = 1 << 20,
   };
   tape_query* query = nullptr;
-  EXPECT_EQ(tape_reader_query(reader, &options, &query), TAPE_OK);
+  EXPECT_EQ(tape_query_open(meta, index, cache, &options, &query), TAPE_OK);
 
   std::vector<uint64_t> actual;
   tape_message message;
-  tape_status status = tape_query_next(query, &message);
+  tape_status status = readNext(query, files, &message);
   while (status == TAPE_OK) {
     actual.push_back(message.publish_ts);
-    status = tape_query_next(query, &message);
+    status = readNext(query, files, &message);
   }
   EXPECT_EQ(status, TAPE_EOF);
   EXPECT_EQ(actual, expected);
 
   tape_query_close(query);
-  tape_reader_close(reader);
+  tape_chunk_cache_close(cache);
+  tape_index_reader_close(index);
+  tape_meta_reader_close(meta);
 }
 
 TEST(Query, SortByPublishTime) {

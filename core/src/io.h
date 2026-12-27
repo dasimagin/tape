@@ -8,10 +8,3 @@
     const tape_output output,
     const void* const data,
     const size_t size);
-
-// Repeat short reads until all bytes are read. Return TAPE_CORRUPTED if the input is too short.
-[[nodiscard]] tape_status tape_read_at(
-    const tape_input* const input,
-    const uint64_t offset,
-    uint8_t* const data,
-    const size_t size);

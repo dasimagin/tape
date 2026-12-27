@@ -1,7 +1,10 @@
 #pragma once
 
+#include "core/src/buffer.h"
 #include "core/src/meta/common.h"
-#include <tape/core/io.h>
+#include <tape/core/meta_reader.h>
 
-// Read the whole file. Free the result even on failure.
-[[nodiscard]] tape_status tape_meta_read(const tape_input* const input, tape_meta* const out);
+struct tape_meta_reader {
+  tape_meta meta;   // complete after finish
+  tape_buffer tail; // start of a record cut by the end of a part
+};

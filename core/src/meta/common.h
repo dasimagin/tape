@@ -6,13 +6,8 @@
 
 #include <stdlib.h>
 
-constexpr uint8_t META_MAGIC[] = u8"\x89TAPE_META\r\n";
-
-static_assert(sizeof(META_MAGIC) == MAGIC_SIZE + 1);
-
 // Types and topics of one recording. An ID is an index in its array.
 typedef struct {
-  tape_uuid uuid;
   tape_type_descriptor* types;
   size_t type_count;
   tape_topic_descriptor* topics;

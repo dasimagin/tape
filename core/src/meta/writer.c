@@ -10,7 +10,7 @@ tape_status tape_meta_writer_open(
     const tape_uuid uuid,
     const tape_output output,
     tape_meta_writer* const out) {
-  *out = (tape_meta_writer){.meta = {.uuid = uuid}, .output = output};
+  *out = (tape_meta_writer){.output = output};
   return tape_write_header(META_MAGIC, uuid, output);
 }
 
