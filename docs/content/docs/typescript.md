@@ -146,7 +146,7 @@ interface Message {
     readonly topicId: number;
     readonly publishTs: bigint;
     readonly sourceTs: bigint;
-    readonly payload: Uint8Array;
+    readonly payload: Uint8Array<ArrayBuffer>;
 }
 ```
 

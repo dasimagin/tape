@@ -10,6 +10,7 @@ cc_binary(
         "--no-entry",
         "-sMODULARIZE=1",
         "-sEXPORT_ES6=1",
+        "-sEXECUTABLE=0",  # Vite cannot parse a #! line
         "-sALLOW_MEMORY_GROWTH=1",
         "-sEXPORTED_FUNCTIONS=_malloc,_free,_tape_writer_close",
         "-sEXPORTED_RUNTIME_METHODS=HEAPU8",
