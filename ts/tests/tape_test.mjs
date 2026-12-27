@@ -1,116 +1,103 @@
 import assert from "node:assert/strict";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { readFile } from "node:fs/promises";
+import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 
-const [, , sdk, dir] = process.argv;
-const { Reader, Writer, Timeline, Compression } = await import(pathToFileURL(sdk));
-const files = {};
-for (const k of ["meta", "index", "data"]) files[k] = await readFile(dir + "/input/" + k);
-const calls = [];
-const r = await Reader.open({ ...files, data: async (offset, n) => {
-    calls.push([offset, n]);
-    return files.data.subarray(Number(offset), Number(offset) + n);
-}});
-assert.equal(r.topics.length, 3);
-async function collect(iter) {
-    const result = [];
-    for await (const item of iter) result.push(item);
-    return result;
-}
-const selected = await collect(r.read({ topics: ["ZSTD"], timeline: Timeline.SOURCE, end: 0n }));
-assert.equal(selected.length, 1);
-assert.equal(selected[0].publishTs, 2n ** 64n - 1n);
-assert.equal(calls.length, 2);
-assert.deepEqual(calls[0], [0n, 16]);
-assert.ok(calls[1][0] > 16n);
-assert.equal((await collect(r.read({ topics: [] }))).length, 6);
-await assert.rejects(collect(r.read({ topics: ["missing"] })));
-await assert.rejects(collect(r.read({ start: 2n, end: 1n })));
-const [a, b] = await Promise.all(r.topics.slice(0, 2).map(t => collect(r.read({ topics: [t] }))));
-assert.equal(a[0].topic.name, "NONE");
-assert.equal(b[0].topic.name, "LZ4");
+const { Compression, Reader, Timeline, Writer } = await import(pathToFileURL(process.argv[2]));
 
-const w = await Writer.create({ chunkMessages: 2 });
-for (const t of r.topics) w.addTopic(t.name, t.messageType, t);
-for await (const msg of r.read()) w.write(msg.topic.name, msg.payload, msg.publishTs, msg.sourceTs);
-r.close();
-assert.equal(new TextDecoder().decode(selected[0].payload), "payload");
-await mkdir(dir + "/output");
-for (const [k, blob] of Object.entries(w.close())) {
-    const bytes = new Uint8Array(await blob.arrayBuffer());
-    assert.equal(bytes[6] >> 4, 7);
-    assert.equal(bytes[8] >> 6, 2);
-    await writeFile(dir + "/output/" + k, bytes);
+const samples = "data/tests";
+const maxTs = 2n ** 64n - 1n;
+const text = new TextEncoder();
+const utf8 = new TextDecoder();
+
+async function loadSample(name) {
+    const json = await readFile(`${samples}/${name}/tape.json`, "utf8");
+    // A number cannot hold every timestamp, so take its digits from the source.
+    return JSON.parse(json, (key, value, { source }) => key.endsWith("_ts") ? BigInt(source) : value);
 }
 
-const writer = await Writer.create({ chunkMessages: 1 });
-const t = writer.addTopic("a", "bytes", { compression: Compression.LZ4 });
-writer.write(t, new Uint8Array([1]), 8n);
-writer.write(t, new Uint8Array([2]), 8n);
-writer.write(writer.addTopic("b", "bytes"), new Uint8Array(), 1n);
-const recording = writer.close();
-assert.equal(recording.index.size, 16 + 3 * 60);
-const reader = await Reader.open(recording);
-const messages = await collect(reader.read());
-assert.equal(messages[0].publishTs, 8n);
-assert.equal(messages[2].topic.name, "b");
-const abort = new AbortController();
-abort.abort();
-await assert.rejects(collect(reader.read({ signal: abort.signal })), { name: "AbortError" });
-reader.close();
-await assert.rejects(collect(reader.read()));
-await assert.rejects(Reader.open({ ...files, data: new Uint8Array(16) }));
-
-// Exercise multiple batches within one chunk and a second chunk on demand.
-const many = await Writer.create({ chunkMessages: 300 });
-const stream = many.addTopic("samples", "bytes", { compression: Compression.ZSTD });
-for (let i = 0; i < 300; ++i) many.write(stream, new Uint8Array([i]), BigInt(i));
-many.write(stream, new Uint8Array([7]), 300n);
-const sample = many.close();
-const ranges = [];
-const failure = new Error("Read failed");
-let fail = false;
-const samples = await Reader.open({ ...sample, data: async (offset, length, signal) => {
-    ranges.push(offset);
-    if (fail) throw failure;
-    const bytes = await sample.data.slice(Number(offset), Number(offset) + length).arrayBuffer();
-    signal?.throwIfAborted();
-    return new Uint8Array(bytes);
-}});
-for await (const msg of samples.read()) {
-    assert.equal(msg.publishTs, 0n);
-    break;
+async function openSample(name) {
+    const load = async file => new Blob([await readFile(`${samples}/${name}/${file}`)]);
+    return Reader.open({ meta: await load("meta"), index: await load("index"), data: await load("data") });
 }
-assert.deepEqual(ranges, [0n, 16n]);
-const first = samples.read();
-assert.equal((await first.next()).value.publishTs, 0n);
-const last = await collect(samples.read({ start: 300n }));
-assert.equal(last.length, 1);
-assert.equal(last[0].topic, samples.topics[0]);
-assert.equal((await first.next()).value.publishTs, 1n);
-await first.return();
-fail = true;
-await assert.rejects(collect(samples.read()), err => err === failure);
-fail = false;
-const all = await collect(samples.read());
-assert.equal(all.length, 301);
-for (let i = 0; i < 300; ++i) {
-    assert.equal(all[i].publishTs, BigInt(i));
-    assert.equal(all[i].payload[0], i & 255);
-}
-const interrupted = samples.read();
-await interrupted.next();
-samples.close();
-await assert.rejects(interrupted.next(), /Reader closed/);
 
-const controller = new AbortController();
-const cancellable = await Reader.open({ ...files, data: async (offset, n, signal) => {
-    if (offset > 0n && signal) {
-        assert.equal(signal, controller.signal);
-        controller.abort();
-    }
-    return files.data.subarray(Number(offset), Number(offset) + n);
-}});
-await assert.rejects(collect(cancellable.read({ signal: controller.signal })), { name: "AbortError" });
-assert.equal((await collect(cancellable.read())).length, 6);
-cancellable.close();
+async function checkRecording(reader, sample) {
+    const types = new Map(reader.types.map(t => [t.id, t.name]));
+    const topics = new Map(reader.topics.map(t => [t.id, t.name]));
+    assert.deepEqual(
+        reader.types.map(t => ({ name: t.name, encoding: t.encoding, schema: utf8.decode(t.schema) })),
+        sample.types);
+    assert.deepEqual(
+        reader.topics.map(t => ({
+            name: t.name, type: types.get(t.typeId), compression: Compression[t.compression].toLowerCase(),
+        })),
+        sample.topics);
+    // Messages with equal times are ordered by topic.
+    const order = sample.topics.map(t => t.name);
+    const messages = sample.messages.toSorted((a, b) =>
+        Number(a.publish_ts - b.publish_ts) || order.indexOf(a.topic) - order.indexOf(b.topic));
+    assert.deepEqual(
+        (await reader.query()).map(m => ({
+            topic: topics.get(m.topicId), publish_ts: m.publishTs, source_ts: m.sourceTs,
+            payload: utf8.decode(m.payload),
+        })),
+        messages);
+}
+
+for (const name of ["empty", "basic", "complex"]) {
+    test(`write ${name}`, async () => {
+        const sample = await loadSample(name);
+        const writer = await Writer.create({ chunkMessages: 2 });
+        for (const t of sample.topics) {
+            const type = sample.types.find(x => x.name === t.type);
+            writer.addTopic(t.name, type.name, {
+                encoding: type.encoding,
+                schema: text.encode(type.schema),
+                compression: Compression[t.compression.toUpperCase()],
+            });
+        }
+        for (const m of sample.messages) {
+            writer.write(m.topic, text.encode(m.payload), m.publish_ts, m.source_ts);
+        }
+        const reader = await Reader.open(writer.close());
+        await checkRecording(reader, sample);
+        reader.close();
+    });
+
+    test(`read ${name}`, async () => {
+        const sample = await loadSample(name);
+        const reader = await openSample(name);
+        assert.equal(reader.uuid.replaceAll("-", ""), sample.uuid);
+        await checkRecording(reader, sample);
+        reader.close();
+    });
+}
+
+test("stats", async () => {
+    const reader = await openSample("basic");
+    assert.deepEqual(reader.stats.total, {
+        publish: { min: 1n, max: maxTs }, source: { min: 0n, max: 4n }, messageCount: 6,
+    });
+    assert.deepEqual(reader.stats.topic(1), {
+        publish: { min: 3n, max: 5n }, source: { min: 0n, max: 2n }, messageCount: 2,
+    });
+    assert.equal(reader.stats.topic(3), undefined);
+    reader.close();
+});
+
+// Publish times are unique in the basic sample and identify the messages.
+async function checkQuery(expected, options) {
+    const reader = await openSample("basic");
+    assert.deepEqual((await reader.query(options)).map(m => m.publishTs), expected);
+    reader.close();
+}
+
+test("sort by publish time", () => checkQuery([1n, 2n, 3n, 4n, 5n, maxTs]));
+
+// The first two messages of the log have equal source times.
+test("sort by source time", () =>
+    checkQuery([3n, 4n, 5n, 1n, 2n, maxTs], { timeline: Timeline.SOURCE }));
+
+test("filter by time", () => checkQuery([2n, 3n, 4n], { time: { min: 2n, max: 4n } }));
+
+test("filter by topic", () => checkQuery([1n, 2n, 4n, maxTs], { topics: ["log", "target"] }));

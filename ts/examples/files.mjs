@@ -12,8 +12,8 @@ export async function save(recording) {
 
 export async function load() {
     return {
-        meta: await readFile(join(path, "meta")),
-        index: await readFile(join(path, "index")),
-        data: await readFile(join(path, "data")),
+        meta: new Blob([await readFile(join(path, "meta"))]),
+        index: new Blob([await readFile(join(path, "index"))]),
+        data: new Blob([await readFile(join(path, "data"))]),
     };
 }

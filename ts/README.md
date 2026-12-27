@@ -4,8 +4,6 @@
 
 The [writer](examples/writer.mts) records one message on `/imu`.
 The [reader](examples/reader.mts) reads it back.
-Both require WebAssembly JavaScript Promise Integration (JSPI). The examples
-run on Node.js 26. On Node.js 24.13.0, use `node --experimental-wasm-jspi`.
 Run these commands from the Tape repository root.
 
 ```sh
@@ -40,18 +38,14 @@ Use `application/wasm` for the WebAssembly file.
 
 ## API
 
-The browser SDK uses the same C core as Python. Timestamps and byte
-offsets are unsigned bigint values. Payloads and schemas are Uint8Array copies
-that remain valid after the next read, WASM memory growth or close.
+The browser SDK uses the same C core as Python. Timestamps are unsigned
+bigint values. Payloads and schemas are Uint8Array copies that remain valid
+after close.
 
-Reader.open accepts meta and index as Blob or Uint8Array. Data can also
-be an asynchronous range function taking a bigint offset and a byte count.
-The reader loads meta and index and requests only the file header
-and selected chunks from data. JSPI suspends the core while waiting for
-input. Messages are delivered in batches of up to 128 within a chunk.
-Overlapping iterators use separate WASM instances and each loads metadata.
-Read uses inclusive bounds and returns messages in time order.
+Reader.open takes the three files as Blobs. The reader loads meta and index
+and requests only the file header and selected chunks from data. Query uses
+inclusive time bounds and returns all matching messages in time order. Several
+queries can run at the same time. Keep the files unchanged while reading.
 
-Writer buffers output in memory. Close returns
-the complete recording as three Blobs. Keep the input files unchanged while
-reading.
+Writer buffers output in memory. Close returns the complete recording as three
+Blobs.

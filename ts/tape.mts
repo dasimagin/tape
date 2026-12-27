@@ -12,30 +12,58 @@ export interface Topic {
     readonly schema: Uint8Array;
 }
 
-export interface Message {
-    topic: Topic;
-    publishTs: bigint;
-    sourceTs: bigint;
-    payload: Uint8Array;
-}
-
-export interface Query {
-    topics?: readonly (string | Topic)[];
-    start?: bigint;
-    end?: bigint;
-    timeline?: Timeline;
-    signal?: AbortSignal;
-}
-
-export type ReadRange = (offset: bigint, length: number, signal?: AbortSignal) => Promise<Uint8Array>;
-type Bytes = Blob | Uint8Array;
-export interface Files { meta: Bytes; index: Bytes; data: Bytes | ReadRange }
 export interface Recording { meta: Blob; index: Blob; data: Blob }
 export interface WriterOptions { chunkBytes?: number; chunkMessages?: number }
 export interface TopicOptions { encoding?: string; compression?: Compression; schema?: Uint8Array }
 
+export interface TypeDescriptor {
+    readonly id: number;
+    readonly name: string;
+    readonly encoding: string;
+    readonly schema?: Uint8Array;
+}
+
+export interface TopicDescriptor {
+    readonly id: number;
+    readonly name: string;
+    readonly typeId: number;
+    readonly compression: Compression;
+}
+
+export interface Message {
+    readonly topicId: number;
+    readonly publishTs: bigint;
+    readonly sourceTs: bigint;
+    readonly payload: Uint8Array;
+}
+
+// Both bounds are inclusive.
+export interface TimeRange { readonly min: bigint; readonly max: bigint }
+
+// Ranges are zero if there are no messages.
+export interface TopicStat {
+    readonly publish: TimeRange;
+    readonly source: TimeRange;
+    readonly messageCount: number;
+}
+
+export interface TopicStats {
+    readonly total: TopicStat;
+    topic(topicId: number): TopicStat | undefined;
+}
+
+export interface Source { meta: Blob; index: Blob; data: Blob }
+export interface ReaderOptions { maxChunkBytes?: number; maxCacheBytes?: number }
+
+export interface QueryOptions {
+    topics?: readonly string[]; // empty selects all
+    timeline?: Timeline;
+    time?: TimeRange;
+}
+
 const maxU64 = (1n << 64n) - 1n;
 const text = new TextEncoder();
+const utf8 = new TextDecoder();
 
 function timestamp(t: bigint) {
     if (typeof t !== "bigint" || t < 0n || t > maxU64) throw new RangeError("Expected a u64 bigint");
@@ -50,7 +78,8 @@ function size(n: number, min = 0, max = 0x7fffffff) {
 function check(status: number) {
     if (!status) return;
     const errors = ["", "Invalid argument", "Corrupted recording", "Chunk exceeds limit",
-        "Out of memory", "I/O error", "Unexpected EOF"];
+        "Out of memory", "I/O error", "Unexpected EOF", "Name already registered",
+        "Unsupported format version"];
     throw new Error(errors[status] ?? "Tape error " + status);
 }
 
@@ -120,156 +149,163 @@ export class Writer {
     }
 }
 
-function byteLength(input: Files["data"]) {
-    // Range callbacks report truncation on read. Their total size is unknown.
-    if (typeof input === "function") return maxU64;
-    return BigInt(input instanceof Blob ? input.size : input.byteLength);
+// Statuses of a query, see tape_status.
+const statusOk = 0, statusEof = 6, statusNeedChunk = 9;
+
+const headerSize = 32;
+const partSize = 1 << 20; // meta and index are read in parts
+
+async function readPart(file: Blob, offset: number, length: number) {
+    return new Uint8Array(await file.slice(offset, offset + length).arrayBuffer());
 }
 
-async function openReader(files: Files, limit: number, signal?: AbortSignal, topics = new Map<number, Topic>()) {
-    const m = await init();
-    const inputs = [files.meta, files.index, files.data];
-    const state = { signal, error: undefined as unknown };
-    const batch: Message[] = [];
-    m.read = async (file, off, ptr, size) => {
-        try {
-            // Let the iterator consume the current chunk before fetching the next.
-            if (batch.length && !(await m.deliver())) return -1;
-            state.signal?.throwIfAborted();
-            const source = inputs[file];
-            const offset = BigInt.asUintN(64, off);
-            const start = Number(offset);
-            const bytes = typeof source === "function" ? await source(offset, size, state.signal)
-                : source instanceof Blob ? new Uint8Array(await source.slice(start, start + size).arrayBuffer())
-                : source.subarray(start, start + size);
-            state.signal?.throwIfAborted();
-            if (bytes.byteLength !== size) throw new Error("Truncated data range");
-            m.HEAPU8.set(bytes, ptr);
-            return size;
-        } catch (error) {
-            // Let C unwind normally and release its allocations before rethrowing.
-            state.error = error;
-            return -1;
-        }
-    };
-    m.topic = (id, name, messageType, encoding, compression, schema) => {
-        id >>>= 0;
-        if (!topics.has(id)) topics.set(id, Object.freeze({ id, name, messageType, encoding, compression, schema }));
-    };
-    m.message = (id, pub, src, payload) => {
-        batch.push({ topic: topics.get(id >>> 0)!, publishTs: BigInt.asUintN(64, pub),
-            sourceTs: BigInt.asUintN(64, src), payload });
-        return batch.length === 128;
-    };
-    const handle = await m._open_reader(byteLength(files.meta), byteLength(files.index),
-        byteLength(files.data), limit);
-    if (!handle) throw state.error ?? new Error("Invalid tape header or metadata");
-    state.signal = undefined;
-    return { m, handle, topics, state, batch };
+async function readContents(m: Native, file: Blob, push: (p: number, length: number) => number) {
+    for (let offset = headerSize; offset < file.size; offset += partSize) {
+        const bytes = await readPart(file, offset, partSize);
+        withBytes(m, bytes, p => check(push(p, bytes.length)));
+    }
 }
 
-type Session = Awaited<ReturnType<typeof openReader>>;
+function withIds<T>(m: Native, ids: readonly number[], use: (p: number) => T): T {
+    return withBytes(m, new Uint8Array(new Uint32Array(ids).buffer), use);
+}
+
+function getUuid(m: Native, reader: number) {
+    const p = m._get_uuid(reader);
+    const hex = Array.from(m.HEAPU8.subarray(p, p + 16), byte => byte.toString(16).padStart(2, "0")).join("");
+    return hex.replace(/^(.{8})(.{4})(.{4})(.{4})/, "$1-$2-$3-$4-");
+}
+
+// No IDs select all topics.
+function getStat(m: Native, reader: number, ids: readonly number[]): TopicStat {
+    const p = withIds(m, ids, topics => m._read_stats(reader, topics, ids.length));
+    if (!p) throw new Error("Cannot read statistics");
+    const [publishMin, publishMax, sourceMin, sourceMax, count] = new BigUint64Array(m.HEAPU8.buffer, p, 5);
+    return {
+        publish: { min: publishMin, max: publishMax },
+        source: { min: sourceMin, max: sourceMax },
+        messageCount: Number(count),
+    };
+}
+
+// Append the messages of the current batch, see batch_message in bridge.c.
+function takeBatch(m: Native, query: number, messages: Message[]) {
+    const table = m._get_messages(query);
+    const count = m._get_messages_size(query) / 32;
+    const times = new BigUint64Array(m.HEAPU8.buffer, table, count * 4);
+    const fields = new Uint32Array(m.HEAPU8.buffer, table, count * 8);
+    const start = m._get_payloads(query);
+    const payloads = m.HEAPU8.slice(start, start + m._get_payloads_size(query));
+    for (let i = 0; i < count; ++i) {
+        const offset = fields[i * 8 + 5];
+        messages.push({
+            topicId: fields[i * 8 + 4],
+            publishTs: times[i * 4],
+            sourceTs: times[i * 4 + 1],
+            payload: payloads.subarray(offset, offset + fields[i * 8 + 6]),
+        });
+    }
+}
 
 export class Reader {
-    #closed = false;
-    #busy = false;
-    #initial: Session;
-    #files: Files;
-    #limit: number;
+    readonly uuid: string;
+    readonly types: readonly TypeDescriptor[];
+    readonly topics: readonly TopicDescriptor[];
+    readonly stats: TopicStats;
 
-    private constructor(initial: Session, files: Files, limit: number) {
-        this.#initial = initial;
-        this.#files = files;
-        this.#limit = limit;
+    #m: Native | undefined; // undefined after close
+    #handle: number;
+    #data: Blob;
+    #queries = new Set<number>();
+
+    private constructor(m: Native, handle: number, data: Blob) {
+        this.#m = m;
+        this.#handle = handle;
+        this.#data = data;
+
+        const types: TypeDescriptor[] = [];
+        const topics: TopicDescriptor[] = [];
+        m.addType = (id, name, encoding, schema) => types.push({
+            id, name: utf8.decode(name), encoding: utf8.decode(encoding),
+            schema: schema.length ? schema : undefined,
+        });
+        m.addTopic = (id, name, typeId, compression) => topics.push({
+            id, name: utf8.decode(name), typeId, compression,
+        });
+        m._list_topics(handle);
+
+        const stats = new Map(topics.map(t => [t.id, getStat(m, handle, [t.id])]));
+        this.uuid = getUuid(m, handle);
+        this.types = types;
+        this.topics = topics;
+        this.stats = { total: getStat(m, handle, []), topic: id => stats.get(id) };
     }
 
-    static async open(files: Files, options: { maxChunkBytes?: number; signal?: AbortSignal } = {}) {
-        const limit = size(options.maxChunkBytes ?? 256 << 20, 1);
-        return new Reader(await openReader(files, limit, options.signal), files, limit);
+    static async open(source: Source, options: ReaderOptions = {}): Promise<Reader> {
+        const maxChunkBytes = size(options.maxChunkBytes ?? 256 << 20, 1);
+        const maxCacheBytes = size(options.maxCacheBytes ?? 256 << 20);
+        const m = await init();
+        const handle = m._open_reader(maxChunkBytes, maxCacheBytes);
+        if (!handle) throw new Error("Cannot create reader");
+        try {
+            for (const [type, file] of [source.meta, source.index, source.data].entries()) {
+                const header = await readPart(file, 0, headerSize);
+                withBytes(m, header, p => check(m._read_header(handle, type, p, header.length)));
+            }
+            await readContents(m, source.meta, (p, length) => m._push_meta(handle, p, length));
+            check(m._finish_meta(handle));
+            await readContents(m, source.index, (p, length) => m._push_index(handle, p, length));
+            check(m._finish_index(handle));
+            return new Reader(m, handle, source.data);
+        } catch (error) {
+            m._close_reader(handle);
+            throw error;
+        }
     }
 
-    get topics(): readonly Topic[] { return [...this.#initial.topics.values()]; }
-
-    close() {
-        if (this.#closed) return;
-        this.#closed = true;
-        if (!this.#busy) this.#initial.m._tape_reader_close(this.#initial.handle);
-    }
-
-    #cursor({ m, handle }: Session, q: Query) {
-        const start = timestamp(q.start ?? 0n);
-        const end = timestamp(q.end ?? maxU64);
-        if (start > end) throw new RangeError("Invalid time interval");
-        const ids = q.topics?.map(t => {
-            const topic = typeof t === "string" ? this.topics.find(x => x.name === t) : t;
-            if (!topic || this.#initial.topics.get(topic.id) !== topic) throw new Error("Unknown topic");
+    // Return all matching messages in time order.
+    async query(options: QueryOptions = {}): Promise<Message[]> {
+        const m = this.#m;
+        if (!m) throw new Error("Reader closed");
+        const ids = (options.topics ?? []).map(name => {
+            const topic = this.topics.find(t => t.name === name);
+            if (!topic) throw new Error("Unknown topic: " + name);
             return topic.id;
         });
-        const create = (p: number) => m._query(handle, p, ids?.length ?? 0,
-            size(q.timeline ?? Timeline.PUBLISH, 0, 1), start, end);
-        return ids ? withBytes(m, new Uint8Array(new Uint32Array(ids).buffer), create) : create(0);
-    }
+        const timeline = size(options.timeline ?? Timeline.PUBLISH, 0, 1);
+        const { min, max } = options.time ?? { min: 0n, max: maxU64 };
+        if (timestamp(min) > timestamp(max)) throw new RangeError("Invalid time range");
 
-    async *read(q: Query = {}): AsyncGenerator<Message, void, void> {
-        const ensureOpen = () => {
-            if (this.#closed) throw new Error("Reader closed");
-            q.signal?.throwIfAborted();
-        };
-        ensureOpen();
-        // Overlapping iterators need independent C stacks while suspended.
-        const session = this.#busy
-            ? await openReader(this.#files, this.#limit, q.signal, this.#initial.topics) : this.#initial;
-        const { m, handle, state, batch } = session;
-        if (session === this.#initial) this.#busy = true;
-        let cursor = 0;
+        const query = withIds(m, ids, topics =>
+            m._open_query(this.#handle, topics, ids.length, timeline, min, max));
+        if (!query) throw new Error("Cannot create query");
+        this.#queries.add(query);
         try {
-            ensureOpen();
-            cursor = this.#cursor(session, q);
-            if (!cursor) throw new Error("Cannot open query");
-            state.signal = q.signal;
-
-            // Suspend the producer at a full batch or before the next input read.
-            let ready!: () => void;
-            let resume: ((proceed: boolean) => void) | undefined;
-            m.deliver = () => new Promise(resolve => {
-                resume = resolve;
-                ready();
-            });
-            let available = new Promise<void>(resolve => { ready = resolve; });
-            const done = m._read_query(cursor);
-            done.then(() => ready(), () => ready());
-            try {
-                while (true) {
-                    await available;
-                    for (const message of batch) {
-                        ensureOpen();
-                        yield message;
-                    }
-                    if (!resume) break;
-                    ensureOpen();
-                    batch.length = 0;
-                    available = new Promise<void>(resolve => { ready = resolve; });
-                    resume(true);
-                    resume = undefined;
-                }
-                const status = await done;
-                ensureOpen();
-                if (state.error !== undefined) throw state.error;
-                check(status);
-            } finally {
-                // A break or abort must unwind WASM before freeing the cursor.
-                if (resume) {
-                    resume(false);
-                    await done;
+            const messages: Message[] = [];
+            while (true) {
+                const status = m._read_batch(query);
+                if (status !== statusOk && status !== statusNeedChunk && status !== statusEof) check(status);
+                takeBatch(m, query, messages);
+                if (status === statusEof) return messages;
+                if (status === statusNeedChunk) {
+                    const offset = Number(BigInt.asUintN(64, m._get_needed_offset(query)));
+                    const chunk = await readPart(this.#data, offset, m._get_needed_size(query));
+                    // The reader could be closed while the file was read.
+                    if (!this.#m) throw new Error("Reader closed");
+                    withBytes(m, chunk, p => check(m._add_chunk(query, p, chunk.length)));
                 }
             }
         } finally {
-            batch.length = 0;
-            state.signal = undefined;
-            state.error = undefined;
-            if (cursor) m._tape_query_close(cursor);
-            if (session === this.#initial) this.#busy = false;
-            if (session !== this.#initial || this.#closed) m._tape_reader_close(handle);
+            if (this.#queries.delete(query)) m._close_query(query);
         }
+    }
+
+    close(): void {
+        const m = this.#m;
+        if (!m) return;
+        for (const query of this.#queries) m._close_query(query);
+        this.#queries.clear();
+        m._close_reader(this.#handle);
+        this.#m = undefined;
     }
 }
